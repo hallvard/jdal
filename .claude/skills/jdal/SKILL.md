@@ -5,7 +5,7 @@ description: How to use jdal, the pure-Java vector geodata library and CLI (a Ja
 
 # Using jdal
 
-jdal reads and writes vector data. The command line (`bin/jdal`) covers the common
+jdal reads and writes vector data. The command line (`jdal`) covers the common
 ogr2ogr/ogrinfo jobs; everything else is a few lines of Java. When someone describes a problem,
 find the closest recipe below, give the exact command or code, and say which part is an
 assumption (file names, CRS, layer names). If the CLI lacks an option (see "Not in the CLI"),
@@ -17,25 +17,27 @@ Status, gaps and design notes: `docs/FEASIBILITY.md` (section 11, the status tab
 
 ## 1. Command line
 
-Build once, then run from the checkout:
+The examples use the command `jdal`. How to get it:
+
+- **jbang** (any machine): `jbang app install --name jdal jdal@hallvard/jdal` (once, after
+  `jbang trust add https://github.com/hallvard/`); update with `jbang --fresh jdal@hallvard/jdal drivers`.
+  Without installing: `jbang jdal@hallvard/jdal info FILE`.
+- **a checkout**: `mvn -q package -DskipTests`, then `bin/jdal` is the same command.
+- **the jar**: `java -jar jdal.jar ...` (from the GitHub release).
 
 ```
-mvn -q package -DskipTests
-bin/jdal drivers            # what is available (rw = can write, ro = read only)
-bin/jdal info FILE          # layers; -s summary of each layer; -a every feature
-bin/jdal convert [options] SRC DST [LAYER...]
-bin/jdal                    # interactive mode: type  info ...  convert ...  drivers  exit  (Tab completes)
+jdal drivers            # what is available (rw = can write, ro = read only)
+jdal info FILE          # layers; -s summary of each layer; -a every feature
+jdal convert [options] SRC DST [LAYER...]
+jdal skill              # prints this guide; --install puts it where coding agents find it
+jdal                    # interactive mode: type  info ...  convert ...  drivers  exit  (Tab completes)
 ```
-
-With jbang (see `docs/JBANG.md`): `jbang jdal@hallvard/jdal info FILE`, or `jdal info FILE` once
-`jbang app install --name jdal jdal@hallvard/jdal` has been done (from a checkout: `jdal-dev` instead of `jdal`); everything below works the same with `jdal`
-in place of `bin/jdal`.
 
 In the interactive mode there is no shell: a leading `~` is expanded by jdal, but `$HOME`, `*.shp`
 and other shell syntax are not, and relative paths are relative to the directory where jdal was
 started. Quote paths with spaces (`info -s "my data.gpkg"`) or escape the space.
 
-`bin/jdal` with arguments runs that one command and exits (exit code 2 for bad options, 1 for
+`jdal` with arguments runs that one command and exits (exit code 2 for bad options, 1 for
 failures such as an unreadable file; messages start with `ERROR:`). Without arguments, or with `-i`,
 it opens the interactive mode, where commands are typed without the `jdal` prefix.
 
@@ -60,30 +62,30 @@ An existing destination file is replaced. Unknown option names and invalid value
 ### Recipes
 
 ```
-bin/jdal info -s data.gpkg                                  # what is in this file
-bin/jdal info -a data.shp | head -40                         # look at features
-bin/jdal convert in.shp out.gpkg                             # format from the extension
-bin/jdal convert -f GeoJSON in.gpkg out.json
-bin/jdal convert --s_srs EPSG:32633 --t_srs EPSG:4326 in.shp out.geojson
-bin/jdal convert in.gpkg out.gpkg roads buildings            # only two layers
-bin/jdal convert --nln places in.geojson out.gpkg
-bin/jdal convert --spat 500000,6600000,600000,6700000 in.gpkg out.gpkg
-bin/jdal convert --spat_wkt "POLYGON((10 59,11 59,11 60,10 60,10 59))" in.geojson out.gpkg
-bin/jdal convert --lco GEOMETRY=AS_WKT in.shp out.csv       # geometry as a WKT column
-bin/jdal convert --lco GEOMETRY=AS_XY --lco CREATE_CSVT=YES in.shp out.csv
-bin/jdal convert --lco ENCODING=UTF-8 in.gpkg out.shp
-bin/jdal convert --lco FID=id --lco GEOMETRY_NAME=shape in.shp out.gpkg
-bin/jdal convert in.gpkg "PG:host=localhost dbname=gis user=me password=secret" --lco OVERWRITE=YES
-bin/jdal info "PG:host=localhost dbname=gis user=me password=secret"
-bin/jdal info "WFS:https://server/wfs"                       # layers = feature types
-bin/jdal convert "WFS:https://server/wfs" out.gpkg ns:roads  # one feature type
-bin/jdal convert --oo PAGING_ALLOWED=YES --oo PAGE_SIZE=500 "WFS:https://server/wfs" out.gpkg ns:roads
-bin/jdal info "OAPIF:https://server/ogcapi"                  # layers = collections
-bin/jdal convert --oo PAGE_SIZE=200 "OAPIF:https://server/ogcapi/collections/roads" out.gpkg
-bin/jdal info CSV:/vsigzip//data/big.csv.gz                  # gzip, zip, http: see section 3
-bin/jdal info /vsizip//data/archive.zip
-bin/jdal convert /vsizip//data/archive.zip/roads.shp out.gpkg
-bin/jdal info /vsicurl/https://example.org/data.geojson
+jdal info -s data.gpkg                                  # what is in this file
+jdal info -a data.shp | head -40                         # look at features
+jdal convert in.shp out.gpkg                             # format from the extension
+jdal convert -f GeoJSON in.gpkg out.json
+jdal convert --s_srs EPSG:32633 --t_srs EPSG:4326 in.shp out.geojson
+jdal convert in.gpkg out.gpkg roads buildings            # only two layers
+jdal convert --nln places in.geojson out.gpkg
+jdal convert --spat 500000,6600000,600000,6700000 in.gpkg out.gpkg
+jdal convert --spat_wkt "POLYGON((10 59,11 59,11 60,10 60,10 59))" in.geojson out.gpkg
+jdal convert --lco GEOMETRY=AS_WKT in.shp out.csv       # geometry as a WKT column
+jdal convert --lco GEOMETRY=AS_XY --lco CREATE_CSVT=YES in.shp out.csv
+jdal convert --lco ENCODING=UTF-8 in.gpkg out.shp
+jdal convert --lco FID=id --lco GEOMETRY_NAME=shape in.shp out.gpkg
+jdal convert in.gpkg "PG:host=localhost dbname=gis user=me password=secret" --lco OVERWRITE=YES
+jdal info "PG:host=localhost dbname=gis user=me password=secret"
+jdal info "WFS:https://server/wfs"                       # layers = feature types
+jdal convert "WFS:https://server/wfs" out.gpkg ns:roads  # one feature type
+jdal convert --oo PAGING_ALLOWED=YES --oo PAGE_SIZE=500 "WFS:https://server/wfs" out.gpkg ns:roads
+jdal info "OAPIF:https://server/ogcapi"                  # layers = collections
+jdal convert --oo PAGE_SIZE=200 "OAPIF:https://server/ogcapi/collections/roads" out.gpkg
+jdal info CSV:/vsigzip//data/big.csv.gz                  # gzip, zip, http: see section 3
+jdal info /vsizip//data/archive.zip
+jdal convert /vsizip//data/archive.zip/roads.shp out.gpkg
+jdal info /vsicurl/https://example.org/data.geojson
 ```
 
 ### Drivers and their options
@@ -266,7 +268,7 @@ list the class in `META-INF/services/dev.jdal.core.Driver`, and read files throu
 | message or symptom | usual cause and fix |
 |---|---|
 | `No such file or directory: ...` | wrong path; the message shows the directory a relative path is relative to (in the interactive mode that is where jdal was started) |
-| `No driver recognises '...'` | the file exists but its format is not recognised or has no driver: check `bin/jdal drivers`; for text formats with odd extensions use `CSV:path` |
+| `No driver recognises '...'` | the file exists but its format is not recognised or has no driver: check `jdal drivers`; for text formats with odd extensions use `CSV:path` |
 | `Cannot guess output format of ...` | add `-f GPKG` (or another writable driver from `drivers`) |
 | `Driver X cannot create datasets` | the format is read only (WFS, OAPIF, GML) |
 | `Warning: Driver CSV does not support FOO layer creation option` | misspelt option; compare with the table above |
@@ -277,13 +279,13 @@ list the class in `META-INF/services/dev.jdal.core.Driver`, and read files throu
 | `HTTP error code : 404, ...` / `WFS server error: ...` | the service said no; check the URL, typename, credentials (`GDAL_HTTP_*`) |
 | WFS or OGC API shows no features for a filter | filters are sent when the server supports them and always checked again locally; try without the filter to see what the server returns |
 | coordinates swapped (lat/lon) from a WFS | GML with `urn:ogc:def:crs:EPSG::4326` is latitude first and is converted to x,y automatically; if the server mislabels data, use `--s_srs` |
-| UnsatisfiedLinkError / native access warning for SQLite | run with `--enable-native-access=ALL-UNNAMED` (`bin/jdal` does) |
+| UnsatisfiedLinkError / native access warning for SQLite | run with `--enable-native-access=ALL-UNNAMED` (`jdal` does) |
 
 ## 5. How to help
 
 1. Ask (or infer) the source, the destination, the CRS, and whether only some features are wanted.
 2. Give one command or one code block; use real option names from this file only.
-3. Suggest `bin/jdal info -s` on the result to check it.
+3. Suggest `jdal info -s` on the result to check it.
 4. If it needs something under "Not in the CLI", give the API version, and say that a CLI option
    does not exist yet.
 5. For anything about what jdal can or cannot do (formats, GDAL parity), point to the status table in

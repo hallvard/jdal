@@ -48,9 +48,11 @@ GitHub Copilot and others read it).
 `bin/jdal info FILE`, `bin/jdal convert [options] SRC DST`, `bin/jdal drivers`, or `bin/jdal` alone
 for the interactive mode. With jbang: `jbang jdal@hallvard/jdal info FILE` (a self-contained jar from the latest release) or
 `jbang app install --name jdal jdal@hallvard/jdal` for a `jdal` command; see `docs/JBANG.md`.
-A usage guide for the command line and the Java API, written as a Claude
-Code skill, is in `.claude/skills/jdal/SKILL.md`; ask Claude how to do something with jdal and it
-uses that file. Its code examples are tested in `jdal-cli/.../ApiGuideTest.java`.
+A usage guide for the command line and the Java API, written as an agent
+skill, is in `.claude/skills/jdal/SKILL.md`; ask Claude how to do something with jdal and it
+uses that file. The guide is also inside the jar: `jdal skill` prints it, and `jdal skill --install`
+writes it to `~/.claude/skills/jdal/` (or `--dir DIR`), so that it is available wherever jdal is
+installed, for instance through jbang. Its code examples are tested in `jdal-cli/.../ApiGuideTest.java`.
 
 ## Status
 

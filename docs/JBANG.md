@@ -16,6 +16,7 @@ jbang app install --name jdal jdal@hallvard/jdal               # installs a comm
 jdal info -s data.gpkg
 jdal convert --t_srs EPSG:4326 in.shp out.gpkg
 jdal                                                           # interactive mode
+jdal skill --install                                           # the usage guide for coding agents, into ~/.claude/skills/jdal
 ```
 
 Without `jbang trust add`, jbang asks "do you trust ...?" on the terminal; scripts and CI have no

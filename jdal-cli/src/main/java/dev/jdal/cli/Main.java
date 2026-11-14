@@ -21,7 +21,8 @@ public final class Main {
             || Arrays.asList(args).contains("--interactive");
     if (interactive) {
       AeshConsoleRunner.builder()
-          .commands(InfoCommand.class, ConvertCommand.class, DriversCommand.class)
+          .commands(
+              InfoCommand.class, ConvertCommand.class, DriversCommand.class, SkillCommand.class)
           .prompt("jdal> ")
           .addExitCommand()
           .start();

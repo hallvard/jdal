@@ -24,6 +24,15 @@
   </dependencies>
 
   <build>
+    <resources>
+      <resource><directory>src/main/resources</directory></resource>
+      <!-- the usage guide has one source, the skill of the repository; the jar carries a copy for 'jdal skill' -->
+      <resource>
+        <directory>${project.basedir}/../.claude/skills/jdal</directory>
+        <includes><include>SKILL.md</include></includes>
+        <targetPath>dev/jdal/cli</targetPath>
+      </resource>
+    </resources>
     <plugins>
       <!-- one self-contained jar (jdal-cli-VERSION-all.jar) to attach to a release; run it with java -jar or jbang -->
       <plugin>

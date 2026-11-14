@@ -5,11 +5,16 @@ import org.aesh.command.CommandDefinition;
 import org.aesh.command.CommandResult;
 import org.aesh.command.invocation.CommandInvocation;
 
-/** Root command: {@code jdal info|convert|drivers}. */
+/** Root command: {@code jdal info|convert|drivers|skill}. */
 @CommandDefinition(
     name = "jdal",
     description = "Vector data utility (pure Java port of GDAL/OGR)",
-    groupCommands = {InfoCommand.class, ConvertCommand.class, DriversCommand.class})
+    groupCommands = {
+      InfoCommand.class,
+      ConvertCommand.class,
+      DriversCommand.class,
+      SkillCommand.class
+    })
 public class JdalCommand implements Command<CommandInvocation> {
 
   @Override

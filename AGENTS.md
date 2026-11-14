@@ -53,7 +53,8 @@ tests that need them are skipped when they are missing. Surefire output is quiet
   table of what is done and not done. `docs/VSI-DESIGN.md`: virtual file system. `docs/JBANG.md`: jbang.
 - **Using jdal** (CLI recipes, API examples, error messages): read `.claude/skills/jdal/SKILL.md`. It is
   plain markdown for any agent; its examples are tested in `jdal-cli/src/test/java/dev/jdal/cli/ApiGuideTest.java`
-  and must be kept in step with the CLI and API.
+  and must be kept in step with the CLI and API. `jdal-cli` copies the file into the jar at build time
+  (`jdal skill` prints it, `jdal skill --install` installs it): edit only the source file.
 
 ## Careful with
 
