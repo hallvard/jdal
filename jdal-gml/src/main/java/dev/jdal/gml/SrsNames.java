@@ -29,11 +29,6 @@ public record SrsNames(String name, int epsg, boolean axisOrderFromDefinition) {
       Pattern.compile(
           "^urn:(?:x-)?ogc:def:crs,crs:EPSG:[^:]*:(\\d+),.*$", Pattern.CASE_INSENSITIVE);
 
-  /** Projected CRS defined with northing first. */
-  private static final java.util.Set<Integer> NORTH_FIRST_PROJECTED =
-      java.util.Set.of(
-          2193, 3035, 3034, 3041, 3042, 3043, 3044, 3045, 3046, 3047, 3048, 3049, 3050, 3051);
-
   /** Parses an {@code srsName}; unknown forms give epsg 0. */
   public static SrsNames parse(String srsName) {
     if (srsName == null) return new SrsNames(null, 0, false);
@@ -68,8 +63,7 @@ public record SrsNames(String name, int epsg, boolean axisOrderFromDefinition) {
   /** True if the coordinates are written north (or latitude) first and must be swapped to x, y. */
   public boolean swapsAxes() {
     if (!axisOrderFromDefinition || epsg <= 0) return false;
-    if (NORTH_FIRST_PROJECTED.contains(epsg)) return true;
     SpatialReference srs = srs();
-    return srs != null && srs.isGeographic();
+    return srs != null && srs.northingFirst();
   }
 }

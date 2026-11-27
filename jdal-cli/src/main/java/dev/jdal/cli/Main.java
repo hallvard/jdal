@@ -22,7 +22,11 @@ public final class Main {
     if (interactive) {
       AeshConsoleRunner.builder()
           .commands(
-              InfoCommand.class, ConvertCommand.class, DriversCommand.class, SkillCommand.class)
+              InfoCommand.class,
+              ConvertCommand.class,
+              ServeCommand.class,
+              DriversCommand.class,
+              SkillCommand.class)
           .prompt("jdal> ")
           .addExitCommand()
           .start();

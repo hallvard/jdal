@@ -243,6 +243,29 @@ class GeoJsonTest {
   }
 
   @Test
+  void timesOnTheWholeMinuteKeepTheirSeconds() {
+    FeatureType type =
+        FeatureType.of(
+            "t",
+            GeometryType.NONE,
+            null,
+            List.of(
+                FieldDefn.of("zoned", FieldType.DATETIME),
+                FieldDefn.of("local", FieldType.DATETIME),
+                FieldDefn.of("time", FieldType.TIME)));
+    var feature =
+        Feature.builder(type)
+            .set("zoned", "2020-01-01T12:00:00+02:00")
+            .set("local", "2020-01-01T00:00:00")
+            .set("time", "12:00:00")
+            .build();
+    assertEquals(
+        "{\"zoned\":\"2020-01-01T12:00:00+02:00\",\"local\":\"2020-01-01T00:00:00\","
+            + "\"time\":\"12:00:00\"}",
+        GeoJson.feature(feature).path("properties").toString());
+  }
+
+  @Test
   void rejectsNonGeoJson() throws Exception {
     String f = dir + "/" + "x.geojson";
     Vsi.global().writeString(f, "{\"type\": \"Banana\"}");

@@ -27,7 +27,8 @@ assessment and [CONSTRAINTS.md](CONSTRAINTS.md) for the rules.
 | `jdal-driver-gpkg` | GeoPackage (sqlite-jdbc) |
 | `jdal-driver-postgis` | PostgreSQL/PostGIS (pgjdbc) |
 | `jdal-utils` | `Translate` (ogr2ogr core), `Info` (ogrinfo format) |
-| `jdal-cli` | `jdal info|convert|drivers` (aesh) |
+| `jdal-server-oapif` | OGC API - Features server over any dataset (`jdal serve`) |
+| `jdal-cli` | `jdal info|convert|serve|drivers` (aesh) |
 | `jdal-testkit` | `@Port` annotation and access to GDAL's `autotest` data |
 
 ## Build and test
@@ -45,7 +46,7 @@ GitHub Copilot and others read it).
 ## Using jdal
 
 `bin/jdal` runs the command line from a checkout (`mvn -q package -DskipTests` first):
-`bin/jdal info FILE`, `bin/jdal convert [options] SRC DST`, `bin/jdal drivers`, or `bin/jdal` alone
+`bin/jdal info FILE`, `bin/jdal convert [options] SRC DST`, `bin/jdal serve SRC`, `bin/jdal drivers`, or `bin/jdal` alone
 for the interactive mode. With jbang: `jbang jdal@hallvard/jdal info FILE` (a self-contained jar from the latest release) or
 `jbang app install --name jdal jdal@hallvard/jdal` for a `jdal` command; see `docs/JBANG.md`.
 A usage guide for the command line and the Java API, written as an agent

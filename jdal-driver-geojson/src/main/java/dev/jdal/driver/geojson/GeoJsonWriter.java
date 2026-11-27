@@ -10,6 +10,10 @@ import dev.jdal.srs.SpatialReference;
 import dev.jdal.vsi.Vsi;
 import java.io.IOException;
 import java.io.Writer;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -88,6 +92,10 @@ final class GeoJsonWriter {
       case byte[] b -> JsonString.of(java.util.HexFormat.of().formatHex(b));
       case Double dv when !Double.isFinite(dv) -> JsonNull.INSTANCE;
       case List<?> l -> new JsonArray(l.stream().map(GeoJsonWriter::convert).toList());
+      // toString() of java.time leaves out zero seconds, which RFC 3339 requires
+      case OffsetDateTime t -> JsonString.of(DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(t));
+      case LocalDateTime t -> JsonString.of(DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(t));
+      case LocalTime t -> JsonString.of(DateTimeFormatter.ISO_LOCAL_TIME.format(t));
       default -> Json.of(v);
     };
   }

@@ -69,6 +69,16 @@ class ApiGuideTest {
   }
 
   @Test
+  void serve() throws java.io.IOException {
+    try (Dataset ds = Jdal.open(createCities());
+        var server =
+            dev.jdal.server.oapif.FeatureServer.start(
+                ds, dev.jdal.server.oapif.ServerOptions.defaults().withPort(0))) {
+      assertEquals(List.of("cities"), server.collections());
+    }
+  }
+
+  @Test
   void readFilterAndQuery() {
     String path = createCities();
     try (Dataset ds = Jdal.open(path)) {

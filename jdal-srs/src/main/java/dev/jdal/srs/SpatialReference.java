@@ -130,6 +130,20 @@ public record SpatialReference(int epsg, String wkt, String proj4) {
         "Cannot transform WKT-only CRS without EPSG identifier");
   }
 
+  /** Projected CRS that EPSG defines with northing first. */
+  private static final java.util.Set<Integer> NORTH_FIRST_PROJECTED =
+      java.util.Set.of(
+          2193, 3035, 3034, 3041, 3042, 3043, 3044, 3045, 3046, 3047, 3048, 3049, 3050, 3051);
+
+  /**
+   * True if the EPSG definition of this CRS has latitude or northing as its first axis. Coordinates
+   * in jdal are x, y regardless; this tells how a protocol that follows the definition writes them.
+   * Known for geographic CRS and a few projected ones; other CRS are taken as east, north.
+   */
+  public boolean northingFirst() {
+    return epsg > 0 && (NORTH_FIRST_PROJECTED.contains(epsg) || isGeographic());
+  }
+
   public boolean isGeographic() {
     try {
       return toProj().getProjection().getName().equals("longlat")

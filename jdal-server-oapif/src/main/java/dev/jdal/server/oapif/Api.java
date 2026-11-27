@@ -1,0 +1,557 @@
+package dev.jdal.server.oapif;
+
+import dev.jdal.core.Dataset;
+import dev.jdal.core.Diagnostics;
+import dev.jdal.core.JdalException;
+import dev.jdal.core.Layer;
+import dev.jdal.core.Query;
+import dev.jdal.driver.geojson.GeoJson;
+import dev.jdal.feature.Feature;
+import dev.jdal.feature.FieldDefn;
+import dev.jdal.feature.FieldSubType;
+import dev.jdal.feature.GeomFieldDefn;
+import dev.jdal.geom.Envelope;
+import dev.jdal.geom.Geometry;
+import dev.jdal.geom.GeometryType;
+import dev.jdal.json.Json;
+import dev.jdal.json.JsonArray;
+import dev.jdal.json.JsonObject;
+import dev.jdal.json.JsonValue;
+import dev.jdal.server.oapif.FeatureServer.ApiException;
+import dev.jdal.server.oapif.FeatureServer.Response;
+import dev.jdal.srs.SpatialReference;
+import dev.jdal.srs.TransformException;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
+
+/** The resources of the API, independent of the HTTP server. */
+final class Api {
+
+  static final int DEFAULT_LIMIT = 10;
+  static final int MAX_LIMIT = 10_000;
+
+  private static final String CONF = "http://www.opengis.net/spec/ogcapi-features-1/1.0/conf/";
+  private static final String CONF_CRS =
+      "http://www.opengis.net/spec/ogcapi-features-2/1.0/conf/crs";
+  static final Set<String> ITEMS_PARAMETERS =
+      Set.of("f", "limit", "offset", "bbox", "bbox-crs", "datetime", "crs");
+  private static final String CONF_FILTER =
+      "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/";
+  private static final String QUERYABLES_REL =
+      "http://www.opengis.net/def/rel/ogc/1.0/queryables";
+  private static final String SCHEMA = "application/schema+json";
+  private static final String OPENAPI = "application/vnd.oai.openapi+json;version=3.0";
+
+  private final ServerOptions options;
+  private final Map<String, Collection> collections = new LinkedHashMap<>();
+
+  Api(Dataset dataset, ServerOptions options) {
+    this.options = options;
+    List<Layer> layers =
+        options.layers().isEmpty()
+            ? dataset.layers()
+            : options.layers().stream().map(dataset::requireLayer).toList();
+    for (Layer layer : layers) {
+      try {
+        Collection c = collection(layer);
+        collections.put(c.id(), c);
+      } catch (RuntimeException e) {
+        Diagnostics.warn("Layer " + layer.name() + " is not served: " + e.getMessage());
+      }
+    }
+    if (collections.isEmpty()) throw new JdalException("No layer can be served");
+  }
+
+  private Collection collection(Layer layer) {
+    if (layer.type().geomFields().isEmpty()) return new Collection(layer, null, options.crs());
+    SpatialReference srs =
+        options.sourceSrs() != null ? options.sourceSrs() : layer.type().srs();
+    if (srs != null) {
+      Collection c = new Collection(layer, srs, options.crs());
+      c.extent(); // fails now, not on a request, if the extent cannot be transformed
+      return c;
+    }
+    Envelope e = layer.extent().orElse(Envelope.EMPTY);
+    if (!e.isEmpty()
+        && (e.minX() < -180 || e.maxX() > 180 || e.minY() < -90 || e.maxY() > 90)) {
+      throw new JdalException(
+          "it has no CRS and its coordinates are not longitude/latitude; give the source CRS");
+    }
+    Diagnostics.warn(
+        "Layer " + layer.name() + " has no CRS: its coordinates are served as longitude/latitude");
+    return new Collection(layer, null, options.crs());
+  }
+
+  List<String> collectionIds() {
+    return List.copyOf(collections.keySet());
+  }
+
+  /** Layers are not thread safe, so one request at a time. */
+  synchronized Response handle(String rawPath, String rawQuery, String base) {
+    List<String> path = new ArrayList<>();
+    for (String s : rawPath.split("/")) {
+      if (!s.isEmpty()) path.add(decode(s.replace("+", "%2B")));
+    }
+    Map<String, String> params = parameters(rawQuery);
+    String f = params.get("f");
+    if (f != null && !f.equals("json") && !f.equals("geojson")) {
+      throw ApiException.badParameter("Unsupported format: " + f);
+    }
+    boolean features =
+        path.size() >= 3 && path.getFirst().equals("collections") && path.get(2).equals("items");
+    // the items resources know which parameters they take
+    if (!features) allow(params, Set.of("f"));
+
+    if (path.isEmpty()) return landingPage(base);
+    switch (path.getFirst()) {
+      case "conformance" -> {
+        if (path.size() == 1) return conformance();
+      }
+      case "api" -> {
+        if (path.size() == 1) return new Response(200, OPENAPI, openApi(base), null);
+      }
+      case "collections" -> {
+        if (path.size() == 1) return collections(base);
+        Collection c = collections.get(path.get(1));
+        if (c == null) throw ApiException.notFound("No collection " + path.get(1));
+        if (path.size() == 2) return Response.json(describe(c, base));
+        if (path.size() == 3 && path.get(2).equals("queryables")) {
+          return new Response(200, SCHEMA, queryables(c, base), null);
+        }
+        if (path.get(2).equals("items")) {
+          if (path.size() == 3) return items(c, params, rawQuery, base);
+          if (path.size() == 4) return item(c, path.get(3), params, base);
+        }
+      }
+      default -> {}
+    }
+    throw ApiException.notFound("No such resource");
+  }
+
+  // ------------------------------------------------------------------ metadata
+
+  private Response landingPage(String base) {
+    return Response.json(
+        JsonObject.builder()
+            .put("title", options.title())
+            .put(
+                "links",
+                array(
+                    link(base + "/", "self", Response.JSON),
+                    link(base + "/api", "service-desc", OPENAPI),
+                    link(base + "/conformance", "conformance", Response.JSON),
+                    link(base + "/collections", "data", Response.JSON)))
+            .build());
+  }
+
+  private static Response conformance() {
+    return Response.json(
+        JsonObject.builder()
+            .put(
+                "conformsTo",
+                Json.of(
+                    List.of(
+                        CONF + "core",
+                        CONF + "geojson",
+                        CONF + "oas30",
+                        CONF_CRS,
+                        CONF_FILTER + "queryables",
+                        CONF_FILTER + "queryables-query-parameters")))
+            .build());
+  }
+
+  private Response collections(String base) {
+    List<JsonValue> list = new ArrayList<>();
+    for (Collection c : collections.values()) list.add(describe(c, base));
+    return Response.json(
+        JsonObject.builder()
+            .put("links", array(link(base + "/collections", "self", Response.JSON)))
+            .put("collections", new JsonArray(list))
+            .build());
+  }
+
+  private JsonObject describe(Collection c, String base) {
+    String url = collectionUrl(c, base);
+    JsonObject.Builder o =
+        JsonObject.builder()
+            .put("id", c.id())
+            .put("title", c.id())
+            .put("itemType", "feature")
+            .put(
+                "links",
+                array(
+                    link(url, "self", Response.JSON),
+                    link(url + "/items", "items", Response.GEOJSON),
+                    link(url + "/queryables", QUERYABLES_REL, SCHEMA)))
+            .put("crs", Json.of(c.crsUris()));
+    if (c.storageCrs() != null) o.put("storageCrs", c.storageCrs().uri());
+    c.extent()
+        .ifPresent(
+            e ->
+                o.put(
+                    "extent",
+                    Json.of(
+                        Map.of(
+                            "spatial",
+                            Map.of(
+                                "bbox",
+                                List.of(List.of(e.minX(), e.minY(), e.maxX(), e.maxY())),
+                                "crs",
+                                Crs.CRS84.uri())))));
+    return o.build();
+  }
+
+  /** The JSON Schema of what can be filtered on (OGC API - Features Part 3). */
+  private static JsonObject queryables(Collection c, String base) {
+    Map<String, Object> properties = new LinkedHashMap<>();
+    for (FieldDefn field : c.queryables()) {
+      Map<String, Object> schema = new LinkedHashMap<>();
+      schema.put("title", field.name());
+      if (field.comment() != null) schema.put("description", field.comment());
+      schema.put("type", jsonType(field));
+      switch (field.type()) {
+        case DATE -> schema.put("format", "date");
+        case TIME -> schema.put("format", "time");
+        case DATETIME -> schema.put("format", "date-time");
+        default -> {}
+      }
+      properties.put(field.name(), schema);
+    }
+    // the geometry is queried with bbox; the schema describes it by format only, without a type
+    if (c.hasGeometry()) {
+      GeomFieldDefn g = c.layer().type().geomFields().getFirst();
+      properties.putIfAbsent(
+          g.name().isEmpty() ? "geometry" : g.name(),
+          Map.of("x-ogc-role", "primary-geometry", "format", geometryFormat(g.type())));
+    }
+    Map<String, Object> document = new LinkedHashMap<>();
+    document.put("$schema", "https://json-schema.org/draft/2020-12/schema");
+    document.put("$id", collectionUrl(c, base) + "/queryables");
+    document.put("type", "object");
+    document.put("title", c.id());
+    document.put("properties", properties);
+    document.put("additionalProperties", false);
+    return (JsonObject) Json.of(document);
+  }
+
+  private static String geometryFormat(GeometryType type) {
+    return switch (type) {
+      case POINT,
+          LINESTRING,
+          POLYGON,
+          MULTIPOINT,
+          MULTILINESTRING,
+          MULTIPOLYGON,
+          GEOMETRYCOLLECTION ->
+          "geometry-" + type.name().toLowerCase(Locale.ROOT);
+      default -> "geometry-any";
+    };
+  }
+
+  private JsonObject openApi(String base) {
+    Map<String, Object> paths = new LinkedHashMap<>();
+    paths.put("/", operation("Landing page"));
+    paths.put("/conformance", operation("Conformance classes"));
+    paths.put("/collections", operation("Collections"));
+    paths.put("/collections/{collectionId}", operation("A collection", path("collectionId")));
+    paths.put(
+        "/collections/{collectionId}/queryables",
+        operation("Queryables of a collection", path("collectionId")));
+    for (Collection c : collections.values()) {
+      paths.put("/collections/" + encodeSegment(c.id()) + "/items", itemsOperation(c));
+    }
+    paths.put(
+        "/collections/{collectionId}/items/{featureId}",
+        operation(
+            "A feature",
+            path("collectionId"),
+            path("featureId"),
+            query("crs", Map.of("type", "string", "format", "uri"))));
+    return (JsonObject)
+        Json.of(
+            Map.of(
+                "openapi", "3.0.3",
+                "info", Map.of("title", options.title(), "version", "1.0.0"),
+                "servers", List.of(Map.of("url", base)),
+                "paths", paths));
+  }
+
+  private static Map<String, Object> itemsOperation(Collection c) {
+    List<Object> parameters = new ArrayList<>();
+    parameters.add(
+        query(
+            "limit",
+            Map.of(
+                "type", "integer", "minimum", 1, "maximum", MAX_LIMIT, "default", DEFAULT_LIMIT)));
+    parameters.add(query("offset", Map.of("type", "integer", "minimum", 0, "default", 0)));
+    parameters.add(
+        query(
+            "bbox",
+            Map.of(
+                "type", "array", "minItems", 4, "maxItems", 6, "items",
+                Map.of("type", "number"))));
+    parameters.add(query("bbox-crs", Map.of("type", "string", "format", "uri")));
+    parameters.add(query("crs", Map.of("type", "string", "format", "uri")));
+    parameters.add(query("datetime", Map.of("type", "string")));
+    for (FieldDefn field : c.queryables()) {
+      parameters.add(query(field.name(), Map.of("type", jsonType(field))));
+    }
+    return operation("Features of " + c.id(), parameters.toArray());
+  }
+
+  private static String jsonType(FieldDefn field) {
+    if (field.subType() == FieldSubType.BOOLEAN) return "boolean";
+    return switch (field.type()) {
+      case INTEGER, INTEGER64 -> "integer";
+      case REAL -> "number";
+      default -> "string";
+    };
+  }
+
+  private static Map<String, Object> operation(String summary, Object... parameters) {
+    return Map.of(
+        "get",
+        Map.of(
+            "summary",
+            summary,
+            "parameters",
+            List.of(parameters),
+            "responses",
+            Map.of("200", Map.of("description", summary))));
+  }
+
+  private static Map<String, Object> path(String name) {
+    return Map.of(
+        "name", name, "in", "path", "required", true, "schema", Map.of("type", "string"));
+  }
+
+  private static Map<String, Object> query(String name, Map<String, Object> schema) {
+    return Map.of(
+        "name", name, "in", "query", "required", false, "style", "form", "explode", false,
+        "schema", schema);
+  }
+
+  // ------------------------------------------------------------------ features
+
+  private Response items(
+      Collection c, Map<String, String> params, String rawQuery, String base) {
+    Map<String, String> properties = new LinkedHashMap<>();
+    for (var p : params.entrySet()) {
+      if (ITEMS_PARAMETERS.contains(p.getKey())) continue;
+      if (c.queryable(p.getKey()).isEmpty()) {
+        throw ApiException.badParameter("Unknown parameter: " + p.getKey());
+      }
+      properties.put(p.getKey(), p.getValue());
+    }
+    int limit = (int) Math.min(integer(params, "limit", DEFAULT_LIMIT, 1), MAX_LIMIT);
+    long offset = integer(params, "offset", 0, 0);
+    Crs crs = crs(c, params, "crs");
+    Crs bboxCrs = crs(c, params, "bbox-crs");
+    Query query = Query.ALL;
+    String where = PropertyFilter.where(c.layer().type(), properties);
+    if (where != null) query = query.withWhere(where);
+    String datetime = params.get("datetime");
+    if (datetime != null) {
+      Predicate<Feature> p = Datetime.filter(datetime, c.layer().type());
+      if (p != null) query = query.withFilter(p);
+    }
+    String bbox = params.get("bbox");
+    if (bbox != null) query = bbox(c, query, bbox, bboxCrs);
+
+    // one feature more than asked for tells whether there is a next page
+    List<Feature> page;
+    try (Stream<Feature> s = c.layer().features(query.withLimit(limit + 1L), offset)) {
+      page = s.toList();
+    }
+    boolean more = page.size() > limit;
+    if (more) page = page.subList(0, limit);
+    long matched = query.isUnrestricted() ? c.layer().count() : c.layer().count(query);
+
+    String url = collectionUrl(c, base) + "/items";
+    List<JsonValue> links = new ArrayList<>();
+    links.add(link(url + (rawQuery == null ? "" : "?" + rawQuery), "self", Response.GEOJSON));
+    links.add(link(collectionUrl(c, base), "collection", Response.JSON));
+    if (more) links.add(link(pageUrl(url, params, limit, offset + limit), "next", Response.GEOJSON));
+    if (offset > 0) {
+      links.add(
+          link(pageUrl(url, params, limit, Math.max(0, offset - limit)), "prev", Response.GEOJSON));
+    }
+    List<JsonValue> features = new ArrayList<>(page.size());
+    for (Feature f : page) features.add(encode(c, f, crs));
+    return new Response(
+        200,
+        Response.GEOJSON,
+        JsonObject.builder()
+            .put("type", "FeatureCollection")
+            .put("features", new JsonArray(features))
+            .put("links", new JsonArray(links))
+            .put("timeStamp", Instant.now().truncatedTo(ChronoUnit.SECONDS).toString())
+            .put("numberMatched", matched)
+            .put("numberReturned", page.size())
+            .build(),
+        crs.uri());
+  }
+
+  private Response item(Collection c, String id, Map<String, String> params, String base) {
+    allow(params, Set.of("f", "crs"));
+    Crs crs = crs(c, params, "crs");
+    long fid;
+    try {
+      fid = Long.parseLong(id);
+    } catch (NumberFormatException e) {
+      throw ApiException.notFound("No feature " + id);
+    }
+    Feature f =
+        c.layer().feature(fid).orElseThrow(() -> ApiException.notFound("No feature " + id));
+    String url = collectionUrl(c, base);
+    JsonObject.Builder o = JsonObject.builder();
+    encode(c, f, crs).members().forEach(o::put);
+    o.put(
+        "links",
+        array(
+            link(url + "/items/" + fid, "self", Response.GEOJSON),
+            link(url, "collection", Response.JSON)));
+    return new Response(200, Response.GEOJSON, o.build(), crs.uri());
+  }
+
+  private static Crs crs(Collection c, Map<String, String> params, String name) {
+    String uri = params.get(name);
+    if (uri == null) return Crs.CRS84;
+    return c.crs(uri)
+        .orElseThrow(() -> ApiException.badParameter("Unsupported " + name + ": " + uri));
+  }
+
+  private static JsonObject encode(Collection c, Feature f, Crs crs) {
+    Geometry g;
+    try {
+      g = c.geometry(f, crs);
+    } catch (TransformException e) {
+      throw outside(crs);
+    }
+    if (g != null && !g.isEmpty()) {
+      Envelope e = g.envelope();
+      if (!Double.isFinite(e.minX() + e.minY() + e.maxX() + e.maxY())) throw outside(crs);
+    }
+    Feature out = g == f.geometry() ? f : f.withGeometry(g);
+    return GeoJson.feature(out);
+  }
+
+  private static ApiException outside(Crs crs) {
+    return ApiException.badParameter("The features cannot be expressed in " + crs.uri());
+  }
+
+  private static Query bbox(Collection c, Query query, String text, Crs crs) {
+    String[] parts = text.split(",", -1);
+    if (parts.length != 4 && parts.length != 6) {
+      throw ApiException.badParameter("bbox needs 4 or 6 numbers: " + text);
+    }
+    double[] v = new double[parts.length];
+    for (int i = 0; i < v.length; i++) {
+      try {
+        v[i] = Double.parseDouble(parts[i].strip());
+      } catch (NumberFormatException e) {
+        throw ApiException.badParameter("bbox needs numbers: " + text);
+      }
+      if (!Double.isFinite(v[i])) throw ApiException.badParameter("bbox needs numbers: " + text);
+    }
+    // with six numbers the third and sixth are elevations, which are not used
+    int upper = v.length / 2;
+    int x = crs.swap() ? 1 : 0;
+    int y = 1 - x;
+    double minX = v[x];
+    double minY = v[y];
+    double maxX = v[upper + x];
+    double maxY = v[upper + y];
+    if (minY > maxY) {
+      throw ApiException.badParameter("bbox has its minimum above its maximum: " + text);
+    }
+    // only a box in longitude and latitude can cross the antimeridian
+    if (minX > maxX && !crs.srs().isGeographic()) {
+      throw ApiException.badParameter("bbox has its minimum above its maximum: " + text);
+    }
+    try {
+      return c.restrict(query, crs.srs(), minX, minY, maxX, maxY);
+    } catch (TransformException e) {
+      throw ApiException.badParameter("bbox cannot be transformed: " + text);
+    }
+  }
+
+  // ------------------------------------------------------------------ helpers
+
+  private static String collectionUrl(Collection c, String base) {
+    return base + "/collections/" + encodeSegment(c.id());
+  }
+
+  private static String pageUrl(String url, Map<String, String> params, int limit, long offset) {
+    Map<String, String> p = new LinkedHashMap<>(params);
+    p.put("limit", Integer.toString(limit));
+    p.put("offset", Long.toString(offset));
+    List<String> parts = new ArrayList<>();
+    p.forEach((k, v) -> parts.add(encodeSegment(k) + "=" + encodeSegment(v)));
+    return url + "?" + String.join("&", parts);
+  }
+
+  private static String encodeSegment(String s) {
+    return URLEncoder.encode(s, StandardCharsets.UTF_8).replace("+", "%20");
+  }
+
+  private static String decode(String s) {
+    try {
+      return URLDecoder.decode(s, StandardCharsets.UTF_8);
+    } catch (IllegalArgumentException e) {
+      throw ApiException.badParameter("Invalid URL encoding: " + s);
+    }
+  }
+
+  private static Map<String, String> parameters(String rawQuery) {
+    Map<String, String> m = new LinkedHashMap<>();
+    if (rawQuery == null) return m;
+    for (String pair : rawQuery.split("&")) {
+      if (pair.isEmpty()) continue;
+      int eq = pair.indexOf('=');
+      String name = decode(eq < 0 ? pair : pair.substring(0, eq));
+      if (m.put(name, eq < 0 ? "" : decode(pair.substring(eq + 1))) != null) {
+        throw ApiException.badParameter("Parameter given twice: " + name);
+      }
+    }
+    return m;
+  }
+
+  /** The standard requires unknown parameters to be refused. */
+  private static void allow(Map<String, String> params, Set<String> known) {
+    for (String name : params.keySet()) {
+      if (!known.contains(name)) throw ApiException.badParameter("Unknown parameter: " + name);
+    }
+  }
+
+  private static long integer(Map<String, String> params, String name, long fallback, long min) {
+    String v = params.get(name);
+    if (v == null) return fallback;
+    try {
+      long n = Long.parseLong(v);
+      if (n >= min) return n;
+    } catch (NumberFormatException e) {
+      // reported below
+    }
+    throw ApiException.badParameter(name + " must be an integer of at least " + min + ": " + v);
+  }
+
+  private static JsonObject link(String href, String rel, String type) {
+    return JsonObject.builder().put("href", href).put("rel", rel).put("type", type).build();
+  }
+
+  private static JsonArray array(JsonValue... values) {
+    return new JsonArray(List.of(values));
+  }
+}

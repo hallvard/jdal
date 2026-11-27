@@ -13,6 +13,7 @@ mvn verify                                   # everything (~3 minutes); run it i
 JDAL_TEST_PG="PG:host=localhost port=55432 dbname=jdal user=postgres password=postgres" mvn verify
                                              # also runs the PostGIS integration test (Docker container jdal-pg)
 bin/jdal drivers                             # run the CLI from a checkout (jbang: docs/JBANG.md)
+jbang jbang/OapifConformance.java            # OGC conformance tests of the server (after install)
 ./mvnw ...                                   # Maven wrapper (Maven 4), used by the release workflow
 ```
 

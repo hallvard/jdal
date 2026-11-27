@@ -45,6 +45,19 @@ public interface Layer extends AutoCloseable {
     return s;
   }
 
+  /**
+   * One page: the features matching {@code query}, without the first {@code offset} matches. The
+   * query's limit is the size of the page. The default reads and skips them; drivers override this
+   * when their store can skip.
+   */
+  default Stream<Feature> features(Query query, long offset) {
+    if (offset < 0) throw new IllegalArgumentException("Negative offset: " + offset);
+    if (offset == 0) return features(query);
+    long limit = query.limit();
+    long end = limit < 0 || limit > Long.MAX_VALUE - offset ? -1 : offset + limit;
+    return features(query.withLimit(end)).skip(offset);
+  }
+
   default long count(Query query) {
     try (Stream<Feature> s = features(query)) {
       return s.count();

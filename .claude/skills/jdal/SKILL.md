@@ -1,6 +1,6 @@
 ---
 name: jdal
-description: How to use jdal, the pure-Java vector geodata library and CLI (a Java port of GDAL/OGR's vector side). Use when someone asks how to read, inspect, convert, reproject, filter, query or write geodata (GeoPackage, PostGIS, GeoJSON, shapefile, CSV, GML, WFS, OGC API Features, /vsi virtual files) with the jdal command line or with the Java API, or when a jdal command or call fails.
+description: How to use jdal, the pure-Java vector geodata library and CLI (a Java port of GDAL/OGR's vector side). Use when someone asks how to read, inspect, convert, reproject, filter, query or write geodata (GeoPackage, PostGIS, GeoJSON, shapefile, CSV, GML, WFS, OGC API Features, /vsi virtual files), or serve it as OGC API Features, with the jdal command line or with the Java API, or when a jdal command or call fails.
 ---
 
 # Using jdal
@@ -29,6 +29,7 @@ The examples use the command `jdal`. How to get it:
 jdal drivers            # what is available (rw = can write, ro = read only)
 jdal info FILE          # layers; -s summary of each layer; -a every feature
 jdal convert [options] SRC DST [LAYER...]
+jdal serve [options] SRC [LAYER...]    # OGC API - Features service, see "serve"
 jdal skill              # prints this guide; --install puts it where coding agents find it
 jdal                    # interactive mode: type  info ...  convert ...  drivers  exit  (Tab completes)
 ```
@@ -58,6 +59,48 @@ it opens the interactive mode, where commands are typed without the `jdal` prefi
 
 An existing destination file is replaced. Unknown option names and invalid values give a
 `Warning:` before the copy starts; a malformed `KEY=VALUE`, CRS or box is an error.
+
+### serve: publish a source as OGC API - Features
+
+```
+jdal serve data.gpkg                          # http://127.0.0.1:8080/collections, Ctrl-C stops
+jdal serve -p 9000 data.gpkg roads buildings  # another port, only two layers
+jdal serve --a_srs EPSG:25833 roads.shp       # the data has no .prj
+jdal serve "PG:host=localhost dbname=gis user=me password=secret"
+```
+
+Any source that jdal opens can be served (every layer is a collection). Read only; OGC API -
+Features Part 1 (core), Part 2 (CRS) and the queryables of Part 3, with GeoJSON. Feature ids are the source's fids.
+
+`items` takes:
+
+- `limit` (default 10, at most 10000), `offset`
+- `bbox`, and `bbox-crs` to say which CRS it is in (default CRS84)
+- `crs` for the output (default CRS84, longitude/latitude); also on a single feature. Offered:
+  CRS84, EPSG 4326 and 3857, the data's own (`storageCrs`) and what `--crs` adds, written as
+  `http://www.opengis.net/def/crs/EPSG/0/25833`. These follow the EPSG axis order: **4326 is
+  latitude first**, CRS84 is longitude first.
+- `datetime` (the first date field)
+- a field name for equality, e.g. `items?name=Oslo&pop=700000` (all must hold; strings ignore case)
+
+`/collections/{id}/queryables` lists (as JSON Schema) the fields that work as parameters, which is
+every field except lists, binary and names of other parameters, plus the geometry (use `bbox`).
+
+No CQL2 `filter`, comparisons other than equality, or HTML. Other parameters give 400.
+
+| option | meaning |
+|---|---|
+| `-p`, `--port N` | port (default 8080) |
+| `--host ADDRESS` | listen address; the default `127.0.0.1` is this machine only, `0.0.0.0` is everybody (there is no authentication) |
+| `--base-url URL` | public URL for links, behind a proxy |
+| `--cors` | let web pages from any origin read the data |
+| `--a_srs CRS` | CRS of the data, overriding the source |
+| `--crs EPSG:n` | also offer this CRS to clients (repeatable) |
+| `--title TEXT`, `--oo KEY=VALUE` | service title, open option for the source |
+
+Performance: PostGIS filters in the database; other formats are read and filtered per request, and
+requests take turns. From Java: `FeatureServer.start(dataset, ServerOptions.defaults())` in
+`jdal-server-oapif`.
 
 ### Recipes
 

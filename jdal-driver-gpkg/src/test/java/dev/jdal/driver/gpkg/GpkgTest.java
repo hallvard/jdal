@@ -9,6 +9,7 @@ import dev.jdal.srs.SpatialReference;
 import dev.jdal.testkit.Autotest;
 import dev.jdal.testkit.Port;
 import java.nio.file.Path;
+import java.sql.DriverManager;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -69,6 +70,45 @@ class GpkgTest {
       assertEquals(2, fs.size());
       assertNull(fs.getFirst().geometry());
       assertNotNull(fs.get(1).geometry());
+    }
+  }
+
+  @Test
+  void dateTimesOnTheWholeMinuteCanBeReadBack(@TempDir Path dir) throws Exception {
+    String path = dir.resolve("t.gpkg").toString();
+    List<String> texts =
+        List.of("2020-01-01T12:00:00Z", "2020-01-01T00:00:00Z", "2020-01-01T12:00:00");
+    try (Dataset ds = Jdal.create("GPKG", path, Map.of())) {
+      Layer l =
+          ds.createLayer(
+              FeatureType.of(
+                  "t",
+                  GeometryType.NONE,
+                  null,
+                  List.of(FieldDefn.of("ts", FieldType.DATETIME))),
+              Map.of());
+      for (String s : texts) l.insert(Feature.builder(l.type()).set("ts", s).build());
+    }
+    List<Object> expected = texts.stream().map(FieldValues::parseDateTime).toList();
+    try (var c = DriverManager.getConnection("jdbc:sqlite:" + path);
+        var st = c.createStatement()) {
+      try (var rs = st.executeQuery("SELECT ts FROM t ORDER BY rowid")) {
+        List<String> stored = new ArrayList<>();
+        while (rs.next()) stored.add(rs.getString(1));
+        assertEquals(
+            List.of(
+                "2020-01-01T12:00:00.000Z",
+                "2020-01-01T00:00:00.000Z",
+                "2020-01-01T12:00:00.000"),
+            stored);
+      }
+      // the form that earlier versions wrote
+      st.execute("INSERT INTO t (ts) VALUES ('2020-01-01T12:00.000Z')");
+    }
+    try (Dataset ds = Jdal.open(path)) {
+      List<Object> read = ds.requireLayer("t").features().map(f -> f.get(0)).toList();
+      assertEquals(expected, read.subList(0, 3));
+      assertEquals(expected.getFirst(), read.get(3));
     }
   }
 

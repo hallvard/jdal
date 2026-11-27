@@ -277,6 +277,10 @@ final class PgLayer implements Layer {
   }
 
   private Stream<Feature> select(String where, List<Object> params, long limit) {
+    return select(where, params, limit, 0);
+  }
+
+  private Stream<Feature> select(String where, List<Object> params, long limit, long offset) {
     String sql =
         "SELECT "
             + selectList()
@@ -284,7 +288,8 @@ final class PgLayer implements Layer {
             + qualified()
             + (where == null ? "" : " WHERE " + where)
             + (fidColumn != null ? " ORDER BY " + q(fidColumn) : "")
-            + (limit >= 0 ? " LIMIT " + limit : "");
+            + (limit >= 0 ? " LIMIT " + limit : "")
+            + (offset > 0 ? " OFFSET " + offset : "");
     try {
       PreparedStatement ps = conn.prepareStatement(sql);
       ps.setFetchSize(1000);
@@ -429,6 +434,19 @@ final class PgLayer implements Layer {
       if (query.limit() >= 0) s = s.limit(query.limit());
     }
     return s;
+  }
+
+  @Override
+  public Stream<Feature> features(Query query, long offset) {
+    // only without filters, and with a key that gives the pages a stable order
+    boolean filtered =
+        query.where() != null
+            || query.bbox() != null
+            || query.filter() != null
+            || query.spatial() != null;
+    return offset > 0 && !filtered && fidColumn != null
+        ? select(null, List.of(), query.limit(), offset)
+        : Layer.super.features(query, offset);
   }
 
   private static String postgisFunction(SpatialOp op) {

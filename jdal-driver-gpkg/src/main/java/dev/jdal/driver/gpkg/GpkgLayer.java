@@ -7,11 +7,25 @@ import java.sql.*;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /** A GeoPackage feature table. */
 final class GpkgLayer implements Layer {
+
+  /** The GeoPackage form of a date time, always with seconds and milliseconds. */
+  private static final DateTimeFormatter DATE_TIME =
+      DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS", Locale.ROOT);
+
+  /** Earlier versions of jdal wrote a time on the whole hour without its seconds. */
+  private static final Pattern NO_SECONDS = Pattern.compile("(.*T\\d{2}:\\d{2})(\\.000Z)");
+
+  private static String repairDateTime(String text) {
+    var m = NO_SECONDS.matcher(text);
+    return m.matches() ? m.group(1) + ":00" + m.group(2) : text;
+  }
 
   private final GpkgDataset dataset;
   private final Connection conn;
@@ -246,6 +260,10 @@ final class GpkgLayer implements Layer {
   }
 
   private Stream<Feature> query(String where, Object param, long limit) {
+    return query(where, param, limit, 0);
+  }
+
+  private Stream<Feature> query(String where, Object param, long limit, long offset) {
     String sql =
         "SELECT "
             + selectList()
@@ -254,7 +272,9 @@ final class GpkgLayer implements Layer {
             + (where == null ? "" : " WHERE " + where)
             + " ORDER BY "
             + q(fidColumn)
-            + (limit >= 0 ? " LIMIT " + limit : "");
+            // SQLite only accepts OFFSET after LIMIT, where -1 means all
+            + (limit >= 0 || offset > 0 ? " LIMIT " + limit : "")
+            + (offset > 0 ? " OFFSET " + offset : "");
     try {
       PreparedStatement ps = conn.prepareStatement(sql);
       if (param != null) ps.setObject(1, param);
@@ -323,6 +343,7 @@ final class GpkgLayer implements Layer {
     List<Object> values = new ArrayList<>(fieldColumns.size());
     for (FieldDefn f : t.fields()) {
       Object v = rs.getObject(col++);
+      if (f.type() == FieldType.DATETIME && v instanceof String s) v = repairDateTime(s);
       values.add(v == null ? null : FieldValues.coerce(f, v));
     }
     List<Geometry> geoms = geomColumn == null ? List.of() : java.util.Collections.singletonList(g);
@@ -343,6 +364,18 @@ final class GpkgLayer implements Layer {
       return query(null, null, query.limit());
     Stream<Feature> s = features().filter(query::matches);
     return query.limit() >= 0 ? s.limit(query.limit()) : s;
+  }
+
+  @Override
+  public Stream<Feature> features(Query query, long offset) {
+    boolean filtered =
+        query.where() != null
+            || query.bbox() != null
+            || query.filter() != null
+            || query.spatial() != null;
+    return offset > 0 && !filtered
+        ? query(null, null, query.limit(), offset)
+        : Layer.super.features(query, offset);
   }
 
   @Override
@@ -385,10 +418,8 @@ final class GpkgLayer implements Layer {
       case Double d -> ps.setDouble(idx, d);
       case byte[] b -> ps.setBytes(idx, b);
       case OffsetDateTime o ->
-          ps.setString(
-              idx,
-              o.withOffsetSameInstant(ZoneOffset.UTC).toString().replaceAll(":00Z$", ":00.000Z"));
-      case LocalDateTime t -> ps.setString(idx, t.toString());
+          ps.setString(idx, DATE_TIME.format(o.withOffsetSameInstant(ZoneOffset.UTC)) + "Z");
+      case LocalDateTime t -> ps.setString(idx, DATE_TIME.format(t));
       case List<?> l -> ps.setString(idx, GpkgTypes.listToJson(l));
       default -> ps.setString(idx, v.toString());
     }

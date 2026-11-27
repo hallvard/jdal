@@ -71,6 +71,23 @@ GitHub (it fetches the catalog and starts), `app install`, the interactive mode,
 with `java -jar` and as a jbang alias to a jar served over HTTP. Not tried: the release workflow and the
 GitHub download URL itself, because no release exists yet.
 
+## OGC conformance tests of the server
+
+`jbang/OapifConformance.java` serves data with `jdal-server-oapif` and runs OGC's test suite for
+OGC API - Features (Part 1 Core and Part 2 CRS) against it. No Docker: the suite comes from Maven
+Central (about 46 MB, once) and runs in a second jbang JVM.
+
+```
+mvn -q install -DskipTests
+jbang jbang/OapifConformance.java                       # generated GeoPackage with three layers
+jbang jbang/OapifConformance.java data.gpkg roads       # any source jdal can open, and its layers
+jbang jbang/OapifConformance.java --url http://host/    # a service that is already running
+```
+
+Reports and the suite's log go to `target/oapif-conformance/` (`--out` changes it). The exit code is 0
+when nothing failed, 1 on test failures and 2 when the run did not work. The generated data currently
+gives 2 failures (`verifyBboxCrsParameter`, see the status table in `FEASIBILITY.md`), so exit code 1.
+
 ## Why not a Maven repository
 
 The other way is to publish the modules to a Maven repository and use `//DEPS dev.jdal:jdal-cli:VERSION`
