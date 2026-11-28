@@ -45,6 +45,25 @@ final class PgDataset implements Dataset {
     for (String t : tables) layers.add(PgLayer.open(this, conn, schema, t));
   }
 
+  private int readers;
+
+  /**
+   * Before a query whose rows are streamed. PostgreSQL's driver fetches rows in portions only inside
+   * a transaction, else it holds the whole result in memory. A dataset that can be written to keeps
+   * its transaction for the writes.
+   */
+  synchronized void beginRead() throws SQLException {
+    if (writable) return;
+    if (readers++ == 0) conn.setAutoCommit(false);
+  }
+
+  /** After such a query is closed: the transaction ends with the last of them. */
+  synchronized void endRead() throws SQLException {
+    if (writable || --readers > 0 || conn.isClosed()) return;
+    conn.commit();
+    conn.setAutoCommit(true);
+  }
+
   Connection connection() {
     return conn;
   }

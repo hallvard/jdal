@@ -16,6 +16,7 @@ import java.util.Objects;
  * @param layers names of the layers to serve; empty for all
  * @param title title of the service
  * @param crs EPSG reference systems offered in addition to the standard ones and the data's own
+ * @param downloadLimit the most features in one download as GeoPackage; 0 for no downloads
  */
 public record ServerOptions(
     String host,
@@ -25,9 +26,13 @@ public record ServerOptions(
     SpatialReference sourceSrs,
     List<String> layers,
     String title,
-    List<SpatialReference> crs) {
+    List<SpatialReference> crs,
+    long downloadLimit) {
+
+  public static final long DEFAULT_DOWNLOAD_LIMIT = 100_000;
 
   public ServerOptions {
+    if (downloadLimit < 0) throw new IllegalArgumentException("Negative download limit");
     Objects.requireNonNull(host, "host");
     Objects.requireNonNull(title, "title");
     layers = List.copyOf(layers);
@@ -38,38 +43,51 @@ public record ServerOptions(
   }
 
   public static ServerOptions defaults() {
-    return new ServerOptions("127.0.0.1", 8080, null, false, null, List.of(), "jdal features", List.of());
+    return new ServerOptions(
+        "127.0.0.1",
+        8080,
+        null,
+        false,
+        null,
+        List.of(),
+        "jdal features",
+        List.of(),
+        DEFAULT_DOWNLOAD_LIMIT);
   }
 
   public ServerOptions withHost(String value) {
-    return new ServerOptions(value, port, baseUrl, cors, sourceSrs, layers, title, crs);
+    return new ServerOptions(value, port, baseUrl, cors, sourceSrs, layers, title, crs, downloadLimit);
   }
 
   public ServerOptions withPort(int value) {
-    return new ServerOptions(host, value, baseUrl, cors, sourceSrs, layers, title, crs);
+    return new ServerOptions(host, value, baseUrl, cors, sourceSrs, layers, title, crs, downloadLimit);
   }
 
   public ServerOptions withBaseUrl(String value) {
-    return new ServerOptions(host, port, value, cors, sourceSrs, layers, title, crs);
+    return new ServerOptions(host, port, value, cors, sourceSrs, layers, title, crs, downloadLimit);
   }
 
   public ServerOptions withCors(boolean value) {
-    return new ServerOptions(host, port, baseUrl, value, sourceSrs, layers, title, crs);
+    return new ServerOptions(host, port, baseUrl, value, sourceSrs, layers, title, crs, downloadLimit);
   }
 
   public ServerOptions withSourceSrs(SpatialReference value) {
-    return new ServerOptions(host, port, baseUrl, cors, value, layers, title, crs);
+    return new ServerOptions(host, port, baseUrl, cors, value, layers, title, crs, downloadLimit);
   }
 
   public ServerOptions withLayers(List<String> value) {
-    return new ServerOptions(host, port, baseUrl, cors, sourceSrs, value, title, crs);
+    return new ServerOptions(host, port, baseUrl, cors, sourceSrs, value, title, crs, downloadLimit);
   }
 
   public ServerOptions withTitle(String value) {
-    return new ServerOptions(host, port, baseUrl, cors, sourceSrs, layers, value, crs);
+    return new ServerOptions(host, port, baseUrl, cors, sourceSrs, layers, value, crs, downloadLimit);
   }
 
   public ServerOptions withCrs(List<SpatialReference> value) {
-    return new ServerOptions(host, port, baseUrl, cors, sourceSrs, layers, title, value);
+    return new ServerOptions(host, port, baseUrl, cors, sourceSrs, layers, title, value, downloadLimit);
+  }
+
+  public ServerOptions withDownloadLimit(long value) {
+    return new ServerOptions(host, port, baseUrl, cors, sourceSrs, layers, title, crs, value);
   }
 }

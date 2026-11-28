@@ -68,6 +68,11 @@ final class Collection {
     return layer;
   }
 
+  /** CRS of the data; WGS 84 if the layer does not say. */
+  SpatialReference srs() {
+    return srs;
+  }
+
   boolean hasGeometry() {
     return !layer.type().geomFields().isEmpty();
   }

@@ -1,7 +1,9 @@
 package dev.jdal.driver.geojson;
 
 import dev.jdal.feature.Feature;
+import dev.jdal.geom.Geometry;
 import dev.jdal.json.JsonObject;
+import dev.jdal.json.JsonValue;
 
 /** GeoJSON encoding of single features, for code that builds its own documents. */
 public final class GeoJson {
@@ -16,5 +18,14 @@ public final class GeoJson {
    */
   public static JsonObject feature(Feature f) {
     return GeoJsonWriter.toJson(f);
+  }
+
+  /**
+   * The geometry that a GeoJSON geometry object describes.
+   *
+   * @throws IllegalArgumentException if it is not one
+   */
+  public static Geometry geometry(JsonValue value) {
+    return GeoJsonGeometry.read(value);
   }
 }

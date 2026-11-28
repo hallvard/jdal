@@ -11,18 +11,23 @@ import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Pattern;
 
 /**
  * A read only OGC API - Features (Part 1: Core, GeoJSON) service over the layers of a dataset, on
- * the JDK's HTTP server.
+ * the JDK's HTTP server, with downloads of an area as GeoPackage at {@code /download}.
  *
  * <p>The dataset stays the caller's: close it after the server. Layers are not thread safe, so
  * requests take turns reading from it.
  */
 public final class FeatureServer implements AutoCloseable {
+
+  /** Largest request body that is read. */
+  private static final int MAX_BODY = 1_000_000;
 
   private static final System.Logger LOG = System.getLogger(FeatureServer.class.getName());
   private static final Pattern HOST = Pattern.compile("[A-Za-z0-9._-]+(:\\d+)?|\\[[0-9a-fA-F:.]+](:\\d+)?");
@@ -73,13 +78,23 @@ public final class FeatureServer implements AutoCloseable {
       if (options.cors()) {
         exchange.getResponseHeaders().set("Access-Control-Allow-Origin", "*");
       }
-      if (!method.equals("GET") && !method.equals("HEAD")) {
-        exchange.getResponseHeaders().set("Allow", "GET, HEAD");
-        r = Response.error(405, "MethodNotAllowed", "Only GET and HEAD are supported");
+      URI uri = exchange.getRequestURI();
+      boolean download = uri.getRawPath().equals("/download");
+      if (method.equals("OPTIONS") && options.cors()) {
+        preflight(exchange);
+        return;
+      }
+      boolean read = method.equals("GET") || method.equals("HEAD") && !download;
+      if (!read && !(download && method.equals("POST"))) {
+        String allowed = download ? "GET, POST" : "GET, HEAD";
+        exchange.getResponseHeaders().set("Allow", allowed);
+        r = Response.error(405, "MethodNotAllowed", "Allowed: " + allowed);
       } else {
         try {
-          URI uri = exchange.getRequestURI();
-          r = api.handle(uri.getRawPath(), uri.getRawQuery(), baseUrl(exchange));
+          r =
+              method.equals("POST")
+                  ? api.download(body(exchange))
+                  : api.handle(uri.getRawPath(), uri.getRawQuery(), baseUrl(exchange));
         } catch (ApiException e) {
           r = Response.error(e.status, e.code, e.getMessage());
         } catch (RuntimeException e) {
@@ -94,7 +109,41 @@ public final class FeatureServer implements AutoCloseable {
     }
   }
 
+  private static void preflight(HttpExchange exchange) throws IOException {
+    exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS");
+    exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type");
+    exchange.sendResponseHeaders(204, -1);
+  }
+
+  private static String body(HttpExchange exchange) throws IOException {
+    byte[] bytes = exchange.getRequestBody().readNBytes(MAX_BODY + 1);
+    if (bytes.length > MAX_BODY) {
+      throw new ApiException(413, "ContentTooLarge", "The request body is too large");
+    }
+    return new String(bytes, StandardCharsets.UTF_8);
+  }
+
+  /** Sends a file that was made for this response, and removes it. */
+  private static void sendFile(HttpExchange exchange, Response r) throws IOException {
+    try {
+      var headers = exchange.getResponseHeaders();
+      headers.set("Content-Type", r.contentType());
+      headers.set("Content-Disposition", "attachment; filename=\"" + r.file().getFileName() + "\"");
+      headers.set("Access-Control-Expose-Headers", "Content-Disposition");
+      exchange.sendResponseHeaders(r.status(), Files.size(r.file()));
+      try (OutputStream out = exchange.getResponseBody()) {
+        Files.copy(r.file(), out);
+      }
+    } finally {
+      Download.delete(r.file());
+    }
+  }
+
   private static void send(HttpExchange exchange, Response r, boolean head) throws IOException {
+    if (r.file() != null) {
+      sendFile(exchange, r);
+      return;
+    }
     byte[] body = Json.write(r.body()).getBytes(StandardCharsets.UTF_8);
     exchange.getResponseHeaders().set("Content-Type", r.contentType());
     if (r.crs() != null) {
@@ -122,10 +171,21 @@ public final class FeatureServer implements AutoCloseable {
     executor.close();
   }
 
-  /** {@code crs} is the URI of the CRS of the coordinates, or null if there are none. */
-  record Response(int status, String contentType, JsonObject body, String crs) {
+  /**
+   * @param crs the URI of the CRS of the coordinates, or null if there are none
+   * @param file sent instead of {@code body}, and then removed; or null
+   */
+  record Response(int status, String contentType, JsonObject body, String crs, Path file) {
     static final String JSON = "application/json";
     static final String GEOJSON = "application/geo+json";
+
+    Response(int status, String contentType, JsonObject body, String crs) {
+      this(status, contentType, body, crs, null);
+    }
+
+    static Response file(String contentType, Path file) {
+      return new Response(200, contentType, null, null, file);
+    }
 
     static Response json(JsonObject body) {
       return new Response(200, JSON, body, null);

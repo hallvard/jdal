@@ -53,6 +53,11 @@ public class ServeCommand implements Command<CommandInvocation> {
       converter = Converters.SrsConverter.class)
   List<SpatialReference> crs;
 
+  @Option(
+      name = "download-limit",
+      description = "Most features in a GeoPackage download (default 100000; 0: no downloads)")
+  Long downloadLimit;
+
   @OptionList(
       name = "oo",
       description = "Open option for the source KEY=VALUE (repeatable)",
@@ -94,6 +99,13 @@ public class ServeCommand implements Command<CommandInvocation> {
     if (port != null) options = options.withPort(port);
     if (host != null) options = options.withHost(host);
     if (title != null) options = options.withTitle(title);
+    if (downloadLimit != null) {
+      if (downloadLimit < 0) {
+        invocation.printErr("ERROR: --download-limit cannot be negative");
+        return CommandResult.FAILURE;
+      }
+      options = options.withDownloadLimit(downloadLimit);
+    }
     try (Dataset opened = Jdal.open(args.getFirst(), false, oo);
         FeatureServer server =
             FeatureServer.start(Mappings.view(mapping).apply(opened), options)) {

@@ -117,6 +117,18 @@ class ApiGuideTest {
           client.send(
               get.uri(server.uri().resolve("collections/cities/queryables")).build(), handler);
       assertFalse(queryables.body().contains("\"pop\""), queryables.body());
+      // nor does a download have the field
+      var file =
+          client.send(
+              get.uri(server.uri().resolve("download")).build(),
+              java.net.http.HttpResponse.BodyHandlers.ofFile(dir.resolve("download.gpkg")));
+      try (Dataset downloaded = Jdal.open(file.body().toString())) {
+        assertEquals(
+            List.of("name"),
+            downloaded.requireLayer("cities").type().fields().stream()
+                .map(FieldDefn::name)
+                .toList());
+      }
     }
   }
 

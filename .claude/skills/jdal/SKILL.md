@@ -98,9 +98,27 @@ No CQL2 `filter`, comparisons other than equality, or HTML. Other parameters giv
 | `--crs EPSG:n` | also offer this CRS to clients (repeatable) |
 | `--title TEXT`, `--oo KEY=VALUE` | service title, open option for the source |
 
+Downloads (not part of OGC API): `/download` gives the features of several collections within an
+area as one GeoPackage. Features that cross the boundary are included whole.
+
+```
+curl -o data.gpkg "http://127.0.0.1:8080/download?collections=roads,buildings&bbox=10,59,11,60"
+curl -o data.gpkg -H "Content-Type: application/json" http://127.0.0.1:8080/download -d '{
+  "collections": ["roads"],
+  "area": {"type": "Polygon", "coordinates": [[[10,59],[11,59],[11,60],[10,59]]]},
+  "crs": "http://www.opengis.net/def/crs/EPSG/0/25833"}'
+```
+
+`bbox` and `area` (GeoJSON Polygon or MultiPolygon) are longitude/latitude unless `bbox-crs` or
+`area-crs` says otherwise; `crs` reprojects the copy, which otherwise keeps each layer's CRS. Without
+`collections` all are taken (with an area: those with geometry), without an area everything. At most
+`--download-limit` features (default 100000, 0 turns downloads off; Java:
+`ServerOptions.withDownloadLimit`). `--mapping` applies: hidden fields are not in the file, and
+objects are flattened to `property_member`.
+
 Performance: PostGIS and GeoPackage preselect rows in the database for bbox (PostGIS) and
 property filters (see "Attribute filters in databases"); file formats are read and filtered per
-request, and requests take turns. From Java: `FeatureServer.start(dataset, ServerOptions.defaults())` in
+request, and requests take turns, so a large download makes the others wait while it is written. From Java: `FeatureServer.start(dataset, ServerOptions.defaults())` in
 `jdal-server-oapif`.
 
 ### Renaming layers and fields, selecting fields: `--mapping`

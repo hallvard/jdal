@@ -28,7 +28,7 @@ assessment and [CONSTRAINTS.md](CONSTRAINTS.md) for the rules.
 | `jdal-driver-postgis` | PostgreSQL/PostGIS (pgjdbc) |
 | `jdal-utils` | `Translate` (ogr2ogr core), `Info` (ogrinfo format) |
 | `jdal-mapping` | Configured renaming and selection of fields, and fields collected into embedded objects, as a view of any dataset (`--mapping`) |
-| `jdal-server-oapif` | OGC API - Features server over any dataset (`jdal serve`) |
+| `jdal-server-oapif` | OGC API - Features server over any dataset, with area downloads as GeoPackage (`jdal serve`) |
 | `jdal-cli` | `jdal info|convert|serve|drivers` (aesh) |
 | `jdal-testkit` | `@Port` annotation and access to GDAL's `autotest` data |
 

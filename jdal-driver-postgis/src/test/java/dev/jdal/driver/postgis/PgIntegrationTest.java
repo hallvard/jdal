@@ -29,6 +29,45 @@ class PgIntegrationTest {
   }
 
   @Test
+  void rowsAreStreamedAlsoWhenReadsAreNested() {
+    String name = "jdal_it_stream";
+    try (Dataset ds = Jdal.open(conn, true, Map.of())) {
+      Layer l =
+          ds.createLayer(
+              FeatureType.of(
+                  name, GeometryType.NONE, null, List.of(FieldDefn.of("n", FieldType.INTEGER))),
+              Map.of("OVERWRITE", "YES"));
+      for (int n = 0; n < 3500; n++) l.insert(Feature.builder(l.type()).set("n", n).build());
+    }
+    try (Dataset ds = Jdal.open(conn)) {
+      Layer l = ds.requireLayer(name);
+      try (var outer = l.features()) {
+        var rows = outer.iterator();
+        rows.next();
+        // another read starts and ends while this one has more portions to fetch
+        try (var inner = l.features(Query.sql("n < 5"))) {
+          assertEquals(5, inner.count());
+        }
+        assertEquals(3500, l.count());
+        int n = 1;
+        while (rows.hasNext()) {
+          rows.next();
+          n++;
+        }
+        assertEquals(3500, n);
+      }
+      try (var early = l.features()) {
+        early.iterator().next(); // closed before the end
+      }
+      assertEquals(10, l.count(Query.sql("n < 10")));
+    } finally {
+      try (Dataset ds = Jdal.open(conn, true, Map.of())) {
+        ds.deleteLayer(name);
+      }
+    }
+  }
+
+  @Test
   void preselectionDoesNotChangeTheResult() {
     String name = "jdal_it_filter";
     FeatureType t =

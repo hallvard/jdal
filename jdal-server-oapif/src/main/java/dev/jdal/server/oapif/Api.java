@@ -53,10 +53,12 @@ final class Api {
   private static final String SCHEMA = "application/schema+json";
   private static final String OPENAPI = "application/vnd.oai.openapi+json;version=3.0";
 
+  private final Dataset dataset;
   private final ServerOptions options;
   private final Map<String, Collection> collections = new LinkedHashMap<>();
 
   Api(Dataset dataset, ServerOptions options) {
+    this.dataset = dataset;
     this.options = options;
     List<Layer> layers =
         options.layers().isEmpty()
@@ -110,8 +112,10 @@ final class Api {
     }
     boolean features =
         path.size() >= 3 && path.getFirst().equals("collections") && path.get(2).equals("items");
-    // the items resources know which parameters they take
-    if (!features) allow(params, Set.of("f"));
+    // the items and download resources know which parameters they take
+    boolean download = path.size() == 1 && path.getFirst().equals("download") && downloads();
+    if (!features && !download) allow(params, Set.of("f"));
+    if (download) return download(Download.of(params, collections));
 
     if (path.isEmpty()) return landingPage(base);
     switch (path.getFirst()) {
@@ -139,19 +143,45 @@ final class Api {
     throw ApiException.notFound("No such resource");
   }
 
+  /** A download described by the body of a POST request. */
+  synchronized Response download(String body) {
+    if (!downloads()) throw ApiException.notFound("No such resource");
+    JsonValue json;
+    try {
+      json = Json.parse(body);
+    } catch (dev.jdal.json.JsonException e) {
+      throw ApiException.badParameter("The request body is not JSON");
+    }
+    if (!(json instanceof JsonObject o)) {
+      throw ApiException.badParameter("The request body must be a JSON object");
+    }
+    return download(Download.of(o, collections));
+  }
+
+  private boolean downloads() {
+    return options.downloadLimit() > 0 && dev.jdal.core.Jdal.driver("GPKG").isPresent();
+  }
+
+  private Response download(Download download) {
+    return Response.file(
+        Download.MEDIA_TYPE, download.write(dataset, options, options.downloadLimit()));
+  }
+
   // ------------------------------------------------------------------ metadata
 
   private Response landingPage(String base) {
+    List<JsonValue> links =
+        new ArrayList<>(
+            List.of(
+                link(base + "/", "self", Response.JSON),
+                link(base + "/api", "service-desc", OPENAPI),
+                link(base + "/conformance", "conformance", Response.JSON),
+                link(base + "/collections", "data", Response.JSON)));
+    if (downloads()) links.add(link(base + "/download", "enclosure", Download.MEDIA_TYPE));
     return Response.json(
         JsonObject.builder()
             .put("title", options.title())
-            .put(
-                "links",
-                array(
-                    link(base + "/", "self", Response.JSON),
-                    link(base + "/api", "service-desc", OPENAPI),
-                    link(base + "/conformance", "conformance", Response.JSON),
-                    link(base + "/collections", "data", Response.JSON)))
+            .put("links", new JsonArray(links))
             .build());
   }
 
@@ -278,6 +308,7 @@ final class Api {
             path("collectionId"),
             path("featureId"),
             query("crs", Map.of("type", "string", "format", "uri"))));
+    if (downloads()) paths.put("/download", downloadOperations());
     return (JsonObject)
         Json.of(
             Map.of(
@@ -285,6 +316,62 @@ final class Api {
                 "info", Map.of("title", options.title(), "version", "1.0.0"),
                 "servers", List.of(Map.of("url", base)),
                 "paths", paths));
+  }
+
+  private Map<String, Object> downloadOperations() {
+    String summary =
+        "Features within an area as a GeoPackage, at most " + options.downloadLimit();
+    Map<String, Object> responses =
+        Map.of(
+            "200",
+            Map.of(
+                "description",
+                summary,
+                "content",
+                Map.of(
+                    Download.MEDIA_TYPE,
+                    Map.of("schema", Map.of("type", "string", "format", "binary")))));
+    Map<String, Object> uri = Map.of("type", "string", "format", "uri");
+    Map<String, Object> names = Map.of("type", "array", "items", Map.of("type", "string"));
+    Map<String, Object> box =
+        Map.of("type", "array", "minItems", 4, "maxItems", 4, "items", Map.of("type", "number"));
+    Map<String, Object> body =
+        Map.of(
+            "type",
+            "object",
+            "additionalProperties",
+            false,
+            "properties",
+            Map.of(
+                "collections", names,
+                "bbox", box,
+                "bbox-crs", uri,
+                "area", Map.of("type", "object", "description", "GeoJSON (Multi)Polygon"),
+                "area-crs", uri,
+                "crs", uri));
+    return Map.of(
+        "get",
+        Map.of(
+            "summary",
+            summary,
+            "parameters",
+            List.of(
+                query("collections", names),
+                query("bbox", box),
+                query("bbox-crs", uri),
+                query("crs", uri)),
+            "responses",
+            responses),
+        "post",
+        Map.of(
+            "summary",
+            summary,
+            "requestBody",
+            Map.of(
+                "required", true,
+                "content", Map.of(Response.JSON, Map.of("schema", body))),
+            "responses",
+            responses));
   }
 
   private static Map<String, Object> itemsOperation(Collection c) {

@@ -292,7 +292,10 @@ final class PgLayer implements Layer {
             + (fidColumn != null ? " ORDER BY " + q(fidColumn) : "")
             + (limit >= 0 ? " LIMIT " + limit : "")
             + (offset > 0 ? " OFFSET " + offset : "");
+    boolean reading = false;
     try {
+      dataset.beginRead();
+      reading = true;
       PreparedStatement ps = conn.prepareStatement(sql);
       ps.setFetchSize(1000);
       for (int i = 0; i < params.size(); i++) ps.setObject(i + 1, params.get(i));
@@ -335,12 +338,20 @@ final class PgLayer implements Layer {
                 try {
                   rs.close();
                   ps.close();
+                  dataset.endRead();
                 } catch (SQLException e) {
                   throw new JdalException("Close failed: " + e.getMessage(), e);
                 }
               });
     } catch (SQLException e) {
       dataset.rollbackQuietly();
+      if (reading) {
+        try {
+          dataset.endRead();
+        } catch (SQLException ignored) {
+          // the failure of the query is what matters
+        }
+      }
       throw new JdalException("Query failed: " + e.getMessage(), e);
     }
   }
@@ -419,7 +430,7 @@ final class PgLayer implements Layer {
     if (fidColumn == null) return null;
     try {
       // a refused statement would abort a transaction, and with it what has been written
-      if (!conn.getAutoCommit()) return null;
+      if (dataset.writable() && !conn.getAutoCommit()) return null;
     } catch (SQLException e) {
       throw new JdalException("Query failed: " + e.getMessage(), e);
     }
