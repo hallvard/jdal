@@ -129,6 +129,7 @@ public final class GpkgDriver implements Driver {
   private static Connection connect(String location) throws SQLException {
     Connection c = DriverManager.getConnection("jdbc:sqlite:" + location);
     GpkgFilter.register(c);
+    GpkgSpatialIndex.register(c);
     return c;
   }
 
@@ -137,6 +138,7 @@ public final class GpkgDriver implements Driver {
     return List.of(
         OptionDef.string("FID", "fid", "Name of the integer primary key column"),
         OptionDef.string("GEOMETRY_NAME", "geom", "Name of the geometry column"),
-        OptionDef.string("IDENTIFIER", "Layer identifier, default the table name"));
+        OptionDef.string("IDENTIFIER", "Layer identifier, default the table name"),
+        OptionDef.string("SPATIAL_INDEX", "YES", "Whether to create an R-tree spatial index"));
   }
 }

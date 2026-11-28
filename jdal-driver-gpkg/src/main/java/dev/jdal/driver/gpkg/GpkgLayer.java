@@ -44,6 +44,9 @@ final class GpkgLayer implements Layer {
   private Envelope extent;
   private boolean extentDirty;
 
+  /** A new layer gets its spatial index when it is first synced, i.e. after the bulk of it. */
+  private boolean indexPending;
+
   private GpkgLayer(
       GpkgDataset dataset,
       Connection conn,
@@ -132,6 +135,13 @@ final class GpkgLayer implements Layer {
       }
     }
     if (fid == null) fid = "rowid";
+    Set<String> json = GpkgDataColumns.jsonColumns(conn, table);
+    for (int k = 0; k < fields.size(); k++) {
+      FieldDefn f = fields.get(k);
+      if (f.type() == FieldType.STRING && json.contains(columns.get(k))) {
+        fields.set(k, f.withType(FieldType.STRING, FieldSubType.JSON));
+      }
+    }
     List<GeomFieldDefn> geoms =
         geomCol == null
             ? List.of()
@@ -165,7 +175,12 @@ final class GpkgLayer implements Layer {
                 + " ("
                 + q(fid)
                 + " INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL");
-    if (g != null) sql.append(", ").append(q(geomName)).append(" BLOB");
+    String geomType =
+        g == null || g.type() == GeometryType.UNKNOWN
+            ? "GEOMETRY"
+            : g.type().displayName().toUpperCase(Locale.ROOT);
+    // declared with the geometry type, as the standard requires; the values are blobs
+    if (g != null) sql.append(", ").append(q(geomName)).append(' ').append(geomType);
     List<String> columns = new ArrayList<>();
     List<FieldDefn> fields = new ArrayList<>();
     for (FieldDefn f : requested.fields()) {
@@ -181,14 +196,19 @@ final class GpkgLayer implements Layer {
     try (Statement s = conn.createStatement()) {
       s.execute(sql.toString());
     }
+    for (FieldDefn f : fields) {
+      if (f.subType() == FieldSubType.JSON) GpkgDataColumns.registerJson(conn, table, f.name());
+    }
     String identifier = opt.getOrDefault("IDENTIFIER", table);
     try (PreparedStatement ps =
         conn.prepareStatement(
             "INSERT INTO gpkg_contents (table_name, data_type, identifier, srs_id) VALUES (?,"
-                + " 'features', ?, ?)")) {
+                + " ?, ?, ?)")) {
       ps.setString(1, table);
-      ps.setString(2, identifier);
-      ps.setInt(3, srs);
+      ps.setString(2, g == null ? "attributes" : "features");
+      ps.setString(3, identifier);
+      if (g == null) ps.setNull(4, Types.INTEGER);
+      else ps.setInt(4, srs);
       ps.executeUpdate();
     }
     List<GeomFieldDefn> geoms = List.of();
@@ -198,11 +218,7 @@ final class GpkgLayer implements Layer {
           conn.prepareStatement("INSERT INTO gpkg_geometry_columns VALUES (?, ?, ?, ?, ?, ?)")) {
         ps.setString(1, table);
         ps.setString(2, geomName);
-        ps.setString(
-            3,
-            g.type() == GeometryType.UNKNOWN
-                ? "GEOMETRY"
-                : g.type().displayName().toUpperCase(Locale.ROOT));
+        ps.setString(3, geomType);
         ps.setInt(4, srs);
         ps.setInt(5, d.hasZ() ? 1 : 0);
         ps.setInt(6, d.hasM() ? 1 : 0);
@@ -210,16 +226,21 @@ final class GpkgLayer implements Layer {
       }
       geoms = List.of(new GeomFieldDefn(geomName, g.type(), g.dimension(), g.srs(), true));
     }
-    return new GpkgLayer(
-        ds,
-        conn,
-        table,
-        fid,
-        g == null ? null : geomName,
-        srs,
-        new FeatureType(table, fields, geoms),
-        columns,
-        null);
+    GpkgLayer layer =
+        new GpkgLayer(
+            ds,
+            conn,
+            table,
+            fid,
+            g == null ? null : geomName,
+            srs,
+            new FeatureType(table, fields, geoms),
+            columns,
+            null);
+    String index = opt.getOrDefault("SPATIAL_INDEX", "YES");
+    layer.indexPending =
+        g != null && !index.equalsIgnoreCase("NO") && !index.equalsIgnoreCase("FALSE");
+    return layer;
   }
 
   // ------------------------------------------------------------------ reading
@@ -361,16 +382,15 @@ final class GpkgLayer implements Layer {
   @Override
   public Stream<Feature> features(Query query) {
     if (query.isUnrestricted()) return features();
-    if (query.where() != null) {
-      // the database preselects, the SQL engine decides
-      Predicate<Feature> sql = SqlEngine.require().compileFilter(type, query.where());
-      Stream<Feature> s =
-          preselect(query.where()).filter(f -> query.matches(f) && sql.test(f));
-      return query.limit() >= 0 ? s.limit(query.limit()) : s;
-    }
-    if (query.bbox() == null && query.filter() == null && query.spatial() == null)
-      return query(null, List.of(), query.limit());
-    Stream<Feature> s = features().filter(query::matches);
+    if (query.bbox() == null
+        && query.filter() == null
+        && query.spatial() == null
+        && query.where() == null) return query(null, List.of(), query.limit());
+    // the database preselects, the tests here decide
+    Predicate<Feature> sql =
+        query.where() == null ? null : SqlEngine.require().compileFilter(type, query.where());
+    Stream<Feature> s =
+        preselect(query).filter(f -> query.matches(f) && (sql == null || sql.test(f)));
     return query.limit() >= 0 ? s.limit(query.limit()) : s;
   }
 
@@ -386,16 +406,45 @@ final class GpkgLayer implements Layer {
         : Layer.super.features(query, offset);
   }
 
-  /** The rows that may match the attribute filter {@code where}; all rows if SQLite cannot say. */
-  private Stream<Feature> preselect(String where) {
-    DatabaseFilter.Condition c = DatabaseFilter.translate(where, this::column, GpkgFilter.DIALECT);
-    if (c == null) return features();
+  /**
+   * The rows that may match the query, as far as SQLite can tell from the spatial index and the
+   * columns; all rows if it cannot.
+   */
+  private Stream<Feature> preselect(Query query) {
+    List<String> conditions = new ArrayList<>();
+    List<Object> parameters = new ArrayList<>();
     try {
-      return query(c.sql(), c.parameters(), -1);
-    } catch (JdalException e) {
+      if (hasSpatialIndex()) {
+        // each box by itself: a geometry can reach both without reaching where they overlap
+        if (query.bbox() != null) inBox(query.bbox(), conditions, parameters);
+        SpatialFilter spatial = query.spatial();
+        if (spatial != null && spatial.op().needsEnvelopeOverlap()) {
+          inBox(spatial.envelope(), conditions, parameters);
+        }
+      }
+      if (query.where() != null) {
+        DatabaseFilter.Condition c =
+            DatabaseFilter.translate(query.where(), this::column, GpkgFilter.DIALECT);
+        if (c != null) {
+          conditions.add(c.sql());
+          parameters.addAll(c.parameters());
+        }
+      }
+      if (conditions.isEmpty()) return features();
+      return query(String.join(" AND ", conditions), parameters, -1);
+    } catch (SQLException | JdalException e) {
       Diagnostics.warn("Filtering all features of " + table + " here: " + e.getMessage());
       return features();
     }
+  }
+
+  private boolean hasSpatialIndex() throws SQLException {
+    return geomColumn != null && GpkgSpatialIndex.exists(conn, table, geomColumn);
+  }
+
+  private void inBox(Envelope box, List<String> conditions, List<Object> parameters) {
+    conditions.add(GpkgSpatialIndex.condition(table, geomColumn, fidColumn));
+    parameters.addAll(List.of(box.minX(), box.maxX(), box.minY(), box.maxY()));
   }
 
   private DatabaseFilter.Column column(String property) {
@@ -591,6 +640,9 @@ final class GpkgLayer implements Layer {
                 + " "
                 + GpkgTypes.sqlType(field));
       }
+      if (field.subType() == FieldSubType.JSON) {
+        GpkgDataColumns.registerJson(conn, table, field.name());
+      }
       fieldColumns.add(field.name());
       type = type.addField(field);
     } catch (SQLException e) {
@@ -626,6 +678,10 @@ final class GpkgLayer implements Layer {
           ps.executeUpdate();
         }
         extentDirty = false;
+      }
+      if (indexPending) {
+        GpkgSpatialIndex.create(conn, table, geomColumn, fidColumn);
+        indexPending = false;
       }
       if (!conn.getAutoCommit()) conn.commit();
     } catch (SQLException e) {

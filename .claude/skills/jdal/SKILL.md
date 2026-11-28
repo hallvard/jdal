@@ -206,7 +206,7 @@ jdal info /vsicurl/https://example.org/data.geojson
 
 | driver | open | create |
 |---|---|---|
-| `GPKG` (`.gpkg`) | | layer: `FID`, `GEOMETRY_NAME`, `IDENTIFIER` |
+| `GPKG` (`.gpkg`) | | layer: `FID`, `GEOMETRY_NAME`, `IDENTIFIER`, `SPATIAL_INDEX=YES/NO` |
 | `PostgreSQL` (`PG:...`) | | layer: `OVERWRITE`, `LAUNDER`, `FID`, `GEOMETRY_NAME`, `SPATIAL_INDEX=GIST/NONE` |
 | `GeoJSON` | | none |
 | `ESRI Shapefile` (file or directory) | `PROMOTE_TO_MULTI` | layer: `SHPT`, `ENCODING`, `OVERWRITE`, `PROMOTE_TO_MULTI` |
@@ -287,6 +287,10 @@ key), `=` and `IN` on uuid columns, and `=` and `IN` on text and varchar if ther
 ```sql
 CREATE INDEX ON roads (lower(code));
 ```
+
+GeoPackage layers created by jdal get an R-tree spatial index (layer creation option
+`SPATIAL_INDEX=NO` to skip it), which bbox and spatial filters use; a layer without one is read in
+full for them.
 
 In GeoPackage the key, and `=` on indexed integer and real columns, use an index (for ranges SQLite
 decides, and may scan); text is preselected without one, and dates are not preselected. Filters with arithmetic, functions or casts, `NOT` (except

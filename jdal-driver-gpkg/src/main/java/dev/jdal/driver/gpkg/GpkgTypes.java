@@ -44,7 +44,6 @@ final class GpkgTypes {
 
   static String sqlType(FieldDefn f) {
     if (f.subType() == FieldSubType.BOOLEAN) return "BOOLEAN";
-    if (f.subType() == FieldSubType.JSON) return "JSON";
     if (f.subType() == FieldSubType.INT16) return "SMALLINT";
     if (f.subType() == FieldSubType.FLOAT32) return "FLOAT";
     return switch (f.type()) {

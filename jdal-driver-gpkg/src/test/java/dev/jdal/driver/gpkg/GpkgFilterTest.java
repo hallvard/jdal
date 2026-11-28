@@ -117,6 +117,7 @@ class GpkgFilterTest {
     String path = create();
     try (var c = DriverManager.getConnection("jdbc:sqlite:" + path);
         var s = c.createStatement()) {
+      GpkgSpatialIndex.register(c); // for the triggers of the spatial index
       // a geometry that cannot be decoded, so reading this row fails
       s.execute("UPDATE t SET geom = x'00' WHERE s = 'b'");
     }

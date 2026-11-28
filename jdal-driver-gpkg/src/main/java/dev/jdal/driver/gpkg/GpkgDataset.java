@@ -127,8 +127,8 @@ final class GpkgDataset implements Dataset {
     try (Statement s = conn.createStatement();
         ResultSet rs =
             s.executeQuery(
-                "SELECT table_name FROM gpkg_contents WHERE data_type = 'features' ORDER BY"
-                    + " rowid")) {
+                "SELECT table_name FROM gpkg_contents WHERE data_type IN ('features',"
+                    + " 'attributes') ORDER BY rowid")) {
       while (rs.next()) tables.add(rs.getString(1));
     }
     for (String t : tables) layers.add(GpkgLayer.open(this, conn, t));
@@ -180,6 +180,8 @@ final class GpkgDataset implements Dataset {
   public synchronized void deleteLayer(String name) {
     GpkgLayer l = (GpkgLayer) requireLayer(name);
     try (Statement s = conn.createStatement()) {
+      GpkgSpatialIndex.drop(conn, l.name());
+      GpkgDataColumns.drop(conn, l.name());
       s.execute("DROP TABLE " + GpkgLayer.q(l.name()));
       s.execute("DELETE FROM gpkg_geometry_columns WHERE table_name = " + GpkgLayer.lit(l.name()));
       s.execute("DELETE FROM gpkg_contents WHERE table_name = " + GpkgLayer.lit(l.name()));

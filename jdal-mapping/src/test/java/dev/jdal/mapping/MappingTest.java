@@ -35,7 +35,7 @@ class MappingTest {
                     List.of(
                         FieldDefn.of("navn", FieldType.STRING),
                         FieldDefn.of("lengde", FieldType.INTEGER))),
-                Map.of());
+                Map.of("SPATIAL_INDEX", "NO"));
         for (int i = 1; i <= 5; i++) {
           l.insert(
               Feature.builder(l.type())
