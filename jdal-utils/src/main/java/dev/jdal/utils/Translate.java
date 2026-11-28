@@ -77,7 +77,14 @@ public final class Translate {
       geomFields.add(ng);
     }
     String name = single && o.newLayerName() != null ? o.newLayerName() : st.name();
-    FeatureType dt = new FeatureType(name, st.fields(), geomFields);
+    FeatureType dt = new FeatureType(name, st.fields(), geomFields, st.objects());
+    if (!dst.driver().supportsObjects()) {
+      try {
+        dt = dt.flatten();
+      } catch (IllegalArgumentException e) {
+        throw new JdalException(e.getMessage(), e);
+      }
+    }
 
     Layer out = dst.createLayer(dt, o.layerOptions());
     long n = 0;

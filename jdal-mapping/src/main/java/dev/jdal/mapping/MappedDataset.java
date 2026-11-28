@@ -24,7 +24,7 @@ final class MappedDataset implements Dataset {
     List<Layer> out = new ArrayList<>();
     var names = new HashSet<String>();
     for (Layer layer : source.layers()) {
-      var mapped = new MappedLayer(layer, mapping.layers().get(layer.name()));
+      var mapped = new MappedLayer(layer, mapping, mapping.layers().get(layer.name()));
       if (!names.add(mapped.name().toLowerCase(Locale.ROOT))) {
         throw Mapping.error("two layers would be called '" + mapped.name() + "'");
       }

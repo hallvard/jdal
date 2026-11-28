@@ -5,6 +5,8 @@ import dev.jdal.feature.Feature;
 import dev.jdal.feature.FeatureType;
 import dev.jdal.feature.FieldDefn;
 import dev.jdal.feature.FieldSubType;
+import dev.jdal.feature.ObjectDefn;
+import dev.jdal.feature.ObjectPart;
 import dev.jdal.json.*;
 import dev.jdal.srs.SpatialReference;
 import dev.jdal.vsi.Vsi;
@@ -15,7 +17,11 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Writes a FeatureCollection, one feature per line. Output is strict JSON: NaN or infinite
@@ -53,10 +59,15 @@ final class GeoJsonWriter {
   static JsonObject toJson(Feature f) {
     JsonObject.Builder props = JsonObject.builder();
     List<FieldDefn> fields = f.type().fields();
+    Map<String, ObjectDefn> objects = new HashMap<>(); // by the fields that make them up
+    for (ObjectDefn o : f.type().objects()) o.fieldNames().forEach(n -> objects.put(n, o));
+    Set<ObjectDefn> written = new HashSet<>();
     for (int i = 0; i < fields.size(); i++) {
       FieldDefn d = fields.get(i);
-      Object v = f.get(i);
-      props.put(d.name(), v == null ? JsonNull.INSTANCE : value(d, v));
+      ObjectDefn object = objects.get(d.name());
+      // an object is written where its first field is
+      if (object == null) props.put(d.name(), property(f, i));
+      else if (written.add(object)) props.put(object.name(), object(f, object));
     }
     JsonObject.Builder o = JsonObject.builder().put("type", "Feature");
     if (f.hasFid()) o.put("id", f.fid());
@@ -64,6 +75,27 @@ final class GeoJsonWriter {
     o.put(
         "geometry", f.geometry() == null ? JsonNull.INSTANCE : GeoJsonGeometry.write(f.geometry()));
     return o.build();
+  }
+
+  private static JsonValue property(Feature f, int i) {
+    Object v = f.get(i);
+    return v == null ? JsonNull.INSTANCE : value(f.type().fields().get(i), v);
+  }
+
+  /** The object, or null if none of its members has a value. */
+  private static JsonValue object(Feature f, ObjectDefn object) {
+    JsonObject.Builder out = JsonObject.builder();
+    boolean empty = true;
+    for (ObjectPart part : object.parts()) {
+      JsonValue v =
+          switch (part) {
+            case ObjectDefn.Member m -> property(f, f.type().requireFieldIndex(m.field()));
+            case ObjectDefn o -> object(f, o);
+          };
+      empty &= v == JsonNull.INSTANCE;
+      out.put(part.name(), v);
+    }
+    return empty ? JsonNull.INSTANCE : out.build();
   }
 
   private static JsonValue value(FieldDefn d, Object v) {

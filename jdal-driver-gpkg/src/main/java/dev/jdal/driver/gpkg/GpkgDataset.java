@@ -224,6 +224,7 @@ final class GpkgDataset implements Dataset {
   @Override
   public synchronized void close() {
     try {
+      if (conn.isClosed()) return; // closing twice is harmless, e.g. a view and then its source
       for (GpkgLayer l : layers) l.sync();
       if (!conn.getAutoCommit()) conn.commit();
       conn.close();

@@ -1,6 +1,9 @@
 # Datatypes (embedded objects): design
 
-Status: design only, nothing here is built.
+Status: built are datatype declarations, collect, nested GeoJSON output (so also the server),
+automatic flattening in `Translate`, and for nested values that are read: `flatten` and `nested`.
+Not built: describing datatypes in the server's schemas, and a flatten prefix for the targets of a
+collected object.
 
 ## Goal
 
@@ -32,7 +35,8 @@ drivers stays GDAL's: objects appear only when a mapping asks for them.
 
 - A datatype has a name and an ordered list of members, each with a name and a type.
 - A member may itself be a datatype.
-- A feature type records which of its properties are of which datatype. The same datatype can be used
+- A feature type records which of its properties are of which datatype (`FeatureType.objects`,
+  `ObjectDefn`); inside jdal the field of a member is called `property.member`. The same datatype can be used
   for several properties; the prefix keeps their flat fields apart.
 - Only scalar types can be lists. There is no list of a datatype, neither as a property nor as a
   member. A member that is a list of scalars is one field of a list type.
@@ -56,7 +60,8 @@ Both are configured per layer in the `--mapping` file.
   `"from": {"lokalId": "lokalid", "navnerom": "ns"}`.
 - Source fields are matched ignoring case. The datatype supplies the member's spelling (`lokalId`,
   although a database may say `lokalid`).
-- Member types are those of the source fields.
+- Member types are those of the source fields; types declared in the datatype are used when values
+  are read from JSON.
 
 **Flatten** an object into fields.
 
@@ -68,6 +73,18 @@ Both are configured per layer in the `--mapping` file.
   may be empty.
 - Nested datatypes add up their prefixes (`a_b_member`).
 - A name clash, ignoring case, is an error. Nothing is numbered or renamed silently.
+
+**Nested** values are read as a field holding JSON (nested GeoJSON properties, JSON columns).
+`flatten` splits such a field, and `nested` declares it an object of a datatype again:
+
+```json
+{"layers": {"veg": {"nested": {"identifikasjon": "Identifikasjon"}}}}
+{"layers": {"veg": {"flatten": {"identifikasjon": {"type": "Identifikasjon", "prefix": "id_"}}}}}
+```
+
+JSON has no schema, so both name the datatype, and a member that is not a string declares its type
+(`{"name": "versjonId", "type": "Integer"}`). A missing member is null, an undeclared one is left
+out, and a value that does not fit is an error. The source cannot filter on these members.
 
 ## Format support
 
@@ -93,22 +110,22 @@ a short or empty prefix.
 
 ## Filtering
 
-Built, apart from members of collected objects. `Query.where` keeps the meaning of OGR SQL on every
+Built. `Query.where` keeps the meaning of OGR SQL on every
 source. A driver may preselect rows with a condition that accepts at least what the filter accepts
 (`DatabaseFilter` for GeoPackage and PostGIS, CQL2 and OGC filters for the web services), and the
 whole filter is applied again. A mapped layer gives its source the filter with the source's names
 (`WhereRewriter`) and applies the original itself, so that fields left out cannot be named.
 
-A filter on a member of a collected object has to be rewritten to the flat field in the same way.
+A member of a collected object is a field called `property.member`, so it is renamed in the same way.
 
 ## Further rules
 
 - `keep`, `drop` and `fields` (renaming) apply to source fields before `collect`. Collecting a field
   that is left out is an error; members are named by `collect`, not by `fields`.
 - Filters, SQL and server query parameters reach a member as `property.member`. OGR SQL reads a dot
-  as table and field, so this needs care.
-- Reading a source that already has nested values (GeoJSON, GML) produces objects only when the
-  mapping declares the datatype.
+  as table and field, so in filters the name is quoted.
+- Reading a source that already has nested values (GeoJSON) produces objects only when the mapping
+  declares the datatype (`nested`).
 
 ## Out of scope for now
 

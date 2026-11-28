@@ -121,6 +121,115 @@ class ApiGuideTest {
   }
 
   @Test
+  void datatypes() throws Exception {
+    var mapping =
+        dev.jdal.mapping.Mapping.parse(
+            """
+            {"datatypes": {"Info": ["navn", "folk"]},
+             "layers": {"cities": {"collect": {"info": {"type": "Info",
+                        "from": {"navn": "name", "folk": "pop"}}}}}}
+            """);
+    String path = createCities();
+    try (Dataset ds = mapping.apply(Jdal.open(path));
+        var server =
+            dev.jdal.server.oapif.FeatureServer.start(
+                ds, dev.jdal.server.oapif.ServerOptions.defaults().withPort(0));
+        var client = java.net.http.HttpClient.newHttpClient()) {
+      var handler = java.net.http.HttpResponse.BodyHandlers.ofString();
+      var uri = server.uri().resolve("collections/cities/items?info.navn=Alta");
+      String body =
+          client.send(java.net.http.HttpRequest.newBuilder(uri).build(), handler).body();
+      assertTrue(
+          body.replace(" ", "").contains("\"info\":{\"navn\":\"Alta\",\"folk\":20000}"), body);
+      assertFalse(body.contains("Oslo"), body);
+
+      // a format without objects gets flat fields
+      try (Dataset out = Jdal.create("GPKG", dir.resolve("flat.gpkg").toString(), Map.of())) {
+        Translate.translate(ds, out, TranslateOptions.defaults());
+      }
+      String json = dir.resolve("nested.geojson").toString();
+      try (Dataset out = Jdal.create("GeoJSON", json, Map.of())) {
+        Translate.translate(ds, out, TranslateOptions.defaults());
+      }
+      assertTrue(
+          Vsi.global().readString(json).replace(" ", "").contains("\"info\":{\"navn\":\"Oslo\""));
+    }
+    try (Dataset flat = Jdal.open(dir.resolve("flat.gpkg").toString())) {
+      assertEquals(
+          List.of("info_navn", "info_folk"),
+          flat.requireLayer("cities").type().fields().stream().map(FieldDefn::name).toList());
+      assertEquals(1, flat.requireLayer("cities").count(Query.sql("info_navn = 'oslo'")));
+    }
+  }
+
+  @Test
+  void datatypesRoundTrip() {
+    String types =
+        """
+        "datatypes": {"Info": ["navn", {"name": "folk", "type": "Integer"}]}
+        """;
+    String collect =
+        "{" + types + ", \"layers\": {\"cities\": {\"collect\": {\"info\": {\"type\": \"Info\","
+            + " \"prefix\": \"i_\"}}, \"name\": \"byer\"}}}";
+    String nested = "{" + types + ", \"layers\": {\"byer\": {\"nested\": {\"info\": \"Info\"}}}}";
+    String flatten =
+        "{" + types + ", \"layers\": {\"byer\": {\"flatten\": {\"info\": {\"type\": \"Info\","
+            + " \"prefix\": \"i_\"}}}}}";
+
+    // columns
+    String columns = dir.resolve("columns.gpkg").toString();
+    try (Dataset source = Jdal.open(createCities());
+        Dataset renamed =
+            dev.jdal.mapping.Mapping.parse(
+                    "{\"layers\": {\"cities\": {\"fields\": {\"name\": \"i_navn\", \"pop\": \"i_folk\"}}}}")
+                .apply(source);
+        Dataset out = Jdal.create("GPKG", columns, Map.of())) {
+      Translate.translate(renamed, out, TranslateOptions.defaults());
+    }
+    // to nested GeoJSON
+    String first = dir.resolve("byer.geojson").toString();
+    Translate.translate(
+        columns,
+        first,
+        TranslateOptions.defaults(),
+        ds -> dev.jdal.mapping.Mapping.parse(collect).apply(ds));
+    // taken as an object again, it is written as it was
+    String second = dir.resolve("again").resolve("byer.geojson").toString();
+    dir.resolve("again").toFile().mkdir();
+    Translate.translate(
+        first,
+        second,
+        TranslateOptions.defaults(),
+        ds -> dev.jdal.mapping.Mapping.parse(nested).apply(ds));
+    assertEquals(read(first), read(second));
+    // and flattened, the columns are back
+    String back = dir.resolve("back.gpkg").toString();
+    Translate.translate(
+        first,
+        back,
+        TranslateOptions.defaults(),
+        ds -> dev.jdal.mapping.Mapping.parse(flatten).apply(ds));
+    try (Dataset a = Jdal.open(columns);
+        Dataset b = Jdal.open(back)) {
+      Layer before = a.layers().getFirst(), after = b.layers().getFirst();
+      assertEquals(
+          before.type().fields().stream().map(f -> f.name() + " " + f.type()).toList(),
+          after.type().fields().stream().map(f -> f.name() + " " + f.type()).toList());
+      assertEquals(
+          before.features().map(Feature::values).toList(),
+          after.features().map(Feature::values).toList());
+    }
+  }
+
+  private static String read(String path) {
+    try {
+      return Vsi.global().readString(path);
+    } catch (java.io.IOException e) {
+      throw new java.io.UncheckedIOException(e);
+    }
+  }
+
+  @Test
   void readFilterAndQuery() {
     String path = createCities();
     try (Dataset ds = Jdal.open(path)) {

@@ -131,6 +131,48 @@ or an unknown member in the file is an error. The renamed view is read only.
 From Java (`jdal-mapping`): `Mapping.read("names.json").apply(dataset)`, or `Mapping.parse(json)`;
 closing the view closes the dataset.
 
+#### Collecting fields into objects (datatypes)
+
+```json
+{"datatypes": {"Identifikasjon": ["lokalId", "navnerom", "versjonId"]},
+ "layers": {"veg": {"collect": {
+     "identifikasjon": {"type": "Identifikasjon", "prefix": "ident_"}}}}}
+```
+
+The columns `ident_lokalId`, `ident_navnerom` and `ident_versjonId` become one property
+`identifikasjon`. A member's source field is prefix + member (default prefix: property and `_`),
+matched ignoring case; `"from": {"lokalId": "lokalid", "navnerom": "ns"}` names fields that do not
+follow the pattern. Without `type`, `from` defines the members. A datatype member can itself be a
+datatype (`{"name": "pos", "type": "Posisjon"}`; the field is then `prefix_pos_x`, and `from` uses
+`pos.x`).
+
+- GeoJSON output and the server nest the members; an object with no values is `null`.
+- Other formats get flat fields called property + `_` + member (`identifikasjon_lokalId`).
+- In filters, SQL and server parameters the member is called `property.member`; quote it in filters:
+  `"identifikasjon.lokalId" = 'abc'`, `/collections/veg/items?identifikasjon.lokalId=abc`.
+
+Where nested values come in again (nested GeoJSON, a JSON column), a field holding the object as
+JSON can be taken as the datatype, or split into fields:
+
+```json
+{"datatypes": {"Identifikasjon": ["lokalId", "navnerom", "versjonId"]},
+ "layers": {"veg": {"nested": {"identifikasjon": "Identifikasjon"}}}}
+```
+
+```json
+{"datatypes": {"Identifikasjon": ["lokalId", "navnerom", "versjonId"]},
+ "layers": {"veg": {"flatten": {
+     "identifikasjon": {"type": "Identifikasjon", "prefix": "ident_"}}}}}
+```
+
+`nested` keeps it an object (as after `collect`: nested output, `identifikasjon.lokalId` in filters);
+`flatten` makes plain fields prefix + member (default prefix: field and `_`), the reverse of
+`collect` with the same prefix. Members are strings unless the datatype says otherwise:
+`{"name": "versjonId", "type": "Integer"}` (also `Integer64`, `Real`, `Boolean`, `Date`, `Time`,
+`DateTime`, `StringList`, `IntegerList`, `RealList`, or another datatype). A missing member is null,
+a member the datatype does not have is left out, and a value that does not fit its type is an error.
+Filters on these members are evaluated by jdal, not by the source.
+
 ### Recipes
 
 ```

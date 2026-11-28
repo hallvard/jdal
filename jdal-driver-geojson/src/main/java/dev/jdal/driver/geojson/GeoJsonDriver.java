@@ -60,6 +60,11 @@ public final class GeoJsonDriver implements Driver {
   }
 
   @Override
+  public boolean supportsObjects() {
+    return true;
+  }
+
+  @Override
   public boolean canCreate() {
     return true;
   }

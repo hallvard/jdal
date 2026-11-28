@@ -27,7 +27,7 @@ assessment and [CONSTRAINTS.md](CONSTRAINTS.md) for the rules.
 | `jdal-driver-gpkg` | GeoPackage (sqlite-jdbc) |
 | `jdal-driver-postgis` | PostgreSQL/PostGIS (pgjdbc) |
 | `jdal-utils` | `Translate` (ogr2ogr core), `Info` (ogrinfo format) |
-| `jdal-mapping` | Configured renaming of layers and fields and selection of fields, as a view of any dataset (`--mapping`) |
+| `jdal-mapping` | Configured renaming and selection of fields, and fields collected into embedded objects, as a view of any dataset (`--mapping`) |
 | `jdal-server-oapif` | OGC API - Features server over any dataset (`jdal serve`) |
 | `jdal-cli` | `jdal info|convert|serve|drivers` (aesh) |
 | `jdal-testkit` | `@Port` annotation and access to GDAL's `autotest` data |

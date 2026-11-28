@@ -39,6 +39,14 @@ public interface Driver {
     return List.of();
   }
 
+  /**
+   * Whether the format holds embedded objects ({@code FeatureType.objects}); if not, they are
+   * flattened when features are copied to it.
+   */
+  default boolean supportsObjects() {
+    return false;
+  }
+
   default boolean canCreate() {
     return false;
   }

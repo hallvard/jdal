@@ -181,6 +181,218 @@ class MappingTest {
     }
   }
 
+  private static final String COLLECT =
+      """
+      {"datatypes": {"Ident": ["lokalId", "navneRom", {"name": "versjon", "type": "Versjon"}],
+                     "Versjon": ["id"]},
+       "layers": {"t": {"collect": {"ident": {"type": "Ident", "prefix": "id_",
+                                              "from": {"navneRom": "ns"}}}}}}
+      """;
+
+  private Dataset identified() {
+    String path = dir.resolve("ident.gpkg").toString();
+    try (Dataset ds = Jdal.create("GPKG", path, Map.of())) {
+      Layer l =
+          ds.createLayer(
+              FeatureType.of(
+                  "t",
+                  GeometryType.NONE,
+                  null,
+                  List.of(
+                      FieldDefn.of("ns", FieldType.STRING),
+                      FieldDefn.of("name", FieldType.STRING),
+                      FieldDefn.of("ID_LOKALID", FieldType.STRING),
+                      FieldDefn.of("id_versjon_id", FieldType.INTEGER))),
+              Map.of());
+      l.insert(
+          Feature.builder(l.type())
+              .set("ns", "no")
+              .set("name", "a")
+              .set("ID_LOKALID", "x1")
+              .set("id_versjon_id", 2)
+              .build());
+      l.insert(Feature.builder(l.type()).set("name", "b").build());
+    }
+    return Jdal.open(path);
+  }
+
+  @Test
+  void collectsFieldsIntoAnObject() {
+    try (Dataset ds = Mapping.parse(COLLECT).apply(identified())) {
+      FeatureType type = ds.requireLayer("t").type();
+      // the object is where its first field was, with its members in the datatype's order
+      assertEquals(
+          List.of("ident.lokalId", "ident.navneRom", "ident.versjon.id", "name"),
+          type.fields().stream().map(FieldDefn::name).toList());
+      assertEquals(
+          List.of(
+              new ObjectDefn(
+                  "ident",
+                  "Ident",
+                  List.of(
+                      new ObjectDefn.Member("lokalId", "ident.lokalId"),
+                      new ObjectDefn.Member("navneRom", "ident.navneRom"),
+                      new ObjectDefn(
+                          "versjon",
+                          "Versjon",
+                          List.of(new ObjectDefn.Member("id", "ident.versjon.id")))))),
+          type.objects());
+      Layer l = ds.requireLayer("t");
+      assertEquals(List.of("x1", "no", 2, "a"), l.features().findFirst().orElseThrow().values());
+      assertEquals(
+          List.of("ident_lokalId", "ident_navneRom", "ident_versjon_id", "name"),
+          type.flatten().fields().stream().map(FieldDefn::name).toList());
+      assertEquals(1, l.count(Query.sql("\"ident.lokalId\" = 'X1'")));
+      assertEquals(1, l.count(Query.sql("\"ident.versjon.id\" = 2 AND name = 'a'")));
+      assertEquals(1, l.count(Query.sql("\"ident.lokalId\" IS NULL")));
+    }
+  }
+
+  @Test
+  void collectsNamedFieldsWithoutADatatype() {
+    String json =
+        """
+        {"layers": {"t": {"collect": {"o": {"from": {"who": "name", "where": "ns"}}}}}}
+        """;
+    try (Dataset ds = Mapping.parse(json).apply(identified())) {
+      Layer l = ds.requireLayer("t");
+      assertNull(l.type().objects().getFirst().datatype());
+      assertEquals(
+          List.of("o.who", "o.where", "ID_LOKALID", "id_versjon_id"),
+          l.type().fields().stream().map(FieldDefn::name).toList());
+    }
+  }
+
+  @Test
+  void mistakesInCollecting() {
+    String types = "\"datatypes\": {\"D\": [\"lokalId\"]}, ";
+    String layer = "\"layers\": {\"t\": {\"collect\": {\"p\": ";
+    assertCollect("no datatype 'E'", "{" + types + layer + "{\"type\": \"E\"}}}}}");
+    assertCollect("needs a type or from", "{" + layer + "{}}}}}");
+    assertCollect(
+        "contains itself",
+        "{\"datatypes\": {\"D\": [{\"name\": \"d\", \"type\": \"D\"}]}}");
+    assertCollect("no field 'p_lokalId'", "{" + types + layer + "{\"type\": \"D\"}}}}}");
+    assertCollect(
+        "has no member 'other'",
+        "{" + types + layer + "{\"type\": \"D\", \"from\": {\"lokalId\": \"ns\", \"other\": \"ns\"}}}}}}");
+    assertCollect(
+        "collected twice", "{" + layer + "{\"from\": {\"a\": \"ns\", \"b\": \"NS\"}}}}}}");
+    assertCollect(
+        "would be called 'name'", "{" + layer.replace("\"p\"", "\"name\"") + "{\"from\": {\"a\": \"ns\"}}}}}}");
+    assertCollect(
+        "collected but left out",
+        "{\"layers\": {\"t\": {\"drop\": [\"ns\"], \"collect\": {\"p\": {\"from\": {\"a\": \"ns\"}}}}}}");
+    assertCollect(
+        "both renamed and collected",
+        "{\"layers\": {\"t\": {\"fields\": {\"ns\": \"n\"}, \"collect\": {\"p\": {\"from\": {\"a\": \"ns\"}}}}}}");
+    assertCollect("cannot contain a dot", "{" + layer.replace("\"p\"", "\"p.q\"") + "{}}}}}");
+  }
+
+  private void assertCollect(String expected, String json) {
+    Path path = dir.resolve("ident.gpkg");
+    if (!java.nio.file.Files.exists(path)) identified().close();
+    try (Dataset ds = Jdal.open(path.toString())) {
+      var e = assertThrows(JdalException.class, () -> Mapping.parse(json).apply(ds));
+      assertTrue(e.getMessage().contains(expected), e.getMessage());
+    }
+  }
+
+  private static final String SPLIT_TYPES =
+      """
+      "datatypes": {"D": ["id", {"name": "n", "type": "Integer"},
+                          {"name": "ok", "type": "Boolean"}, {"name": "at", "type": "Date"},
+                          {"name": "tags", "type": "StringList"}, {"name": "sub", "type": "S"}],
+                    "S": [{"name": "x", "type": "Real"}]}
+      """;
+
+  private Dataset json(String... values) {
+    String path = dir.resolve("json" + values.length + ".gpkg").toString();
+    try (Dataset ds = Jdal.create("GPKG", path, Map.of())) {
+      Layer l =
+          ds.createLayer(
+              FeatureType.of(
+                  "t",
+                  GeometryType.NONE,
+                  null,
+                  List.of(
+                      FieldDefn.of("o", FieldType.STRING, FieldSubType.JSON),
+                      FieldDefn.of("k", FieldType.INTEGER))),
+              Map.of());
+      for (String v : values) l.insert(Feature.builder(l.type()).set("o", v).set("k", 1).build());
+    }
+    return Jdal.open(path);
+  }
+
+  private static final String FULL =
+      """
+      {"ID": "a", "n": 5, "ok": true, "at": "2020-02-03", "tags": ["x", "y"],
+       "sub": {"x": 1.5}, "unknown": 9}
+      """;
+
+  @Test
+  void flattensAnObjectHeldAsJson() {
+    Mapping mapping =
+        Mapping.parse(
+            "{" + SPLIT_TYPES + ", \"layers\": {\"t\": {\"flatten\": {\"o\": {\"type\": \"D\"}}}}}");
+    try (Dataset ds = mapping.apply(json(FULL, "{\"id\": \"b\"}", null))) {
+      Layer l = ds.requireLayer("t");
+      assertEquals(
+          List.of("o_id", "o_n", "o_ok", "o_at", "o_tags", "o_sub_x", "k"),
+          l.type().fields().stream().map(FieldDefn::name).toList());
+      assertEquals(List.of(), l.type().objects());
+      List<Feature> all = l.features().toList();
+      assertEquals(
+          java.util.Arrays.asList(
+              "a", 5, 1, java.time.LocalDate.of(2020, 2, 3), List.of("x", "y"), 1.5, 1),
+          all.get(0).values());
+      assertEquals(java.util.Arrays.asList("b", null, null, null, null, null, 1), all.get(1).values());
+      assertEquals(
+          java.util.Arrays.asList(null, null, null, null, null, null, 1), all.get(2).values());
+      assertEquals(1, l.count(Query.sql("o_n = 5 AND k = 1")));
+    }
+  }
+
+  @Test
+  void takesNestedJsonAsAnObject() {
+    Mapping mapping =
+        Mapping.parse(
+            "{" + SPLIT_TYPES + ", \"layers\": {\"t\": {\"nested\": {\"o\": \"D\"}, \"fields\": {\"o\": \"p\"}}}}");
+    try (Dataset ds = mapping.apply(json(FULL))) {
+      Layer l = ds.requireLayer("t");
+      assertEquals("p", l.type().objects().getFirst().name());
+      assertEquals("D", l.type().objects().getFirst().datatype());
+      assertEquals("p.sub.x", l.type().fields().get(5).name());
+      assertEquals("p_sub_x", l.type().flatten().fields().get(5).name());
+      assertEquals(1, l.count(Query.sql("\"p.sub.x\" > 1")));
+    }
+  }
+
+  @Test
+  void valuesThatDoNotFitAreErrors() {
+    String json =
+        "{" + SPLIT_TYPES + ", \"layers\": {\"t\": {\"nested\": {\"o\": \"D\"}}}}";
+    int i = 0;
+    for (String bad :
+        List.of(
+            "{\"n\": \"5\"}", "{\"n\": 1.5}", "{\"ok\": 1}", "{\"at\": \"soon\"}",
+            "{\"tags\": \"x\"}", "{\"sub\": 3}", "[1]", "text")) {
+      String[] values = new String[++i];
+      java.util.Arrays.fill(values, bad);
+      try (Dataset ds = Mapping.parse(json).apply(json(values))) {
+        var e =
+            assertThrows(
+                JdalException.class, () -> ds.requireLayer("t").features().toList(), bad);
+        assertTrue(e.getMessage().contains("field 'o' of feature 1"), e.getMessage());
+      }
+    }
+    try (Dataset ds = json("{}")) {
+      String number = "{" + SPLIT_TYPES + ", \"layers\": {\"t\": {\"nested\": {\"k\": \"D\"}}}}";
+      var e = assertThrows(JdalException.class, () -> Mapping.parse(number).apply(ds));
+      assertTrue(e.getMessage().contains("holds no object"), e.getMessage());
+    }
+  }
+
   @Test
   void mistakesAreReported() {
     assertMessage("not valid JSON", "{");
