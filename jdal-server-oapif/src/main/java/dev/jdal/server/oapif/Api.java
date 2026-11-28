@@ -8,11 +8,9 @@ import dev.jdal.core.Query;
 import dev.jdal.driver.geojson.GeoJson;
 import dev.jdal.feature.Feature;
 import dev.jdal.feature.FieldDefn;
-import dev.jdal.feature.FieldSubType;
 import dev.jdal.feature.GeomFieldDefn;
 import dev.jdal.geom.Envelope;
 import dev.jdal.geom.Geometry;
-import dev.jdal.geom.GeometryType;
 import dev.jdal.json.Json;
 import dev.jdal.json.JsonArray;
 import dev.jdal.json.JsonObject;
@@ -49,6 +47,7 @@ final class Api {
       "http://www.opengis.net/spec/ogcapi-features-3/1.0/conf/";
   private static final String QUERYABLES_REL =
       "http://www.opengis.net/def/rel/ogc/1.0/queryables";
+  private static final String SCHEMA_REL = "http://www.opengis.net/def/rel/ogc/1.0/schema";
   private static final String SCHEMA = "application/schema+json";
   private static final String OPENAPI = "application/vnd.oai.openapi+json;version=3.0";
 
@@ -136,6 +135,13 @@ final class Api {
         if (path.size() == 2) return Response.json(describe(c, base));
         if (path.size() == 3 && path.get(2).equals("queryables")) {
           return new Response(200, SCHEMA, queryables(c, base), null);
+        }
+        if (path.size() == 3 && path.get(2).equals("schema")) {
+          return new Response(
+              200,
+              SCHEMA,
+              Schemas.collection(c, collectionUrl(c, base) + "/schema"),
+              null);
         }
         if (path.get(2).equals("items")) {
           if (path.size() == 3) return items(c, params, rawQuery, base);
@@ -227,7 +233,8 @@ final class Api {
                 array(
                     link(url, "self", Response.JSON),
                     link(url + "/items", "items", Response.GEOJSON),
-                    link(url + "/queryables", QUERYABLES_REL, SCHEMA)))
+                    link(url + "/queryables", QUERYABLES_REL, SCHEMA),
+                    link(url + "/schema", SCHEMA_REL, SCHEMA)))
             .put("crs", Json.of(c.crsUris()));
     if (c.storageCrs() != null) o.put("storageCrs", c.storageCrs().uri());
     c.extent()
@@ -250,24 +257,14 @@ final class Api {
   private static JsonObject queryables(Collection c, String base) {
     Map<String, Object> properties = new LinkedHashMap<>();
     for (FieldDefn field : c.queryables()) {
-      Map<String, Object> schema = new LinkedHashMap<>();
-      schema.put("title", field.name());
-      if (field.comment() != null) schema.put("description", field.comment());
-      schema.put("type", jsonType(field));
-      switch (field.type()) {
-        case DATE -> schema.put("format", "date");
-        case TIME -> schema.put("format", "time");
-        case DATETIME -> schema.put("format", "date-time");
-        default -> {}
-      }
-      properties.put(field.name(), schema);
+      properties.put(field.name(), Schemas.property(field, field.name()));
     }
     // the geometry is queried with bbox; the schema describes it by format only, without a type
     if (c.hasGeometry()) {
       GeomFieldDefn g = c.layer().type().geomFields().getFirst();
       properties.putIfAbsent(
           g.name().isEmpty() ? "geometry" : g.name(),
-          Map.of("x-ogc-role", "primary-geometry", "format", geometryFormat(g.type())));
+          Map.of("x-ogc-role", "primary-geometry", "format", Schemas.geometryFormat(g.type())));
     }
     Map<String, Object> document = new LinkedHashMap<>();
     document.put("$schema", "https://json-schema.org/draft/2020-12/schema");
@@ -279,20 +276,6 @@ final class Api {
     return (JsonObject) Json.of(document);
   }
 
-  private static String geometryFormat(GeometryType type) {
-    return switch (type) {
-      case POINT,
-          LINESTRING,
-          POLYGON,
-          MULTIPOINT,
-          MULTILINESTRING,
-          MULTIPOLYGON,
-          GEOMETRYCOLLECTION ->
-          "geometry-" + type.name().toLowerCase(Locale.ROOT);
-      default -> "geometry-any";
-    };
-  }
-
   private JsonObject openApi(String base) {
     Map<String, Object> paths = new LinkedHashMap<>();
     paths.put("/", operation("Landing page"));
@@ -302,6 +285,9 @@ final class Api {
     paths.put(
         "/collections/{collectionId}/queryables",
         operation("Queryables of a collection", path("collectionId")));
+    paths.put(
+        "/collections/{collectionId}/schema",
+        operation("Schema of a collection's features", path("collectionId")));
     for (Collection c : collections.values()) {
       paths.put("/collections/" + encodeSegment(c.id()) + "/items", itemsOperation(c));
     }
@@ -396,18 +382,9 @@ final class Api {
     parameters.add(query("crs", Map.of("type", "string", "format", "uri")));
     parameters.add(query("datetime", Map.of("type", "string")));
     for (FieldDefn field : c.queryables()) {
-      parameters.add(query(field.name(), Map.of("type", jsonType(field))));
+      parameters.add(query(field.name(), Map.of("type", Schemas.type(field))));
     }
     return operation("Features of " + c.id(), parameters.toArray());
-  }
-
-  private static String jsonType(FieldDefn field) {
-    if (field.subType() == FieldSubType.BOOLEAN) return "boolean";
-    return switch (field.type()) {
-      case INTEGER, INTEGER64 -> "integer";
-      case REAL -> "number";
-      default -> "string";
-    };
   }
 
   private static Map<String, Object> operation(String summary, Object... parameters) {

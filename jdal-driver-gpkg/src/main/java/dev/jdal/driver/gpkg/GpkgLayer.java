@@ -142,6 +142,11 @@ final class GpkgLayer implements Layer {
         fields.set(k, f.withType(FieldType.STRING, FieldSubType.JSON));
       }
     }
+    Map<String, FieldDomain> domains = GpkgDataColumns.domains(conn, table);
+    for (int k = 0; k < fields.size(); k++) {
+      FieldDomain domain = domains.get(columns.get(k));
+      if (domain != null) fields.set(k, fields.get(k).withDomain(domain));
+    }
     List<GeomFieldDefn> geoms =
         geomCol == null
             ? List.of()
@@ -196,9 +201,7 @@ final class GpkgLayer implements Layer {
     try (Statement s = conn.createStatement()) {
       s.execute(sql.toString());
     }
-    for (FieldDefn f : fields) {
-      if (f.subType() == FieldSubType.JSON) GpkgDataColumns.registerJson(conn, table, f.name());
-    }
+    for (FieldDefn f : fields) GpkgDataColumns.register(conn, table, f);
     String identifier = opt.getOrDefault("IDENTIFIER", table);
     try (PreparedStatement ps =
         conn.prepareStatement(
@@ -640,9 +643,7 @@ final class GpkgLayer implements Layer {
                 + " "
                 + GpkgTypes.sqlType(field));
       }
-      if (field.subType() == FieldSubType.JSON) {
-        GpkgDataColumns.registerJson(conn, table, field.name());
-      }
+      GpkgDataColumns.register(conn, table, field);
       fieldColumns.add(field.name());
       type = type.addField(field);
     } catch (SQLException e) {

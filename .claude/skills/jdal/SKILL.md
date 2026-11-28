@@ -199,6 +199,25 @@ or an unknown member in the file is an error. The renamed view is read only.
 From Java (`jdal-mapping`): `Mapping.read("names.json").apply(dataset)`, or `Mapping.parse(json)`;
 closing the view closes the dataset.
 
+#### Codelists
+
+```json
+{"codelists": {"Vegkategori": {"E": "Europaveg", "R": "Riksveg"}, "Felt": [2, 4]},
+ "layers": {"veg": {"codelists": {"vkat": "Vegkategori", "felt": "Felt"}}}}
+```
+
+A codelist is a list of codes, or an object with the label of each (or null). A layer says which
+source fields use which; a datatype member can have a codelist as its type (`{"name": "navnerom",
+"type": "Navnerom"}`). Codelists describe the data: values are neither changed nor checked, but the
+codes must fit the field's type. They appear in `jdal info` (`domain name=`), are stored in
+GeoPackage as GDAL stores coded domains (so downloads carry them; PostGIS and the other formats do
+not keep them), and the server publishes them.
+
+The server describes each collection's features at `/collections/{id}/schema` (JSON Schema, after
+the draft of OGC API - Features Part 5): types, the id and geometry, datatypes once under `$defs`,
+codelists as `enum` (with `oneOf` titles), and `null` allowed where a value may be missing. The
+queryables have the codes too.
+
 #### Collecting fields into objects (datatypes)
 
 ```json

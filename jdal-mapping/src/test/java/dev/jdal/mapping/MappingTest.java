@@ -393,6 +393,61 @@ class MappingTest {
     }
   }
 
+  private static final String CODES =
+      """
+      {"codelists": {"Navnerom": {"no": "Norge", "se": null}, "Nummer": [1, 2, 3]},
+       "datatypes": {"Ident": ["lokalId", {"name": "navneRom", "type": "Navnerom"}]},
+       "layers": {"t": {"codelists": {"ID_VERSJON_ID": "Nummer", "name": "Navnerom"},
+                        "fields": {"name": "navn"},
+                        "collect": {"ident": {"type": "Ident", "from":
+                            {"lokalId": "id_lokalid", "navneRom": "ns"}}}}}}
+      """;
+
+  @Test
+  void codelistsDescribeFields() {
+    try (Dataset ds = Mapping.parse(CODES).apply(identified())) {
+      Layer l = ds.requireLayer("t");
+      var domains = new java.util.LinkedHashMap<String, String>();
+      for (FieldDefn f : l.type().fields()) {
+        domains.put(f.name(), f.domain() == null ? "" : f.domain().name());
+      }
+      assertEquals(
+          Map.of("ident.lokalId", "", "ident.navneRom", "Navnerom", "navn", "Navnerom",
+              "id_versjon_id", "Nummer"),
+          domains);
+      assertEquals("Norge", l.type().fields().get(1).domain().codes().get("no"));
+      // values are not changed or checked: "a" is no code of Navnerom
+      assertEquals(1, l.count(Query.sql("navn = 'a'")));
+    }
+  }
+
+  @Test
+  void membersReadFromJsonHaveTheirCodelists() {
+    String json =
+        """
+        {"codelists": {"K": ["a", "b"]}, "datatypes": {"D": [{"name": "id", "type": "K"}]},
+         "layers": {"t": {"nested": {"o": "D"}}}}
+        """;
+    try (Dataset ds = Mapping.parse(json).apply(json("{\"id\": \"b\"}"))) {
+      FieldDefn f = ds.requireLayer("t").type().fields().getFirst();
+      assertEquals("K", f.domain().name());
+      assertEquals(FieldType.STRING, f.type());
+    }
+  }
+
+  @Test
+  void mistakesInCodelists() {
+    assertCollect("no codelist 'X'", "{\"layers\": {\"t\": {\"codelists\": {\"ns\": \"X\"}}}}");
+    assertCollect("has no codes", "{\"codelists\": {\"X\": []}}");
+    assertCollect("code twice", "{\"codelists\": {\"X\": [\"a\", \"a\"]}}");
+    assertCollect("name of a field type", "{\"codelists\": {\"Integer\": [1]}}");
+    String lists = "{\"codelists\": {\"X\": [\"a\"]}, \"layers\": {\"t\": {";
+    assertCollect("no field 'nope'", lists + "\"codelists\": {\"nope\": \"X\"}}}}");
+    assertCollect("not a Integer", lists + "\"codelists\": {\"id_versjon_id\": \"X\"}}}}");
+    assertCollect(
+        "left out", lists + "\"drop\": [\"NS\"], \"codelists\": {\"ns\": \"X\"}}}}");
+  }
+
   @Test
   void mistakesAreReported() {
     assertMessage("not valid JSON", "{");

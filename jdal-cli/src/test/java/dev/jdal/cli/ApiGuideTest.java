@@ -242,6 +242,67 @@ class ApiGuideTest {
   }
 
   @Test
+  void codelistsAndSchema() throws Exception {
+    var mapping =
+        dev.jdal.mapping.Mapping.parse(
+            """
+            {"codelists": {"Navn": {"Oslo": "Hovedstad", "Bergen": null}, "Folk": [20000, 700000]},
+             "datatypes": {"Info": ["navn", "folk"]},
+             "layers": {"cities": {"codelists": {"name": "Navn", "pop": "Folk"},
+                 "collect": {"info": {"type": "Info", "from": {"navn": "name", "folk": "pop"}}}}}}
+            """);
+    try (Dataset ds = mapping.apply(Jdal.open(createCities()));
+        var server =
+            dev.jdal.server.oapif.FeatureServer.start(
+                ds, dev.jdal.server.oapif.ServerOptions.defaults().withPort(0));
+        var client = java.net.http.HttpClient.newHttpClient()) {
+      var handler = java.net.http.HttpResponse.BodyHandlers.ofString();
+      java.util.function.Function<String, java.net.http.HttpResponse<String>> get =
+          path -> {
+            try {
+              return client.send(
+                  java.net.http.HttpRequest.newBuilder(server.uri().resolve(path)).build(), handler);
+            } catch (Exception e) {
+              throw new IllegalStateException(e);
+            }
+          };
+      assertTrue(
+          get.apply("collections/cities")
+              .body()
+              .contains("http://www.opengis.net/def/rel/ogc/1.0/schema"));
+      var response = get.apply("collections/cities/schema");
+      assertEquals(
+          "application/schema+json", response.headers().firstValue("Content-Type").orElseThrow());
+      var schema = (dev.jdal.json.JsonObject) dev.jdal.json.Json.parse(response.body());
+      var properties = schema.path("properties");
+      assertEquals("id", properties.path("id").path("x-ogc-role").asString(null));
+      assertEquals("geometry-point", properties.path("geom").path("format").asString(null));
+      assertEquals("#/$defs/Info", properties.path("info").path("$ref").asString(null));
+      var members = schema.path("$defs").path("Info").path("properties");
+      assertEquals("[\"Oslo\",\"Bergen\",null]", members.path("navn").path("enum").toJson());
+      assertEquals("[\"string\",\"null\"]", members.path("navn").path("type").toJson());
+      assertEquals(
+          "Hovedstad", members.path("navn").path("oneOf").path(0).path("title").asString(null));
+      assertEquals("[20000,700000,null]", members.path("folk").path("enum").toJson());
+      assertEquals("null", members.path("folk").path("oneOf").toJson());
+
+      String queryables = get.apply("collections/cities/queryables").body();
+      assertTrue(queryables.replace(" ", "").contains("\"enum\":[20000,700000]"), queryables);
+
+      // the codelists go along into a download
+      var file =
+          client.send(
+              java.net.http.HttpRequest.newBuilder(server.uri().resolve("download")).build(),
+              java.net.http.HttpResponse.BodyHandlers.ofFile(dir.resolve("codes.gpkg")));
+      try (Dataset downloaded = Jdal.open(file.body().toString())) {
+        var fields = downloaded.requireLayer("cities").type().fields();
+        assertEquals("Navn", fields.getFirst().domain().name());
+        assertEquals("Hovedstad", fields.getFirst().domain().codes().get("Oslo"));
+      }
+    }
+  }
+
+  @Test
   void readFilterAndQuery() {
     String path = createCities();
     try (Dataset ds = Jdal.open(path)) {

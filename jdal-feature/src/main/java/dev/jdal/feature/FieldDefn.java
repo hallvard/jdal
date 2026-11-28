@@ -8,6 +8,7 @@ import java.util.Objects;
  * @param width maximum width or 0 if unknown
  * @param precision digits after the decimal point or 0
  * @param defaultValue default as SQL literal text, or null
+ * @param domain the codelist of the values, or null
  */
 public record FieldDefn(
     String name,
@@ -19,12 +20,39 @@ public record FieldDefn(
     boolean unique,
     String defaultValue,
     String alternativeName,
-    String comment) {
+    String comment,
+    FieldDomain domain) {
 
   public FieldDefn {
     Objects.requireNonNull(name, "name");
     Objects.requireNonNull(type, "type");
     Objects.requireNonNull(subType, "subType");
+  }
+
+  /** A field without a codelist. */
+  public FieldDefn(
+      String name,
+      FieldType type,
+      FieldSubType subType,
+      int width,
+      int precision,
+      boolean nullable,
+      boolean unique,
+      String defaultValue,
+      String alternativeName,
+      String comment) {
+    this(
+        name,
+        type,
+        subType,
+        width,
+        precision,
+        nullable,
+        unique,
+        defaultValue,
+        alternativeName,
+        comment,
+        null);
   }
 
   public static FieldDefn of(String name, FieldType type) {
@@ -46,7 +74,8 @@ public record FieldDefn(
         unique,
         defaultValue,
         alternativeName,
-        comment);
+        comment,
+        domain);
   }
 
   public FieldDefn withType(FieldType newType, FieldSubType newSubType) {
@@ -60,7 +89,8 @@ public record FieldDefn(
         unique,
         defaultValue,
         alternativeName,
-        comment);
+        comment,
+        domain);
   }
 
   public FieldDefn withWidth(int newWidth, int newPrecision) {
@@ -74,7 +104,8 @@ public record FieldDefn(
         unique,
         defaultValue,
         alternativeName,
-        comment);
+        comment,
+        domain);
   }
 
   public FieldDefn withNullable(boolean newNullable) {
@@ -88,7 +119,8 @@ public record FieldDefn(
         unique,
         defaultValue,
         alternativeName,
-        comment);
+        comment,
+        domain);
   }
 
   public FieldDefn withDefault(String newDefault) {
@@ -102,7 +134,8 @@ public record FieldDefn(
         unique,
         newDefault,
         alternativeName,
-        comment);
+        comment,
+        domain);
   }
 
   public FieldDefn withUnique(boolean newUnique) {
@@ -116,6 +149,22 @@ public record FieldDefn(
         newUnique,
         defaultValue,
         alternativeName,
-        comment);
+        comment,
+        domain);
+  }
+
+  public FieldDefn withDomain(FieldDomain newDomain) {
+    return new FieldDefn(
+        name,
+        type,
+        subType,
+        width,
+        precision,
+        nullable,
+        unique,
+        defaultValue,
+        alternativeName,
+        comment,
+        newDomain);
   }
 }

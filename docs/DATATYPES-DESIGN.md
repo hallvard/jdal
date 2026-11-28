@@ -2,8 +2,8 @@
 
 Status: built are datatype declarations, collect, nested GeoJSON output (so also the server),
 automatic flattening in `Translate`, and for nested values that are read: `flatten` and `nested`.
-Not built: describing datatypes in the server's schemas, and a flatten prefix for the targets of a
-collected object.
+The server's collection schema describes each datatype once under `$defs`. Not built: a flatten
+prefix for the targets of a collected object.
 
 ## Goal
 

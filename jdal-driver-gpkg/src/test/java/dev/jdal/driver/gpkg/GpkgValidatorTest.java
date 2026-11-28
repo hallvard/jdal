@@ -27,6 +27,15 @@ class GpkgValidatorTest {
 
   @TempDir Path dir;
 
+  private static final FieldDomain LIST =
+      new FieldDomain("Kind", "the kinds", codes("a", "first", "b", null));
+
+  private static java.util.Map<String, String> codes(String... pairs) {
+    var out = new java.util.LinkedHashMap<String, String>();
+    for (int i = 0; i < pairs.length; i += 2) out.put(pairs[i], pairs[i + 1]);
+    return out;
+  }
+
   private static final List<FieldDefn> FIELDS =
       List.of(
           FieldDefn.of("i", FieldType.INTEGER),
@@ -44,7 +53,9 @@ class GpkgValidatorTest {
           FieldDefn.of("t", FieldType.TIME),
           FieldDefn.of("ts", FieldType.DATETIME),
           FieldDefn.of("il", FieldType.INTEGER_LIST),
-          FieldDefn.of("sl", FieldType.STRING_LIST));
+          FieldDefn.of("sl", FieldType.STRING_LIST),
+          FieldDefn.of("code", FieldType.STRING).withDomain(LIST),
+          FieldDefn.of("jcode", FieldType.STRING, FieldSubType.JSON).withDomain(LIST));
 
   private static final List<String> GEOMETRIES =
       List.of(
@@ -117,6 +128,25 @@ class GpkgValidatorTest {
       add(l, Point.xy(7, 8));
     }
     return path;
+  }
+
+  @Test
+  void codelistsAreStoredAsGdalDoes() throws Exception {
+    String file = write();
+    // another list of the same name is kept apart
+    var other = new FieldDomain("Kind", null, codes("x", null));
+    try (Dataset ds = Jdal.open(file, true, Map.of())) {
+      ds.requireLayer("g0")
+          .addField(FieldDefn.of("later", FieldType.STRING).withDomain(other));
+    }
+    try (Dataset ds = Jdal.open(file)) {
+      var fields = ds.requireLayer("g0").type().fields();
+      assertEquals(LIST, fields.get(16).domain());
+      assertEquals(LIST, fields.get(17).domain());
+      assertEquals(FieldSubType.JSON, fields.get(17).subType());
+      assertEquals("Kind_2", fields.getLast().domain().name());
+      assertEquals(other.codes(), fields.getLast().domain().codes());
+    }
   }
 
   @Test

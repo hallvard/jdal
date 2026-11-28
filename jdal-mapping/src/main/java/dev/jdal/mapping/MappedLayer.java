@@ -8,6 +8,7 @@ import dev.jdal.core.SqlEngine;
 import dev.jdal.feature.Feature;
 import dev.jdal.feature.FeatureType;
 import dev.jdal.feature.FieldDefn;
+import dev.jdal.feature.FieldDomain;
 import dev.jdal.feature.FieldType;
 import dev.jdal.feature.ObjectDefn;
 import dev.jdal.feature.ObjectPart;
@@ -42,6 +43,7 @@ final class MappedLayer implements Layer {
   private final Mapping.LayerMapping mapping; // null: the layer is not mentioned
   private FeatureType type;
   private List<Slot> slots; // where each field comes from; null: all source fields, in order
+  private final Map<String, FieldDomain> memberCodelists = new HashMap<>(); // of collected members
 
   /**
    * @param source the index of the source field
@@ -58,6 +60,11 @@ final class MappedLayer implements Layer {
   }
 
   private boolean changesFields() {
+    return changesValues() || mapping != null && !mapping.codelists().isEmpty();
+  }
+
+  /** Whether the view has other names or values, and not just more about the same fields. */
+  private boolean changesValues() {
     return mapping != null
         && (!mapping.fields().isEmpty()
             || selectsFields()
@@ -89,7 +96,8 @@ final class MappedLayer implements Layer {
             mapping.fields().keySet(),
             selected,
             mapping.nested().keySet(),
-            mapping.flatten().keySet())
+            mapping.flatten().keySet(),
+            mapping.codelists().keySet())
         .flatMap(Set::stream)
         .filter(field -> t.fieldIndex(field).isEmpty())
         .findFirst()
@@ -105,7 +113,7 @@ final class MappedLayer implements Layer {
     var objects = new ArrayList<ObjectDefn>(collected.objects());
     var properties = new ArrayList<String>();
     for (int i = 0; i < t.fields().size(); i++) {
-      FieldDefn f = t.fields().get(i);
+      FieldDefn f = withCodelist(t.fields().get(i));
       if (!mapping.includes(f.name())) continue;
       ObjectDefn object = collected.owners().get(i);
       String renamed = mapping.fields().getOrDefault(f.name(), f.name());
@@ -134,7 +142,7 @@ final class MappedLayer implements Layer {
             .forEach(
                 field -> {
                   int source = collected.sources().get(field);
-                  add(fields, names, t.fields().get(source), field);
+                  add(fields, names, withCodelist(t.fields().get(source), field), field);
                   from.add(new Slot(source, null));
                 });
       }
@@ -190,12 +198,47 @@ final class MappedLayer implements Layer {
           continue;
         }
         String field = prefix + String.join(separator, at);
-        add(fields, names, Mapping.fieldType(member.type(), field), field);
+        add(fields, names, config.memberField(member, field), field);
         slots.add(new Slot(source, List.copyOf(at)));
         parts.add(new ObjectDefn.Member(member.name(), field));
       }
       return new ObjectDefn(name, type, parts);
     }
+  }
+
+  /** The source field with the codelist that the layer gives it, if any. */
+  private FieldDefn withCodelist(FieldDefn f) {
+    String list = mapping.codelists().get(f.name());
+    return list == null ? f : checked(f, config.codelists().get(list));
+  }
+
+  /** As above, for a member of a collected object, whose datatype may name a codelist. */
+  private FieldDefn withCodelist(FieldDefn source, String member) {
+    FieldDefn f = withCodelist(source);
+    FieldDomain declared = memberCodelists.get(member);
+    return declared == null || f.domain() != null ? f : checked(f, declared);
+  }
+
+  private FieldDefn checked(FieldDefn f, FieldDomain list) {
+    FieldType type = f.type();
+    for (String code : list.codes().keySet()) {
+      try {
+        switch (type) {
+          case INTEGER, INTEGER_LIST -> Integer.parseInt(code);
+          case INTEGER64, INTEGER64_LIST -> Long.parseLong(code);
+          case REAL, REAL_LIST -> Double.parseDouble(code);
+          case STRING, STRING_LIST -> {}
+          default ->
+              throw Mapping.error(
+                  "field '" + f.name() + "' is a " + type.displayName() + " and takes no codelist");
+        }
+      } catch (NumberFormatException e) {
+        throw Mapping.error(
+            "code '" + code + "' of codelist '" + list.name() + "' is not a "
+                + type.displayName() + " (field '" + f.name() + "')");
+      }
+    }
+    return f.withDomain(list);
   }
 
   private void add(List<FieldDefn> fields, Set<String> names, FieldDefn f, String name) {
@@ -302,6 +345,7 @@ final class MappedLayer implements Layer {
         throw Mapping.error("field '" + sourceName + "' is both renamed and collected");
       }
       String field = property + "." + at;
+      if (config.codelist(member) != null) memberCodelists.put(field, config.codelist(member));
       sources.put(field, i);
       indexes.add(i);
       parts.add(new ObjectDefn.Member(member.name(), field));
@@ -346,7 +390,7 @@ final class MappedLayer implements Layer {
   }
 
   private boolean filtersHere(Query q) {
-    return q.where() != null && changesFields();
+    return q.where() != null && changesValues();
   }
 
   /** The source's name for a name in a filter on this view, or null if it must not get it. */

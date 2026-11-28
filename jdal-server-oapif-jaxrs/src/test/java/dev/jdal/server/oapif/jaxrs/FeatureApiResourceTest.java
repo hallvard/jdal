@@ -121,6 +121,7 @@ class FeatureApiResourceTest {
             "/collections",
             "/collections/my%20places",
             "/collections/my%20places/queryables",
+            "/collections/my%20places/schema",
             "/collections/my%20places/items",
             "/collections/my%20places/items?limit=1&offset=1",
             "/collections/my%20places/items?name=%C3%B8%202",

@@ -1,16 +1,23 @@
 package dev.jdal.driver.gpkg;
 
+import dev.jdal.feature.FieldDefn;
+import dev.jdal.feature.FieldDomain;
+import dev.jdal.feature.FieldSubType;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 
 /**
  * What GeoPackage records about columns beyond their SQL type (extension {@code gpkg_schema}). As
- * GDAL, jdal uses it to tell that a text column holds JSON; the SQL types are fixed by the standard.
+ * GDAL, jdal uses it to tell that a text column holds JSON, and to keep codelists (constraints of
+ * type {@code enum}: the value is the code, the description its label).
  */
 final class GpkgDataColumns {
 
@@ -44,17 +51,104 @@ final class GpkgDataColumns {
     return out;
   }
 
-  static void registerJson(Connection conn, String table, String column) throws SQLException {
+  /** Records what a column holds, if there is anything to record. */
+  static void register(Connection conn, String table, FieldDefn field) throws SQLException {
+    boolean json = field.subType() == FieldSubType.JSON;
+    if (!json && field.domain() == null) return;
     createTables(conn);
+    String constraint = field.domain() == null ? null : constraint(conn, field.domain());
     try (PreparedStatement ps =
         conn.prepareStatement(
-            "INSERT OR REPLACE INTO gpkg_data_columns (table_name, column_name, mime_type)"
-                + " VALUES (?, ?, ?)")) {
+            "INSERT OR REPLACE INTO gpkg_data_columns (table_name, column_name, mime_type,"
+                + " constraint_name) VALUES (?, ?, ?, ?)")) {
       ps.setString(1, table);
-      ps.setString(2, column);
-      ps.setString(3, JSON);
+      ps.setString(2, field.name());
+      ps.setString(3, json ? JSON : null);
+      ps.setString(4, constraint);
       ps.executeUpdate();
     }
+  }
+
+  /** What GDAL calls the row that describes a domain. */
+  private static String descriptionName(String domain) {
+    return "_" + domain + "_domain_description";
+  }
+
+  /**
+   * The name under which the domain's codes are stored, storing them if needed. Another domain with
+   * the same name gets a number.
+   */
+  private static String constraint(Connection conn, FieldDomain domain) throws SQLException {
+    for (int n = 1; ; n++) {
+      String name = n == 1 ? domain.name() : domain.name() + "_" + n;
+      FieldDomain stored = domain(conn, name);
+      if (stored == null) {
+        try (PreparedStatement ps =
+            conn.prepareStatement(
+                "INSERT INTO gpkg_data_column_constraints (constraint_name, constraint_type,"
+                    + " value, description) VALUES (?, 'enum', ?, ?)")) {
+          if (domain.description() != null) {
+            insert(ps, descriptionName(name), "", domain.description());
+          }
+          for (var code : domain.codes().entrySet()) {
+            insert(ps, name, code.getKey(), code.getValue());
+          }
+        }
+        return name;
+      }
+      if (stored.codes().equals(domain.codes())) return name;
+    }
+  }
+
+  private static void insert(PreparedStatement ps, String name, String value, String description)
+      throws SQLException {
+    ps.setString(1, name);
+    ps.setString(2, value);
+    ps.setString(3, description);
+    ps.executeUpdate();
+  }
+
+  /** The coded domain stored under {@code name}, or null. */
+  private static FieldDomain domain(Connection conn, String name) throws SQLException {
+    var codes = new LinkedHashMap<String, String>();
+    String description = null;
+    try (PreparedStatement ps =
+        conn.prepareStatement(
+            "SELECT constraint_name, value, description FROM gpkg_data_column_constraints WHERE"
+                + " constraint_type = 'enum' AND constraint_name IN (?, ?) ORDER BY rowid")) {
+      ps.setString(1, name);
+      ps.setString(2, descriptionName(name));
+      try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+          if (!rs.getString(1).equals(name)) description = rs.getString(3);
+          else if (rs.getString(2) != null) codes.put(rs.getString(2), rs.getString(3));
+        }
+      }
+    }
+    return codes.isEmpty() ? null : new FieldDomain(name, description, codes);
+  }
+
+  /** The coded domains of the columns of {@code table}, by column name. */
+  static Map<String, FieldDomain> domains(Connection conn, String table) throws SQLException {
+    Map<String, FieldDomain> out = new HashMap<>();
+    if (!exists(conn, "gpkg_data_columns") || !exists(conn, "gpkg_data_column_constraints")) {
+      return out;
+    }
+    Map<String, String> constraints = new HashMap<>();
+    try (PreparedStatement ps =
+        conn.prepareStatement(
+            "SELECT column_name, constraint_name FROM gpkg_data_columns WHERE table_name = ?"
+                + " AND constraint_name IS NOT NULL")) {
+      ps.setString(1, table);
+      try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) constraints.put(rs.getString(1), rs.getString(2));
+      }
+    }
+    for (var c : constraints.entrySet()) {
+      FieldDomain domain = domain(conn, c.getValue());
+      if (domain != null) out.put(c.getKey(), domain);
+    }
+    return out;
   }
 
   static void createExtensionsTable(Connection conn) throws SQLException {

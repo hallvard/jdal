@@ -81,6 +81,7 @@ public final class Info {
       sb.append(" (").append(f.width()).append('.').append(f.precision()).append(')');
       if (!f.nullable()) sb.append(" NOT NULL");
       if (f.defaultValue() != null) sb.append(" DEFAULT ").append(f.defaultValue());
+      if (f.domain() != null) sb.append(", domain name=").append(f.domain().name());
       sb.append('\n');
     }
     if (summaryOnly) return;

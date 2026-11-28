@@ -3,11 +3,13 @@ package dev.jdal.mapping;
 import dev.jdal.core.Dataset;
 import dev.jdal.core.JdalException;
 import dev.jdal.feature.FieldDefn;
+import dev.jdal.feature.FieldDomain;
 import dev.jdal.feature.FieldSubType;
 import dev.jdal.feature.FieldType;
 import dev.jdal.json.Json;
 import dev.jdal.json.JsonArray;
 import dev.jdal.json.JsonException;
+import dev.jdal.json.JsonNumber;
 import dev.jdal.json.JsonObject;
 import dev.jdal.json.JsonString;
 import dev.jdal.json.JsonValue;
@@ -54,11 +56,24 @@ import java.util.TreeSet;
  *     "identifikasjon": {"type": "Identifikasjon", "prefix": "ident_"}}}}}
  * </pre>
  *
+ * <p>Codelists name the codes that values come from; a layer says which fields use them, and a
+ * datatype member can have one as its type:
+ *
+ * <pre>
+ * {"codelists": {"Vegkategori": {"E": "Europaveg", "R": "Riksveg"}, "Status": ["P", "G"]},
+ *  "layers": {"veg": {"codelists": {"vkat": "Vegkategori"}}}}
+ * </pre>
+ *
+ * <p>They describe the data: values that are not among the codes are kept.
+ *
  * @param datatypes members by datatype name
+ * @param codelists by name
  * @param layers per source layer name
  */
 public record Mapping(
-    Map<String, List<DatatypeMember>> datatypes, Map<String, LayerMapping> layers) {
+    Map<String, List<DatatypeMember>> datatypes,
+    Map<String, FieldDomain> codelists,
+    Map<String, LayerMapping> layers) {
 
   /**
    * @param name the name of the member
@@ -100,6 +115,7 @@ public record Mapping(
    * @param collect embedded objects by property name
    * @param nested datatype of the source fields that hold an object as JSON
    * @param flatten source fields that hold an object as JSON and are split into fields
+   * @param codelists the codelist of source fields
    */
   public record LayerMapping(
       String name,
@@ -108,8 +124,21 @@ public record Mapping(
       Set<String> drop,
       Map<String, Collect> collect,
       Map<String, String> nested,
-      Map<String, Flatten> flatten) {
+      Map<String, Flatten> flatten,
+      Map<String, String> codelists) {
     public LayerMapping {
+      codelists = ignoringCase(codelists);
+      for (String field : codelists.keySet()) {
+        if (nested.keySet().stream().anyMatch(field::equalsIgnoreCase)
+            || flatten.keySet().stream().anyMatch(field::equalsIgnoreCase)) {
+          throw error("field '" + field + "' is split: give its members the codelists");
+        }
+        if (keep != null
+            ? keep.stream().noneMatch(field::equalsIgnoreCase)
+            : drop.stream().anyMatch(field::equalsIgnoreCase)) {
+          throw error("field '" + field + "' has a codelist but is left out");
+        }
+      }
       collect = Collections.unmodifiableMap(new LinkedHashMap<>(collect));
       nested = ignoringCase(nested);
       flatten = ignoringCase(flatten);
@@ -156,10 +185,16 @@ public record Mapping(
 
   public Mapping {
     datatypes = ignoringCase(datatypes);
+    codelists = ignoringCase(codelists);
     layers = ignoringCase(layers);
+    for (String list : codelists.keySet()) {
+      if (fieldType(list, "") != null || datatypes.containsKey(list)) {
+        throw error("'" + list + "' is also a datatype or the name of a field type");
+      }
+    }
     for (String type : datatypes.keySet()) {
       if (fieldType(type, "") != null) throw error("'" + type + "' is the name of a field type");
-      checkDatatype(datatypes, type, new LinkedHashSet<>());
+      checkDatatype(datatypes, codelists.keySet(), type, new LinkedHashSet<>());
     }
     for (LayerMapping layer : layers.values()) {
       var used = new ArrayList<String>(layer.nested().values());
@@ -167,6 +202,9 @@ public record Mapping(
       layer.collect().values().stream().map(Collect::type).filter(t -> t != null).forEach(used::add);
       for (String type : used) {
         if (!datatypes.containsKey(type)) throw error("no datatype '" + type + "'");
+      }
+      for (String list : layer.codelists().values()) {
+        if (!codelists.containsKey(list)) throw error("no codelist '" + list + "'");
       }
     }
   }
@@ -185,13 +223,29 @@ public record Mapping(
     return null;
   }
 
+  /** The codelist that is the type of the member, or null. */
+  FieldDomain codelist(DatatypeMember member) {
+    return member.type() == null ? null : codelists.get(member.type());
+  }
+
+  /** The field that holds a member read from JSON; a member with a codelist is text. */
+  FieldDefn memberField(DatatypeMember member, String name) {
+    FieldDomain list = codelist(member);
+    return list != null
+        ? FieldDefn.of(name, FieldType.STRING).withDomain(list)
+        : fieldType(member.type(), name);
+  }
+
   /** Whether the member is itself an object. */
   boolean isObject(DatatypeMember member) {
     return member.type() != null && datatypes.containsKey(member.type());
   }
 
   private static void checkDatatype(
-      Map<String, List<DatatypeMember>> datatypes, String type, Set<String> enclosing) {
+      Map<String, List<DatatypeMember>> datatypes,
+      Set<String> codelists,
+      String type,
+      Set<String> enclosing) {
     if (!datatypes.containsKey(type)) throw error("no datatype '" + type + "'");
     if (!enclosing.add(type)) throw error("datatype '" + type + "' contains itself");
     var names = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
@@ -201,8 +255,10 @@ public record Mapping(
       if (!names.add(m.name())) {
         throw error("datatype '" + type + "' has two members '" + m.name() + "'");
       }
-      if (m.type() != null && fieldType(m.type(), m.name()) == null) {
-        checkDatatype(datatypes, m.type(), enclosing);
+      if (m.type() != null
+          && fieldType(m.type(), m.name()) == null
+          && codelists.stream().noneMatch(m.type()::equalsIgnoreCase)) {
+        checkDatatype(datatypes, codelists, m.type(), enclosing);
       }
     }
     enclosing.remove(type);
@@ -249,7 +305,13 @@ public record Mapping(
       throw new JdalException("Mapping is not valid JSON: " + e.getMessage(), e);
     }
     JsonObject root = object(value, "the mapping");
-    only(root, "the mapping", "datatypes", "layers");
+    only(root, "the mapping", "datatypes", "codelists", "layers");
+    var codelists = new TreeMap<String, FieldDomain>();
+    if (root.has("codelists")) {
+      object(root.get("codelists"), "codelists")
+          .members()
+          .forEach((list, v) -> codelists.put(list, codelist(list, v)));
+    }
     var datatypes = new TreeMap<String, List<DatatypeMember>>();
     if (root.has("datatypes")) {
       object(root.get("datatypes"), "datatypes")
@@ -262,13 +324,13 @@ public record Mapping(
           .members()
           .forEach((source, v) -> layers.put(source, layer(source, v)));
     }
-    return new Mapping(datatypes, layers);
+    return new Mapping(datatypes, codelists, layers);
   }
 
   private static LayerMapping layer(String source, JsonValue value) {
     String where = "layer '" + source + "'";
     JsonObject o = object(value, where);
-    only(o, where, "name", "fields", "keep", "drop", "collect", "nested", "flatten");
+    only(o, where, "name", "fields", "keep", "drop", "collect", "nested", "flatten", "codelists");
     if (o.has("keep") && o.has("drop")) {
       throw error(where + " has either keep or drop, not both");
     }
@@ -284,16 +346,50 @@ public record Mapping(
         o.has("keep") ? list(o, "keep", where) : null,
         o.has("drop") ? list(o, "drop", where) : Set.of(),
         collect(o, where),
-        nested(o, where),
-        flatten(o, where));
+        names(o, "nested", where),
+        flatten(o, where),
+        names(o, "codelists", where));
   }
 
-  private static Map<String, String> nested(JsonObject layer, String where) {
+  /** Either a list of codes, or an object with the label of each code. */
+  private static FieldDomain codelist(String name, JsonValue value) {
+    String where = "codelist '" + name + "'";
+    var codes = new LinkedHashMap<String, String>();
+    if (value instanceof JsonArray a) {
+      for (JsonValue v : a) {
+        if (codes.containsKey(code(v, where))) throw error(where + " has a code twice");
+        codes.put(code(v, where), null);
+      }
+    } else if (value instanceof JsonObject o) {
+      o.members()
+          .forEach(
+              (code, label) -> {
+                if (!label.isNull() && !(label instanceof JsonString)) {
+                  throw error(where + ", the label of '" + code + "' must be a string or null");
+                }
+                codes.put(code, label.asString(null));
+              });
+    } else {
+      throw error(where + " must be an array of codes or an object of codes and labels");
+    }
+    if (codes.isEmpty()) throw error(where + " has no codes");
+    return new FieldDomain(name, null, codes);
+  }
+
+  private static String code(JsonValue value, String where) {
+    if (value instanceof JsonString s) return s.value();
+    if (value instanceof JsonNumber n) return n.text();
+    throw error(where + ", a code must be a string or a number");
+  }
+
+  /** A member of a layer that names something for some of its fields. */
+  private static Map<String, String> names(JsonObject layer, String member, String where) {
     var out = new LinkedHashMap<String, String>();
-    if (layer.has("nested")) {
-      object(layer.get("nested"), where + ", nested")
+    if (layer.has(member)) {
+      object(layer.get(member), where + ", " + member)
           .members()
-          .forEach((field, v) -> out.put(field, name(v, where + ", nested '" + field + "'")));
+          .forEach(
+              (field, v) -> out.put(field, name(v, where + ", " + member + " '" + field + "'")));
     }
     return out;
   }
