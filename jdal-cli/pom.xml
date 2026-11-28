@@ -10,6 +10,7 @@
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-testkit</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-utils</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-server-oapif</artifactId></dependency>
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-mapping</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-vsi-curl</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-gml</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-ops</artifactId></dependency>

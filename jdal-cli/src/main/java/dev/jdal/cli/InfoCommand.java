@@ -30,6 +30,12 @@ public class InfoCommand implements Command<CommandInvocation> {
       description = "Describe all layers with their features")
   boolean all;
 
+  @Option(
+      name = "mapping",
+      description = "JSON file that renames layers and fields of the source, or selects fields",
+      completer = org.aesh.command.impl.completer.FileOptionCompleter.class)
+  String mapping;
+
   @Argument(
       description = "Dataset",
       required = true,
@@ -38,7 +44,8 @@ public class InfoCommand implements Command<CommandInvocation> {
 
   @Override
   public CommandResult execute(CommandInvocation invocation) {
-    try (Dataset ds = Jdal.open(dataset)) {
+    try (Dataset opened = Jdal.open(dataset)) {
+      Dataset ds = Mappings.view(mapping).apply(opened);
       invocation.print(Info.describe(ds, summary, all || summary));
       return CommandResult.SUCCESS;
     } catch (JdalException e) {

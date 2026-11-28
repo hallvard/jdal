@@ -75,6 +75,12 @@ public class ConvertCommand implements Command<CommandInvocation> {
       completer = Converters.OpenOptionCompleter.class)
   List<Converters.KeyValue> openOptions;
 
+  @Option(
+      name = "mapping",
+      description = "JSON file that renames layers and fields of the source, or selects fields",
+      completer = org.aesh.command.impl.completer.FileOptionCompleter.class)
+  String mapping;
+
   @Arguments(
       description = "SRC DST [layers...]",
       completer = Converters.SourceAndLayersCompleter.class)
@@ -105,7 +111,7 @@ public class ConvertCommand implements Command<CommandInvocation> {
                 new dev.jdal.core.SpatialFilter(
                     dev.jdal.core.SpatialOp.INTERSECTS, dev.jdal.geom.Wkt.read(spatWkt)));
       }
-      long n = Translate.translate(args.get(0), args.get(1), o);
+      long n = Translate.translate(args.get(0), args.get(1), o, Mappings.view(mapping));
       invocation.println(n + " features written");
       return CommandResult.SUCCESS;
     } catch (JdalException | IllegalArgumentException | dev.jdal.srs.TransformException e) {

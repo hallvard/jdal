@@ -59,6 +59,12 @@ public class ServeCommand implements Command<CommandInvocation> {
       converter = Converters.KeyValueConverter.class)
   List<Converters.KeyValue> openOptions;
 
+  @Option(
+      name = "mapping",
+      description = "JSON file that renames layers and fields of the source, or selects fields",
+      completer = org.aesh.command.impl.completer.FileOptionCompleter.class)
+  String mapping;
+
   @Arguments(
       description = "SRC [layers...]",
       completer = org.aesh.command.impl.completer.FileOptionCompleter.class)
@@ -88,8 +94,9 @@ public class ServeCommand implements Command<CommandInvocation> {
     if (port != null) options = options.withPort(port);
     if (host != null) options = options.withHost(host);
     if (title != null) options = options.withTitle(title);
-    try (Dataset ds = Jdal.open(args.getFirst(), false, oo);
-        FeatureServer server = FeatureServer.start(ds, options)) {
+    try (Dataset opened = Jdal.open(args.getFirst(), false, oo);
+        FeatureServer server =
+            FeatureServer.start(Mappings.view(mapping).apply(opened), options)) {
       invocation.println(
           "Serving "
               + String.join(", ", server.collections())

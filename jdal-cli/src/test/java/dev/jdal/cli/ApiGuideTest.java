@@ -79,6 +79,48 @@ class ApiGuideTest {
   }
 
   @Test
+  void mapping() throws Exception {
+    var mapping =
+        dev.jdal.mapping.Mapping.parse(
+            """
+            {"layers": {"cities": {"name": "byer", "fields": {"name": "navn", "pop": "innbyggere"}}}}
+            """);
+    try (Dataset ds = mapping.apply(Jdal.open(createCities()));
+        var server =
+            dev.jdal.server.oapif.FeatureServer.start(
+                ds, dev.jdal.server.oapif.ServerOptions.defaults().withPort(0));
+        var client = java.net.http.HttpClient.newHttpClient()) {
+      assertEquals(2, ds.requireLayer("byer").count(Query.sql("innbyggere > 100000")));
+      var request =
+          java.net.http.HttpRequest.newBuilder(
+                  server.uri().resolve("collections/byer/items?navn=Alta"))
+              .build();
+      String body = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString()).body();
+      assertTrue(body.replace(" ", "").contains("\"innbyggere\":20000"), body);
+      assertFalse(body.contains("Oslo"), body);
+    }
+    var hidden = dev.jdal.mapping.Mapping.parse("{\"layers\": {\"cities\": {\"drop\": [\"pop\"]}}}");
+    try (Dataset ds = hidden.apply(Jdal.open(dir.resolve("cities.gpkg").toString()));
+        var server =
+            dev.jdal.server.oapif.FeatureServer.start(
+                ds, dev.jdal.server.oapif.ServerOptions.defaults().withPort(0));
+        var client = java.net.http.HttpClient.newHttpClient()) {
+      var handler = java.net.http.HttpResponse.BodyHandlers.ofString();
+      var get = java.net.http.HttpRequest.newBuilder();
+      var items = client.send(get.uri(server.uri().resolve("collections/cities/items")).build(), handler);
+      assertFalse(items.body().contains("700000"), items.body());
+      var filtered =
+          client.send(
+              get.uri(server.uri().resolve("collections/cities/items?pop=700000")).build(), handler);
+      assertEquals(400, filtered.statusCode());
+      var queryables =
+          client.send(
+              get.uri(server.uri().resolve("collections/cities/queryables")).build(), handler);
+      assertFalse(queryables.body().contains("\"pop\""), queryables.body());
+    }
+  }
+
+  @Test
   void readFilterAndQuery() {
     String path = createCities();
     try (Dataset ds = Jdal.open(path)) {

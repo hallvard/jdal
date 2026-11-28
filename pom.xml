@@ -33,6 +33,7 @@
     <module>jdal-driver-gpkg</module>
     <module>jdal-driver-postgis</module>
     <module>jdal-utils</module>
+    <module>jdal-mapping</module>
     <module>jdal-server-oapif</module>
     <module>jdal-cli</module>
   </modules>
@@ -73,6 +74,7 @@
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-filter</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-ops</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-utils</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.jdal</groupId><artifactId>jdal-mapping</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-server-oapif</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>org.locationtech.jts</groupId><artifactId>jts-core</artifactId><version>${jts.version}</version></dependency>
       <dependency><groupId>org.locationtech.proj4j</groupId><artifactId>proj4j</artifactId><version>${proj4j.version}</version></dependency>

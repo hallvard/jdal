@@ -7,6 +7,7 @@ import dev.jdal.srs.CoordinateTransformation;
 import dev.jdal.srs.SpatialReference;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 /**
@@ -21,8 +22,18 @@ public final class Translate {
    * Opens {@code source}, writes {@code destination} and returns the number of features written.
    */
   public static long translate(String source, String destination, TranslateOptions options) {
+    return translate(source, destination, options, UnaryOperator.identity());
+  }
+
+  /**
+   * As {@link #translate(String, String, TranslateOptions)}, reading the source through {@code view}
+   * (e.g. a renaming of layers and fields). The options' layer names are those of the view.
+   */
+  public static long translate(
+      String source, String destination, TranslateOptions options, UnaryOperator<Dataset> view) {
     final String target = dev.jdal.vsi.Vsi.expandHome(destination);
-    try (Dataset src = Jdal.open(source, false, options.openOptions())) {
+    try (Dataset opened = Jdal.open(source, false, options.openOptions())) {
+      Dataset src = view.apply(opened); // before the destination: a failure leaves nothing behind
       Driver driver =
           options.driver() != null
               ? Jdal.driver(options.driver())

@@ -98,9 +98,38 @@ No CQL2 `filter`, comparisons other than equality, or HTML. Other parameters giv
 | `--crs EPSG:n` | also offer this CRS to clients (repeatable) |
 | `--title TEXT`, `--oo KEY=VALUE` | service title, open option for the source |
 
-Performance: PostGIS filters in the database; other formats are read and filtered per request, and
-requests take turns. From Java: `FeatureServer.start(dataset, ServerOptions.defaults())` in
+Performance: PostGIS and GeoPackage preselect rows in the database for bbox (PostGIS) and
+property filters (see "Attribute filters in databases"); file formats are read and filtered per
+request, and requests take turns. From Java: `FeatureServer.start(dataset, ServerOptions.defaults())` in
 `jdal-server-oapif`.
+
+### Renaming layers and fields, selecting fields: `--mapping`
+
+`info`, `convert` and `serve` take `--mapping FILE`, a JSON file keyed by the source's names:
+
+```json
+{"layers": {"veg": {"name": "roads", "fields": {"vnavn": "name", "vkat": "category"},
+                    "drop": ["internal_note"]},
+            "bru": {"keep": ["navn", "lengde"]}}}
+```
+
+```
+jdal convert --mapping names.json vegnett.gpkg roads.geojson roads   # layers are named as mapped
+jdal serve --mapping names.json vegnett.gpkg                         # collection "roads"
+```
+
+A layer may have `drop`, the fields to leave out, or `keep`, the only fields to include, not both.
+With `drop`, a column added to the source later is included; with `keep` it is not, so use `keep`
+when publishing data with sensitive columns. Fields left out are not output, and filters, SQL and
+the server's queryables cannot use them. Both list source names; the fields stay in the source's
+order, and geometries are not affected. Layers and fields not mentioned are otherwise kept (a layer
+without an entry has all its fields). Layer arguments and filters use the new names. Source names
+match ignoring case; naming a layer or field that does not exist, two things getting the same name, a field both renamed
+and left out, both `keep` and `drop`,
+or an unknown member in the file is an error. The renamed view is read only.
+
+From Java (`jdal-mapping`): `Mapping.read("names.json").apply(dataset)`, or `Mapping.parse(json)`;
+closing the view closes the dataset.
 
 ### Recipes
 
@@ -203,8 +232,24 @@ long n = layer.count(inside);                                // geometry in the 
 layer.count();   layer.extent();   layer.feature(fid);
 ```
 
-Filters are pushed to PostGIS, WFS and OGC API Features where possible and always checked again
-here. String comparisons ignore case as in OGR SQL (`LIKE` does not, `ILIKE` does).
+Filters are pushed to PostGIS, GeoPackage, WFS and OGC API Features where possible and always
+checked again here. String comparisons ignore case as in OGR SQL (`LIKE` does not, `ILIKE` does).
+
+#### Attribute filters in databases
+
+`Query.where` means the same on every source; a database only preselects the rows. In PostGIS these
+use an index: comparisons of integer, double precision, date and timestamp columns and of FID (the
+key), `=` and `IN` on uuid columns, and `=` and `IN` on text and varchar if there is an index on
+`lower(column)` (a plain index is not used, as the comparison ignores case):
+
+```sql
+CREATE INDEX ON roads (lower(code));
+```
+
+In GeoPackage the key, and `=` on indexed integer and real columns, use an index (for ranges SQLite
+decides, and may scan); text is preselected without one, and dates are not preselected. Filters with arithmetic, functions or casts, `NOT` (except
+`IS NOT NULL`), and an `OR` with such a part, read every row. A PostGIS table without a primary key
+is always read in full.
 
 ### SQL
 
