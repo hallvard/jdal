@@ -5,12 +5,13 @@
   <parent><groupId>dev.jdal</groupId><artifactId>jdal-parent</artifactId><version>0.1.0-SNAPSHOT</version></parent>
   <artifactId>jdal-mapping</artifactId>
   <name>jdal-mapping</name>
-  <description>Configured renaming of layers and fields, as a read-only view of any dataset</description>
+  <description>Configured views of datasets: renaming and selection, and layers from several sources</description>
   <dependencies>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-testkit</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-core</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-json</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-vsi</artifactId></dependency>
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-config</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-sql</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-gpkg</artifactId><scope>test</scope></dependency>
   </dependencies>

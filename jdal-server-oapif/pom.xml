@@ -14,6 +14,8 @@
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-oapif</artifactId><scope>test</scope></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-gpkg</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-sql</artifactId></dependency>
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-mapping</artifactId></dependency>
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-vsi</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-utils</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-ops</artifactId></dependency>
   </dependencies>

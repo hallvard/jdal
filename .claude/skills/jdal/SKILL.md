@@ -31,6 +31,7 @@ jdal info FILE          # layers; -s summary of each layer; -a every feature
                         # --oo KEY=VALUE: open options, e.g. to preview how a file is read
 jdal convert [options] SRC DST [LAYER...]
 jdal serve [options] SRC [LAYER...]    # OGC API - Features service, see "serve"
+jdal serve --config api.json           # layers from several sources
 jdal skill              # prints this guide; --install puts it where coding agents find it
 jdal                    # interactive mode: type  info ...  convert ...  drivers  exit  (Tab completes)
 ```
@@ -131,10 +132,50 @@ Stand-alone from Java: `FeatureServer.start(() -> Jdal.open(url), ServerOptions.
 `jdal-server-oapif` (`withConnections`, `withConcurrentDownloads`); with `start(dataset, ...)` the
 one dataset is yours and requests take turns reading it.
 
+### Layers from several sources: a configuration file
+
+`jdal serve --config api.json` serves one API with layers from several sources:
+
+```json
+{"title": "Roads and stations",
+ "crs": ["EPSG:25833"],
+ "downloadLimit": 50000,
+ "sources": [
+   {"location": "PG:host=db dbname=gis user=reader password=${PGPASSWORD}",
+    "layers": ["veg"],
+    "mapping": {"layers": {"veg": {"name": "roads"}}}},
+   {"location": "stations.xlsx",
+    "options": {"X_POSSIBLE_NAMES": "lon", "Y_POSSIBLE_NAMES": "lat"},
+    "mapping": "stations-mapping.json"}
+ ]}
+```
+
+- A source has a `location` (what `jdal info` takes) and optionally `options` (as `--oo`), `layers`
+  (the source's names of those to take; all without it) and `mapping` (see `--mapping`: the same
+  JSON inline, or the path of a mapping file).
+- `${NAME}` in a location or option value is the setting `NAME` (system property, environment,
+  `.env`), so the file holds no passwords. A setting that is not set is an error.
+- Relative file names start from the configuration file's directory.
+- Two layers with the same name are an error: rename one with a mapping.
+- Besides `sources`: `title`, `crs`, `baseUrl`, `downloadLimit`, `connections`,
+  `concurrentDownloads`. `--title`, `--crs`, `--base-url`, `--download-limit` and `--connections`
+  win over the file; `--port`, `--host` and `--cors` are only on the command line. `SRC`, `--oo`,
+  `--mapping` and `--a_srs` cannot be combined with `--config`.
+- `/download` covers these layers, in one file.
+
+Every connection of the API opens all sources, and a source that cannot be opened stops all of them
+(at start, an error naming its number; later, status 503). Mind `connections` with several databases
+or web services. The data's CRS cannot be overridden per source (an Excel source has the `SRS`
+option).
+
+From Java: `ApiConfig.read("api.json").open()` gives a `FeatureApi`; `ApiConfig.parse(json)` takes
+the text, with relative names from the current directory.
+
 ### In your own web application
 
 `FeatureApi` is the service without a web server: `new FeatureApi(() -> Jdal.open(url), options)`
-(or with a mapping, `() -> mapping.apply(Jdal.open(url))`), then
+(or with a mapping, `() -> mapping.apply(Jdal.open(url))`; or for several sources, `ApiConfig`, see
+above), then
 `handle(new ApiRequest(method, path, query, baseUrl, body))` returns status, headers and a body to
 write (close the response: a download is a temporary file). `path` is relative to where you mount
 it, still percent encoded. CORS, authentication and compression are the host's.

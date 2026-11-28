@@ -79,6 +79,26 @@ class ApiGuideTest {
   }
 
   @Test
+  void severalSources() throws java.io.IOException {
+    createCities();
+    var config = dir.resolve("api.json");
+    java.nio.file.Files.writeString(
+        config,
+        """
+        {"title": "Cities twice",
+         "crs": ["EPSG:25833"],
+         "downloadLimit": 50000,
+         "sources": [
+           {"location": "cities.gpkg", "layers": ["cities"]},
+           {"location": "cities.gpkg", "mapping": {"layers": {"cities": {"name": "byer"}}}}
+         ]}
+        """);
+    try (var api = dev.jdal.server.oapif.ApiConfig.read(config.toString()).open()) {
+      assertEquals(List.of("cities", "byer"), api.collections());
+    }
+  }
+
+  @Test
   void mapping() throws Exception {
     var mapping =
         dev.jdal.mapping.Mapping.parse(

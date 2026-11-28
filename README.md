@@ -28,8 +28,8 @@ assessment and [CONSTRAINTS.md](CONSTRAINTS.md) for the rules.
 | `jdal-driver-gpkg` | GeoPackage (sqlite-jdbc) |
 | `jdal-driver-postgis` | PostgreSQL/PostGIS (pgjdbc) |
 | `jdal-utils` | `Translate` (ogr2ogr core), `Info` (ogrinfo format) |
-| `jdal-mapping` | Configured renaming and selection of fields, and fields collected into embedded objects, as a view of any dataset (`--mapping`) |
-| `jdal-server-oapif` | OGC API - Features server over any dataset, with area downloads as GeoPackage (`jdal serve`) |
+| `jdal-mapping` | Configured renaming and selection of fields, and fields collected into embedded objects, as a view of any dataset (`--mapping`); layers from several sources as one |
+| `jdal-server-oapif` | OGC API - Features server over any dataset, with area downloads as GeoPackage (`jdal serve`), configurable with several sources (`--config`) |
 | `jdal-server-oapif-jaxrs` | The same service as a Jakarta REST resource, e.g. for Quarkus |
 | `jdal-cli` | `jdal info|convert|serve|drivers` (aesh) |
 | `jdal-testkit` | `@Port` annotation and access to GDAL's `autotest` data |

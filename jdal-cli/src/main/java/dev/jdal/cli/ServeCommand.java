@@ -3,6 +3,7 @@ package dev.jdal.cli;
 import dev.jdal.core.Dataset;
 import dev.jdal.core.Jdal;
 import dev.jdal.core.JdalException;
+import dev.jdal.server.oapif.ApiConfig;
 import dev.jdal.server.oapif.FeatureServer;
 import dev.jdal.server.oapif.ServerOptions;
 import dev.jdal.srs.SpatialReference;
@@ -21,7 +22,9 @@ import org.aesh.command.option.OptionList;
 
 @CommandDefinition(
     name = "serve",
-    description = "Serves a dataset as OGC API - Features (read only): serve SRC [layers...]")
+    description =
+        "Serves a dataset as OGC API - Features (read only): serve SRC [layers...], or serve"
+            + " --config FILE")
 public class ServeCommand implements Command<CommandInvocation> {
 
   @Option(shortName = 'p', name = "port", description = "Port (default 8080)")
@@ -76,6 +79,12 @@ public class ServeCommand implements Command<CommandInvocation> {
       completer = org.aesh.command.impl.completer.FileOptionCompleter.class)
   String mapping;
 
+  @Option(
+      name = "config",
+      description = "JSON file that describes the API and the sources of its layers",
+      completer = org.aesh.command.impl.completer.FileOptionCompleter.class)
+  String config;
+
   @Arguments(
       description = "SRC [layers...]",
       completer = org.aesh.command.impl.completer.FileOptionCompleter.class)
@@ -83,25 +92,33 @@ public class ServeCommand implements Command<CommandInvocation> {
 
   @Override
   public CommandResult execute(CommandInvocation invocation) {
-    if (args == null || args.isEmpty()) {
-      invocation.printErr("usage: jdal serve [options] SRC [layer...]");
+    boolean noSource = args == null || args.isEmpty();
+    if (config == null && noSource) {
+      invocation.printErr("usage: jdal serve [options] SRC [layer...] | --config FILE");
+      return CommandResult.USAGE_ERROR;
+    }
+    if (config != null
+        && (!noSource || openOptions != null || mapping != null || sourceSrs != null)) {
+      invocation.printErr(
+          "ERROR: with --config, the file names the sources: no SRC, --oo, --mapping or --a_srs");
       return CommandResult.USAGE_ERROR;
     }
     Map<String, String> oo = new LinkedHashMap<>();
     if (openOptions != null) openOptions.forEach(kv -> oo.put(kv.key(), kv.value()));
+    ApiConfig api = null;
     ServerOptions options;
     try {
-      options = ServerOptions.defaults().withCrs(crs == null ? List.of() : crs);
-    } catch (IllegalArgumentException e) {
+      if (config != null) api = ApiConfig.read(config);
+      options = api == null ? ServerOptions.defaults() : api.options();
+      // what the command line says wins over the configuration
+      if (crs != null) options = options.withCrs(crs);
+    } catch (JdalException | IllegalArgumentException e) {
       invocation.printErr("ERROR: " + e.getMessage());
       return CommandResult.FAILURE;
     }
-    options =
-        options
-            .withBaseUrl(baseUrl)
-            .withCors(cors)
-            .withSourceSrs(sourceSrs)
-            .withLayers(args.subList(1, args.size()));
+    if (baseUrl != null) options = options.withBaseUrl(baseUrl);
+    options = options.withCors(cors).withSourceSrs(sourceSrs);
+    if (api == null) options = options.withLayers(args.subList(1, args.size()));
     if (port != null) options = options.withPort(port);
     if (host != null) options = options.withHost(host);
     if (title != null) options = options.withTitle(title);
@@ -119,18 +136,7 @@ public class ServeCommand implements Command<CommandInvocation> {
       }
       options = options.withConnections(connections);
     }
-    String source = args.getFirst();
-    var view = Mappings.view(mapping);
-    Supplier<Dataset> datasets =
-        () -> {
-          Dataset opened = Jdal.open(source, false, oo);
-          try {
-            return view.apply(opened);
-          } catch (RuntimeException e) {
-            opened.close();
-            throw e;
-          }
-        };
+    Supplier<Dataset> datasets = api != null ? api.sources()::open : datasets(oo);
     try (FeatureServer server = FeatureServer.start(datasets, options)) {
       invocation.println(
           "Serving "
@@ -150,5 +156,20 @@ public class ServeCommand implements Command<CommandInvocation> {
       invocation.printErr("ERROR: " + e.getMessage());
       return CommandResult.FAILURE;
     }
+  }
+
+  /** Opens SRC as the options and the mapping file say. */
+  private Supplier<Dataset> datasets(Map<String, String> oo) {
+    String source = args.getFirst();
+    var view = Mappings.view(mapping);
+    return () -> {
+      Dataset opened = Jdal.open(source, false, oo);
+      try {
+        return view.apply(opened);
+      } catch (RuntimeException e) {
+        opened.close();
+        throw e;
+      }
+    };
   }
 }
