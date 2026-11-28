@@ -127,7 +127,9 @@ public final class GpkgDriver implements Driver {
   }
 
   private static Connection connect(String location) throws SQLException {
-    return DriverManager.getConnection("jdbc:sqlite:" + location);
+    Connection c = DriverManager.getConnection("jdbc:sqlite:" + location);
+    GpkgFilter.register(c);
+    return c;
   }
 
   @Override

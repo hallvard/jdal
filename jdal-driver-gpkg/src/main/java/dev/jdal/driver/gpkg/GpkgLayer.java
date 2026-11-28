@@ -3,12 +3,15 @@ package dev.jdal.driver.gpkg;
 import dev.jdal.core.*;
 import dev.jdal.feature.*;
 import dev.jdal.geom.*;
+import dev.jdal.sql.DatabaseFilter;
+import dev.jdal.sql.FilterNames;
 import java.sql.*;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -259,11 +262,11 @@ final class GpkgLayer implements Layer {
     return sb.toString();
   }
 
-  private Stream<Feature> query(String where, Object param, long limit) {
-    return query(where, param, limit, 0);
+  private Stream<Feature> query(String where, List<?> params, long limit) {
+    return query(where, params, limit, 0);
   }
 
-  private Stream<Feature> query(String where, Object param, long limit, long offset) {
+  private Stream<Feature> query(String where, List<?> params, long limit, long offset) {
     String sql =
         "SELECT "
             + selectList()
@@ -277,7 +280,7 @@ final class GpkgLayer implements Layer {
             + (offset > 0 ? " OFFSET " + offset : "");
     try {
       PreparedStatement ps = conn.prepareStatement(sql);
-      if (param != null) ps.setObject(1, param);
+      for (int i = 0; i < params.size(); i++) ps.setObject(i + 1, params.get(i));
       ResultSet rs = ps.executeQuery();
       FeatureType t = type;
       Iterator<Feature> it =
@@ -352,16 +355,21 @@ final class GpkgLayer implements Layer {
 
   @Override
   public Stream<Feature> features() {
-    return query(null, null, -1);
+    return query(null, List.of(), -1);
   }
 
   @Override
   public Stream<Feature> features(Query query) {
     if (query.isUnrestricted()) return features();
-    if (query.where() != null)
-      return Layer.super.features(query); // attribute filters are evaluated by the SQL engine
+    if (query.where() != null) {
+      // the database preselects, the SQL engine decides
+      Predicate<Feature> sql = SqlEngine.require().compileFilter(type, query.where());
+      Stream<Feature> s =
+          preselect(query.where()).filter(f -> query.matches(f) && sql.test(f));
+      return query.limit() >= 0 ? s.limit(query.limit()) : s;
+    }
     if (query.bbox() == null && query.filter() == null && query.spatial() == null)
-      return query(null, null, query.limit());
+      return query(null, List.of(), query.limit());
     Stream<Feature> s = features().filter(query::matches);
     return query.limit() >= 0 ? s.limit(query.limit()) : s;
   }
@@ -374,8 +382,42 @@ final class GpkgLayer implements Layer {
             || query.filter() != null
             || query.spatial() != null;
     return offset > 0 && !filtered
-        ? query(null, null, query.limit(), offset)
+        ? query(null, List.of(), query.limit(), offset)
         : Layer.super.features(query, offset);
+  }
+
+  /** The rows that may match the attribute filter {@code where}; all rows if SQLite cannot say. */
+  private Stream<Feature> preselect(String where) {
+    DatabaseFilter.Condition c = DatabaseFilter.translate(where, this::column, GpkgFilter.DIALECT);
+    if (c == null) return features();
+    try {
+      return query(c.sql(), c.parameters(), -1);
+    } catch (JdalException e) {
+      Diagnostics.warn("Filtering all features of " + table + " here: " + e.getMessage());
+      return features();
+    }
+  }
+
+  private DatabaseFilter.Column column(String property) {
+    FeatureType t = type;
+    int i = FilterNames.resolve(t, property);
+    if (i == FilterNames.FID)
+      return new DatabaseFilter.Column(q(fidColumn), DatabaseFilter.Kind.INTEGER);
+    if (i < 0) return null;
+    FieldDefn f = t.fields().get(i);
+    FieldSubType sub = f.subType();
+    DatabaseFilter.Kind kind =
+        switch (f.type()) {
+          case INTEGER, INTEGER64 ->
+              sub == FieldSubType.BOOLEAN
+                  ? DatabaseFilter.Kind.OTHER
+                  : DatabaseFilter.Kind.INTEGER;
+          case REAL ->
+              sub == FieldSubType.FLOAT32 ? DatabaseFilter.Kind.OTHER : DatabaseFilter.Kind.REAL;
+          case STRING -> DatabaseFilter.Kind.TEXT;
+          default -> DatabaseFilter.Kind.OTHER; // dates are texts of varying form
+        };
+    return new DatabaseFilter.Column(q(fieldColumns.get(i)), kind);
   }
 
   @Override
@@ -396,7 +438,7 @@ final class GpkgLayer implements Layer {
 
   @Override
   public Optional<Feature> feature(long fid) {
-    try (Stream<Feature> s = query(q(fidColumn) + " = ?", fid, -1)) {
+    try (Stream<Feature> s = query(q(fidColumn) + " = ?", List.of(fid), -1)) {
       return s.findFirst();
     }
   }

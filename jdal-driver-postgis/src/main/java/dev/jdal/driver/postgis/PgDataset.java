@@ -143,6 +143,22 @@ final class PgDataset implements Dataset {
     }
   }
 
+  private Boolean foldsAccentedLetters;
+
+  /** Whether lower() of this database also lowers letters outside ASCII. */
+  synchronized boolean foldsAccentedLetters() {
+    if (foldsAccentedLetters == null) {
+      try (var s = conn.createStatement();
+          var rs = s.executeQuery("SELECT lower('ÆØÅ') = 'æøå'")) {
+        foldsAccentedLetters = rs.next() && rs.getBoolean(1);
+      } catch (java.sql.SQLException e) {
+        rollbackQuietly();
+        return false;
+      }
+    }
+    return foldsAccentedLetters;
+  }
+
   void rollbackQuietly() {
     try {
       if (!conn.getAutoCommit()) conn.rollback();

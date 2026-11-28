@@ -29,6 +29,72 @@ class PgIntegrationTest {
   }
 
   @Test
+  void preselectionDoesNotChangeTheResult() {
+    String name = "jdal_it_filter";
+    FeatureType t =
+        FeatureType.of(
+            name,
+            GeometryType.NONE,
+            null,
+            List.of(
+                FieldDefn.of("s", FieldType.STRING),
+                FieldDefn.of("i", FieldType.INTEGER),
+                FieldDefn.of("r", FieldType.REAL),
+                FieldDefn.of("d", FieldType.DATE),
+                FieldDefn.of("ts", FieldType.DATETIME),
+                FieldDefn.of("u", FieldType.STRING, FieldSubType.UUID)));
+    List<String> texts =
+        java.util.Arrays.asList(
+            "Oslo", "oslo", "Ørsta", "ØRSTA", "a_b", "axb", "50%", "it's", "10:00:00+00", "x:12",
+            "x:12+00", "b", "a\\b", null);
+    try (Dataset ds = Jdal.open(conn, true, Map.of())) {
+      Layer l = ds.createLayer(t, Map.of("OVERWRITE", "YES"));
+      for (int k = 0; k < texts.size(); k++) {
+        var f = Feature.builder(l.type()).set("s", texts.get(k));
+        if (k % 5 != 4) {
+          f.set("i", k % 5).set("r", k / 2.0).set("d", "2020-01-0" + (1 + k % 5));
+          f.set("ts", "2020-01-0" + (1 + k % 5) + "T23:30:00Z");
+          f.set("u", "123e4567-e89b-12d3-a456-42661417400" + k % 5);
+        }
+        l.insert(f.build());
+      }
+    }
+    try (Dataset ds = Jdal.open(conn)) {
+      Layer l = ds.requireLayer(name);
+      for (String where :
+          List.of(
+              "s = 'oslo'", "s = 'ørsta'", "s IN ('OSLO', 'Ørsta', NULL)", "s <> 'oslo'",
+              "s LIKE 'Os%'", "s LIKE 'a_b'", "s LIKE 'a\\b'", "s ILIKE 'os%'",
+              "s = '10:00:00+00'", "s = 'x:12'", "s = 'it''s'", "s IS NOT NULL",
+              "NOT (s = 'oslo')", "i = 2", "i <> 2", "i BETWEEN 1 AND 3", "i IN (1, 3)",
+              "r >= 1.5", "r = 2", "FID IN (1, 4)", "i = 1 OR s = 'oslo'", "d = '2020-01-02'",
+              "d > '2020-01-02'", "ts >= '2020-01-02 23:30:00'", "ts < '2020-01-03'",
+              "ts BETWEEN '2020-01-02' AND '2020-01-03'",
+              "u = '123E4567-E89B-12D3-A456-426614174001'", "u = 'not a uuid'",
+              "u IN ('123e4567-e89b-12d3-a456-426614174002')")) {
+        var exact = SqlEngine.require().compileFilter(l.type(), where);
+        List<Long> expected;
+        try (var all = l.features()) {
+          expected = all.filter(exact).map(Feature::fid).toList();
+        }
+        // a filter the database refused would give the same result, but also a warning
+        List<String> warnings =
+            Diagnostics.capture(
+                () -> {
+                  try (var some = l.features(Query.sql(where))) {
+                    assertEquals(expected, some.map(Feature::fid).toList(), where);
+                  }
+                });
+        assertEquals(List.of(), warnings, where);
+      }
+    } finally {
+      try (Dataset ds = Jdal.open(conn, true, Map.of())) {
+        ds.deleteLayer(name);
+      }
+    }
+  }
+
+  @Test
   void roundTrip() {
     FeatureType t =
         new FeatureType(

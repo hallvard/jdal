@@ -3,6 +3,8 @@ package dev.jdal.driver.postgis;
 import dev.jdal.core.*;
 import dev.jdal.feature.*;
 import dev.jdal.geom.*;
+import dev.jdal.sql.DatabaseFilter;
+import dev.jdal.sql.FilterNames;
 import dev.jdal.srs.SpatialReference;
 import java.sql.*;
 import java.time.LocalDate;
@@ -397,13 +399,48 @@ final class PgLayer implements Layer {
   @Override
   public Stream<Feature> features(Query query) {
     if (query.isUnrestricted()) return features();
-    if (query.where() != null) {
-      // attribute filters are evaluated by the SQL engine; the box part is still pushed down
-      Stream<Feature> s = features(query.withWhere(null).withLimit(-1));
-      Predicate<Feature> sql = SqlEngine.require().compileFilter(type, query.where());
-      s = s.filter(sql);
-      return query.limit() >= 0 ? s.limit(query.limit()) : s;
+    if (query.where() == null) return select(query, null, null);
+    // the database preselects, the SQL engine decides
+    Predicate<Feature> sql = SqlEngine.require().compileFilter(type, query.where());
+    DatabaseFilter.Condition c = preselection(query.where());
+    if (c != null) {
+      try {
+        return select(query, c, sql);
+      } catch (JdalException e) {
+        Diagnostics.warn("Filtering the features of " + table + " here: " + e.getMessage());
+      }
     }
+    return select(query, null, sql);
+  }
+
+  /** Null if the database cannot preselect for {@code where}. */
+  private DatabaseFilter.Condition preselection(String where) {
+    // without a key, feature ids count the rows of the result, so all rows must be read
+    if (fidColumn == null) return null;
+    try {
+      // a refused statement would abort a transaction, and with it what has been written
+      if (!conn.getAutoCommit()) return null;
+    } catch (SQLException e) {
+      throw new JdalException("Query failed: " + e.getMessage(), e);
+    }
+    return DatabaseFilter.translate(where, this::column, new PgFilter(dataset));
+  }
+
+  private DatabaseFilter.Column column(String property) {
+    int i = FilterNames.resolve(type, property);
+    if (i == FilterNames.FID)
+      return new DatabaseFilter.Column(q(fidColumn), DatabaseFilter.Kind.INTEGER);
+    return i < 0
+        ? null
+        : new DatabaseFilter.Column(q(fieldColumns.get(i)), PgFilter.kind(pgTypes.get(i)));
+  }
+
+  /**
+   * The features of {@code query}, whose attribute filter is given by the preselecting condition and
+   * the exact test (both may be null).
+   */
+  private Stream<Feature> select(
+      Query query, DatabaseFilter.Condition preselection, Predicate<Feature> sql) {
     List<String> conditions = new ArrayList<>();
     List<Object> params = new ArrayList<>();
     if (query.bbox() != null && geomColumn != null) {
@@ -424,13 +461,18 @@ final class PgLayer implements Layer {
               + "))");
       params.add(Wkb.write(sf.geometry()));
     }
+    if (preselection != null) {
+      conditions.add(preselection.sql());
+      params.addAll(preselection.parameters());
+    }
     String where = conditions.isEmpty() ? null : String.join(" AND ", conditions);
     boolean javaFilter =
-        query.filter() != null
+        sql != null
+            || query.filter() != null
             || ((query.bbox() != null || query.spatial() != null) && geomColumn == null);
     Stream<Feature> s = select(where, params, javaFilter ? -1 : query.limit());
     if (javaFilter) {
-      s = s.filter(query::matches);
+      s = s.filter(f -> query.matches(f) && (sql == null || sql.test(f)));
       if (query.limit() >= 0) s = s.limit(query.limit());
     }
     return s;

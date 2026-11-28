@@ -9,6 +9,7 @@
   <dependencies>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-testkit</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-core</artifactId></dependency>
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-sql</artifactId></dependency>
     <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-geojson</artifactId><scope>test</scope></dependency>
   </dependencies>
