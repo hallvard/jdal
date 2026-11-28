@@ -10,12 +10,14 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
  * {@link FeatureApi} on the JDK's HTTP server, mounted at the root.
  *
- * <p>The dataset stays the caller's: close it after the server.
+ * <p>A dataset given to {@link #start(Dataset, ServerOptions)} stays the caller's: close it after
+ * the server.
  */
 public final class FeatureServer implements AutoCloseable {
 
@@ -41,8 +43,27 @@ public final class FeatureServer implements AutoCloseable {
    * @throws IOException if the address cannot be bound
    */
   public static FeatureServer start(Dataset dataset, ServerOptions options) throws IOException {
-    FeatureApi api = new FeatureApi(dataset, options);
-    HttpServer http = HttpServer.create(new InetSocketAddress(options.host(), options.port()), 0);
+    return start(new FeatureApi(dataset, options), options);
+  }
+
+  /**
+   * Starts serving datasets that are opened as needed, see {@link FeatureApi}.
+   *
+   * @throws IOException if the address cannot be bound
+   */
+  public static FeatureServer start(Supplier<Dataset> datasets, ServerOptions options)
+      throws IOException {
+    return start(new FeatureApi(datasets, options), options);
+  }
+
+  private static FeatureServer start(FeatureApi api, ServerOptions options) throws IOException {
+    HttpServer http;
+    try {
+      http = HttpServer.create(new InetSocketAddress(options.host(), options.port()), 0);
+    } catch (IOException e) {
+      api.close();
+      throw e;
+    }
     FeatureServer server = new FeatureServer(http, options, api);
     http.createContext("/", server::handle);
     http.setExecutor(server.executor);
@@ -109,5 +130,6 @@ public final class FeatureServer implements AutoCloseable {
   public void close() {
     http.stop(0);
     executor.close();
+    api.close();
   }
 }

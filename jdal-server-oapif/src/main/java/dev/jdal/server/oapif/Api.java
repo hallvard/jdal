@@ -29,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -54,8 +55,13 @@ final class Api {
   private final Dataset dataset;
   private final ServerOptions options;
   private final Map<String, Collection> collections = new LinkedHashMap<>();
+  private final Map<String, Optional<Envelope>> extents;
 
-  Api(Dataset dataset, ServerOptions options) {
+  /**
+   * @param extents the collections' extents, shared between those who read the same data
+   */
+  Api(Dataset dataset, ServerOptions options, Map<String, Optional<Envelope>> extents) {
+    this.extents = extents;
     this.dataset = dataset;
     this.options = options;
     List<Layer> layers =
@@ -74,11 +80,11 @@ final class Api {
   }
 
   private Collection collection(Layer layer) {
-    if (layer.type().geomFields().isEmpty()) return new Collection(layer, null, options.crs());
+    if (layer.type().geomFields().isEmpty()) return new Collection(layer, null, options.crs(), extents);
     SpatialReference srs =
         options.sourceSrs() != null ? options.sourceSrs() : layer.type().srs();
     if (srs != null) {
-      Collection c = new Collection(layer, srs, options.crs());
+      Collection c = new Collection(layer, srs, options.crs(), extents);
       c.extent(); // fails now, not on a request, if the extent cannot be transformed
       return c;
     }
@@ -90,15 +96,15 @@ final class Api {
     }
     Diagnostics.warn(
         "Layer " + layer.name() + " has no CRS: its coordinates are served as longitude/latitude");
-    return new Collection(layer, null, options.crs());
+    return new Collection(layer, null, options.crs(), extents);
   }
 
   List<String> collectionIds() {
     return List.copyOf(collections.keySet());
   }
 
-  /** Layers are not thread safe, so one request at a time. */
-  synchronized Response handle(String rawPath, String rawQuery, String base) {
+  /** One request at a time: layers are not thread safe. */
+  Response handle(String rawPath, String rawQuery, String base) {
     List<String> path = new ArrayList<>();
     for (String s : rawPath.split("/")) {
       if (!s.isEmpty()) path.add(decode(s.replace("+", "%2B")));
@@ -142,7 +148,7 @@ final class Api {
   }
 
   /** A download described by the body of a POST request. */
-  synchronized Response download(String body) {
+  Response download(String body) {
     if (!downloads()) throw ApiException.notFound("No such resource");
     JsonValue json;
     try {

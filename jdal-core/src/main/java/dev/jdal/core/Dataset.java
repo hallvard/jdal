@@ -75,6 +75,14 @@ public interface Dataset extends AutoCloseable {
     return SqlEngine.require().execute(this, sql, spatialFilter);
   }
 
+  /**
+   * Whether the dataset can still be read: false e.g. when a database connection is lost. Asked after
+   * a failure, so it may take a round trip.
+   */
+  default boolean isUsable() {
+    return true;
+  }
+
   @Override
   default void close() {}
 }

@@ -64,6 +64,15 @@ final class PgDataset implements Dataset {
     conn.setAutoCommit(true);
   }
 
+  @Override
+  public boolean isUsable() {
+    try {
+      return conn.isValid(5);
+    } catch (SQLException e) {
+      return false;
+    }
+  }
+
   Connection connection() {
     return conn;
   }

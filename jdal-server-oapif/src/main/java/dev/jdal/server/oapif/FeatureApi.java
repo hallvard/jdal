@@ -6,6 +6,8 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Semaphore;
+import java.util.function.Supplier;
 
 /**
  * A read only OGC API - Features service (and downloads of an area as GeoPackage) over the layers of
@@ -13,35 +15,64 @@ import java.util.Map;
  * sends back the response. {@link FeatureServer} does so with the JDK's server; the module {@code
  * jdal-server-oapif-jaxrs} does it in a Jakarta REST application.
  *
- * <p>Safe to call from several threads. Layers are not thread safe, so requests take turns reading
- * from the dataset, which stays the caller's: close it when the API is no longer used.
+ * <p>Safe to call from several threads. Layers are not thread safe, so each request reads from a
+ * dataset that no other uses meanwhile. Given a way to open datasets, requests run side by side, up
+ * to {@code ServerOptions.connections}, and a dataset whose connection is lost is replaced. Given
+ * one dataset, they take turns reading it.
  *
  * <p>Of the {@link ServerOptions}, the address ({@code host}, {@code port}) and {@code cors} concern
  * only {@link FeatureServer}.
  */
-public final class FeatureApi {
+public final class FeatureApi implements AutoCloseable {
 
   /** Largest request body that is read. */
   private static final int MAX_BODY = 1_000_000;
 
   private static final System.Logger LOG = System.getLogger(FeatureApi.class.getName());
 
-  private final Api api;
+  /** Seconds a client is asked to wait when all downloads are taken. */
+  private static final String RETRY_AFTER = "10";
+
+  private final DatasetPool pool;
   private final ServerOptions options;
+  private final Semaphore downloads;
 
   /**
-   * Layers that cannot be served (unknown or untransformable CRS) are left out with a warning.
+   * Serves a dataset that stays the caller's: close it when the API is no longer used. Requests take
+   * turns reading it. Layers that cannot be served (unknown or untransformable CRS) are left out with
+   * a warning.
    *
    * @throws dev.jdal.core.JdalException if no layer can be served
    */
   public FeatureApi(Dataset dataset, ServerOptions options) {
-    this.api = new Api(dataset, options);
+    this(new DatasetPool(() -> dataset, 1, false, options), options);
+  }
+
+  /**
+   * Serves datasets that the API opens as it needs them and closes itself, e.g. {@code () ->
+   * Jdal.open(url)}. They must all have the same data; the first is opened at once.
+   *
+   * @throws dev.jdal.core.JdalException if no layer can be served
+   */
+  public FeatureApi(Supplier<Dataset> datasets, ServerOptions options) {
+    this(new DatasetPool(datasets, options.connections(), true, options), options);
+  }
+
+  private FeatureApi(DatasetPool pool, ServerOptions options) {
+    this.pool = pool;
     this.options = options;
+    this.downloads = new Semaphore(options.concurrentDownloads(), true);
   }
 
   /** Ids of the collections that are served. */
   public List<String> collections() {
-    return api.collectionIds();
+    return pool.collections();
+  }
+
+  /** Closes the datasets that the API opened. */
+  @Override
+  public void close() {
+    pool.close();
   }
 
   /** Answers a request; errors are responses too. Close the response. */
@@ -58,17 +89,29 @@ public final class FeatureApi {
           Map.of("Allow", allowed));
     }
     Response r;
+    // a download keeps a dataset for long: leave some for other requests
+    boolean limited = download && options.downloadLimit() > 0;
+    if (limited && !downloads.tryAcquire()) {
+      return new ApiResponse(
+          Response.error(503, "ServiceUnavailable", "Too many downloads at the moment"),
+          Map.of("Retry-After", RETRY_AFTER));
+    }
     try {
-      r =
-          method.equals("POST")
-              ? api.download(body(request))
-              : api.handle(path, request.query(), base(request));
+      if (method.equals("POST")) {
+        String text = body(request); // read before a dataset is taken
+        r = pool.use(api -> api.download(text));
+      } else {
+        String resource = path, base = base(request);
+        r = pool.use(api -> api.handle(resource, request.query(), base));
+      }
     } catch (ApiException e) {
       r = Response.error(e.status, e.code, e.getMessage());
     } catch (RuntimeException e) {
       // the details may name files, tables or connection settings: log them, do not send them
       LOG.log(System.Logger.Level.ERROR, "Request failed: " + path, e);
       r = Response.error(500, "ServerError", "The request could not be processed");
+    } finally {
+      if (limited) downloads.release();
     }
     return new ApiResponse(r, Map.of());
   }

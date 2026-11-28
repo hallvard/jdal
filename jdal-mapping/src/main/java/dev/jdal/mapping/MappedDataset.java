@@ -49,6 +49,11 @@ final class MappedDataset implements Dataset {
   }
 
   @Override
+  public boolean isUsable() {
+    return source.isUsable();
+  }
+
+  @Override
   public void close() {
     source.close();
   }

@@ -32,9 +32,14 @@ final class Collection {
 
   private final Map<String, Crs> supported = new LinkedHashMap<>();
   private Crs storage;
-  private Optional<Envelope> extent;
+  private final Map<String, Optional<Envelope>> extents; // by collection id
 
-  Collection(Layer layer, SpatialReference declared, List<SpatialReference> extra) {
+  Collection(
+      Layer layer,
+      SpatialReference declared,
+      List<SpatialReference> extra,
+      Map<String, Optional<Envelope>> extents) {
+    this.extents = extents;
     this.layer = layer;
     this.id = layer.name();
     this.srs = declared == null ? SpatialReference.WGS84 : declared;
@@ -118,12 +123,14 @@ final class Collection {
 
   /** The extent in CRS84, computed on first use. */
   Optional<Envelope> extent() {
+    Optional<Envelope> extent = extents.get(id);
     if (extent == null) {
       Optional<Envelope> e = hasGeometry() ? layer.extent() : Optional.empty();
       extent =
           srs.isSame(SpatialReference.WGS84)
               ? e
               : e.map(box -> project(box, srs, SpatialReference.WGS84));
+      extents.put(id, extent);
     }
     return extent;
   }

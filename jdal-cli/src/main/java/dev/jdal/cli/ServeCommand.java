@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import org.aesh.command.Command;
 import org.aesh.command.CommandDefinition;
 import org.aesh.command.CommandResult;
@@ -57,6 +58,11 @@ public class ServeCommand implements Command<CommandInvocation> {
       name = "download-limit",
       description = "Most features in a GeoPackage download (default 100000; 0: no downloads)")
   Long downloadLimit;
+
+  @Option(
+      name = "connections",
+      description = "Datasets (database connections) open at once (default 8)")
+  Integer connections;
 
   @OptionList(
       name = "oo",
@@ -106,9 +112,26 @@ public class ServeCommand implements Command<CommandInvocation> {
       }
       options = options.withDownloadLimit(downloadLimit);
     }
-    try (Dataset opened = Jdal.open(args.getFirst(), false, oo);
-        FeatureServer server =
-            FeatureServer.start(Mappings.view(mapping).apply(opened), options)) {
+    if (connections != null) {
+      if (connections < 1) {
+        invocation.printErr("ERROR: --connections must be at least 1");
+        return CommandResult.FAILURE;
+      }
+      options = options.withConnections(connections);
+    }
+    String source = args.getFirst();
+    var view = Mappings.view(mapping);
+    Supplier<Dataset> datasets =
+        () -> {
+          Dataset opened = Jdal.open(source, false, oo);
+          try {
+            return view.apply(opened);
+          } catch (RuntimeException e) {
+            opened.close();
+            throw e;
+          }
+        };
+    try (FeatureServer server = FeatureServer.start(datasets, options)) {
       invocation.println(
           "Serving "
               + String.join(", ", server.collections())

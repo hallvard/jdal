@@ -118,12 +118,22 @@ objects are flattened to `property_member`.
 
 Performance: PostGIS and GeoPackage preselect rows in the database for bbox (PostGIS) and
 property filters (see "Attribute filters in databases"); file formats are read and filtered per
-request, and requests take turns, so a large download makes the others wait while it is written. Stand-alone from Java:
-`FeatureServer.start(dataset, ServerOptions.defaults())` in `jdal-server-oapif`.
+request.
+
+Concurrency: `jdal serve` opens the source as often as requests need it, at most `--connections`
+(default 8; database connections for PostGIS), so requests run side by side; at most 2 downloads are
+written at once, further ones get status 503 with `Retry-After`. A lost database connection is
+replaced. Each open of a file source reads it again, so for a large GeoJSON file give
+`--connections 1` or convert it to GeoPackage first.
+
+Stand-alone from Java: `FeatureServer.start(() -> Jdal.open(url), ServerOptions.defaults())` in
+`jdal-server-oapif` (`withConnections`, `withConcurrentDownloads`); with `start(dataset, ...)` the
+one dataset is yours and requests take turns reading it.
 
 ### In your own web application
 
-`FeatureApi` is the service without a web server: `new FeatureApi(dataset, options)`, then
+`FeatureApi` is the service without a web server: `new FeatureApi(() -> Jdal.open(url), options)`
+(or with a mapping, `() -> mapping.apply(Jdal.open(url))`), then
 `handle(new ApiRequest(method, path, query, baseUrl, body))` returns status, headers and a body to
 write (close the response: a download is a temporary file). `path` is relative to where you mount
 it, still percent encoded. CORS, authentication and compression are the host's.
@@ -136,17 +146,14 @@ comes along, for downloads), and run with `--enable-native-access=ALL-UNNAMED` o
 @ApplicationScoped
 public class Features {
   @Produces @Singleton
-  Dataset data() {
-    return Jdal.open("PG:host=db dbname=map user=reader password=...");
+  FeatureApi api() {
+    return new FeatureApi(                     // behind a proxy: .withBaseUrl(...)
+        () -> Jdal.open("PG:host=db dbname=map user=reader password=..."),
+        ServerOptions.defaults().withConnections(8));
   }
 
-  void close(@Disposes Dataset data) {
-    data.close();
-  }
-
-  @Produces @Singleton
-  FeatureApi api(Dataset data) {
-    return new FeatureApi(data, ServerOptions.defaults()); // behind a proxy: .withBaseUrl(...)
+  void close(@Disposes FeatureApi api) {
+    api.close();
   }
 }
 
@@ -161,8 +168,8 @@ public class MapFeatures extends FeatureApiResource {
 }
 ```
 
-`Mapping.read(file).apply(dataset)` in `data()` or `api()` gives the mapped service. Requests take
-turns on the one dataset, and a database connection that is lost is not reopened.
+The connections are jdal's own, opened from the connection string, not those of the application's
+data source.
 
 ### Renaming layers and fields, selecting fields: `--mapping`
 
