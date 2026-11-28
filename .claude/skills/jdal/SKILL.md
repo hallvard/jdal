@@ -28,6 +28,7 @@ The examples use the command `jdal`. How to get it:
 ```
 jdal drivers            # what is available (rw = can write, ro = read only)
 jdal info FILE          # layers; -s summary of each layer; -a every feature
+                        # --oo KEY=VALUE: open options, e.g. to preview how a file is read
 jdal convert [options] SRC DST [LAYER...]
 jdal serve [options] SRC [LAYER...]    # OGC API - Features service, see "serve"
 jdal skill              # prints this guide; --install puts it where coding agents find it
@@ -298,12 +299,33 @@ jdal info /vsicurl/https://example.org/data.geojson
 | `GeoJSON` | | none |
 | `ESRI Shapefile` (file or directory) | `PROMOTE_TO_MULTI` | layer: `SHPT`, `ENCODING`, `OVERWRITE`, `PROMOTE_TO_MULTI` |
 | `CSV` (`CSV:path` forces it) | `AUTODETECT_TYPE`, `AUTODETECT_WIDTH`, `AUTODETECT_SIZE_LIMIT`, `HEADERS`, `SEPARATOR`, `MERGE_SEPARATOR`, `QUOTED_FIELDS_AS_STRING`, `KEEP_GEOM_COLUMNS`, `X/Y/Z_POSSIBLE_NAMES`, `GEOM_POSSIBLE_NAMES` | layer: `GEOMETRY` (NONE, AS_WKT, AS_XY, AS_XYZ, AS_YX), `SEPARATOR`, `STRING_QUOTING`, `CREATE_CSVT`, `WRITE_BOM`, `HEADER`, `LINEFORMAT` |
+| `XLSX` (`.xlsx`, `.xlsm`, `XLSX:path`; read only) | `HEADERS=FORCE/DISABLE/AUTO`, `FIELD_TYPES=STRING/AUTO`, `X/Y/Z_POSSIBLE_NAMES`, `GEOM_POSSIBLE_NAMES`, `KEEP_GEOM_COLUMNS`, `SRS` | |
 | `GML` (read only) | `EXPOSE_GML_ID`, `EXPOSE_FID`, `USE_SCHEMA` | |
 | `WFS` (`WFS:url`, read only) | `VERSION`, `PAGING_ALLOWED`, `PAGE_SIZE` | |
 | `OAPIF` (`OAPIF:url`, read only) | `PAGE_SIZE`, `INITIAL_REQUEST_PAGE_SIZE`, `DATETIME` | |
 
 The same lists are available in code: `Jdal.driver("CSV").orElseThrow().layerCreationOptions()`.
 CSV without `--oo AUTODETECT_TYPE=YES` reads every column as text.
+
+Excel: every sheet is a layer without geometry (`jdal convert book.xlsx out.gpkg sheet`). The first
+row names the fields when it is all text and the next row is not; otherwise give `HEADERS=FORCE`
+(`--oo` on `convert` and `serve`). Types come from the data and cell formats. Feature ids are row
+numbers. Formulas give the value that was last saved.
+
+Coordinates become geometry only when the columns are named (case is ignored, `*` matches anything,
+several patterns are separated by commas):
+
+```
+jdal info -a --oo "X_POSSIBLE_NAMES=Øst*" --oo "Y_POSSIBLE_NAMES=Nord*" --oo SRS=EPSG:25833 book.xlsx
+jdal convert --oo X_POSSIBLE_NAMES=lon --oo Y_POSSIBLE_NAMES=lat --oo SRS=EPSG:4326 book.xlsx out.gpkg
+jdal serve --oo X_POSSIBLE_NAMES=lon --oo Y_POSSIBLE_NAMES=lat book.xlsx
+```
+
+`SRS` is the CRS of the coordinates (a spreadsheet cannot say); X is east or longitude. WKT in a
+column: `GEOM_POSSIBLE_NAMES`. The options apply to every sheet; a sheet without such columns gets no
+geometry and a warning that lists its columns. Cells with text such as `263000,5` are read with a
+decimal comma; other text gives no geometry, with a warning naming the first row. A sheet whose data
+are all text has no header unless `HEADERS=FORCE`.
 
 ### Not in the CLI (use the API, section 2)
 

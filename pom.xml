@@ -30,6 +30,7 @@
     <module>jdal-filter</module>
     <module>jdal-driver-csv</module>
     <module>jdal-driver-shapefile</module>
+    <module>jdal-driver-xlsx</module>
     <module>jdal-driver-gpkg</module>
     <module>jdal-driver-postgis</module>
     <module>jdal-utils</module>
@@ -72,6 +73,7 @@
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-csv</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-shapefile</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-gpkg</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-xlsx</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-postgis</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-sql</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-filter</artifactId><version>${project.version}</version></dependency>

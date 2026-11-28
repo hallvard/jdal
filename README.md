@@ -22,6 +22,7 @@ assessment and [CONSTRAINTS.md](CONSTRAINTS.md) for the rules.
 | `jdal-driver-wfs` | WFS 1.0/1.1/2.0 client |
 | `jdal-vsi-curl` | `/vsicurl/`: files on HTTP(S) servers read with range requests |
 | `jdal-driver-geojson` | GeoJSON read (streaming, two pass) and write |
+| `jdal-driver-xlsx` | Excel `.xlsx`, read only: sheets as layers, header and type detection as GDAL; geometry from coordinate columns |
 | `jdal-driver-csv` | CSV: separator detection, .csvt, type autodetection, WKT/XY geometry, append |
 | `jdal-driver-shapefile` | ESRI Shapefile (.shp/.shx/.dbf/.prj/.cpg): read, write, update, delete, add field |
 | `jdal-driver-gpkg` | GeoPackage (sqlite-jdbc) |
