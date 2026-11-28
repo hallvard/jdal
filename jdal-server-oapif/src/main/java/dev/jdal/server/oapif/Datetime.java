@@ -51,7 +51,7 @@ final class Datetime {
     } catch (DateTimeParseException e) {
       // reported below
     }
-    throw FeatureServer.ApiException.badParameter("Invalid datetime: " + value);
+    throw ApiException.badParameter("Invalid datetime: " + value);
   }
 
   private static boolean open(String end) {

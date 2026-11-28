@@ -118,8 +118,51 @@ objects are flattened to `property_member`.
 
 Performance: PostGIS and GeoPackage preselect rows in the database for bbox (PostGIS) and
 property filters (see "Attribute filters in databases"); file formats are read and filtered per
-request, and requests take turns, so a large download makes the others wait while it is written. From Java: `FeatureServer.start(dataset, ServerOptions.defaults())` in
-`jdal-server-oapif`.
+request, and requests take turns, so a large download makes the others wait while it is written. Stand-alone from Java:
+`FeatureServer.start(dataset, ServerOptions.defaults())` in `jdal-server-oapif`.
+
+### In your own web application
+
+`FeatureApi` is the service without a web server: `new FeatureApi(dataset, options)`, then
+`handle(new ApiRequest(method, path, query, baseUrl, body))` returns status, headers and a body to
+write (close the response: a download is a temporary file). `path` is relative to where you mount
+it, still percent encoded. CORS, authentication and compression are the host's.
+
+In a Jakarta REST application, e.g. Quarkus (tried with 3.40 and 4.0 and `quarkus-rest`), add
+`dev.jdal:jdal-server-oapif-jaxrs` and the driver of your source (`jdal-driver-postgis`; GeoPackage
+comes along, for downloads), and run with `--enable-native-access=ALL-UNNAMED` on Java 26 or later:
+
+```java
+@ApplicationScoped
+public class Features {
+  @Produces @Singleton
+  Dataset data() {
+    return Jdal.open("PG:host=db dbname=map user=reader password=...");
+  }
+
+  void close(@Disposes Dataset data) {
+    data.close();
+  }
+
+  @Produces @Singleton
+  FeatureApi api(Dataset data) {
+    return new FeatureApi(data, ServerOptions.defaults()); // behind a proxy: .withBaseUrl(...)
+  }
+}
+
+@Path("/map/features")                    // where the API is
+public class MapFeatures extends FeatureApiResource {
+  @Inject FeatureApi api;
+
+  @Override
+  protected FeatureApi api() {
+    return api;
+  }
+}
+```
+
+`Mapping.read(file).apply(dataset)` in `data()` or `api()` gives the mapped service. Requests take
+turns on the one dataset, and a database connection that is lost is not reopened.
 
 ### Renaming layers and fields, selecting fields: `--mapping`
 

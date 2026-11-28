@@ -4,7 +4,6 @@ import dev.jdal.feature.FeatureType;
 import dev.jdal.feature.FieldDefn;
 import dev.jdal.feature.FieldSubType;
 import dev.jdal.feature.FieldType;
-import dev.jdal.server.oapif.FeatureServer.ApiException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;

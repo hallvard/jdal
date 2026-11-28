@@ -17,8 +17,6 @@ import dev.jdal.json.Json;
 import dev.jdal.json.JsonArray;
 import dev.jdal.json.JsonObject;
 import dev.jdal.json.JsonValue;
-import dev.jdal.server.oapif.FeatureServer.ApiException;
-import dev.jdal.server.oapif.FeatureServer.Response;
 import dev.jdal.srs.SpatialReference;
 import dev.jdal.srs.TransformException;
 import java.net.URLDecoder;

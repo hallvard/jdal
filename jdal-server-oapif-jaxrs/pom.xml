@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent><groupId>dev.jdal</groupId><artifactId>jdal-parent</artifactId><version>0.1.0-SNAPSHOT</version></parent>
+  <artifactId>jdal-server-oapif-jaxrs</artifactId>
+  <name>jdal-server-oapif-jaxrs</name>
+  <description>The OGC API - Features service as a Jakarta REST resource, e.g. for Quarkus</description>
+  <dependencies>
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-server-oapif</artifactId></dependency>
+    <!-- the application brings its own implementation; 3.1 is also accepted by 4.0 runtimes -->
+    <dependency><groupId>jakarta.ws.rs</groupId><artifactId>jakarta.ws.rs-api</artifactId><scope>provided</scope></dependency>
+    <dependency><groupId>org.glassfish.jersey.core</groupId><artifactId>jersey-server</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>org.glassfish.jersey.inject</groupId><artifactId>jersey-hk2</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>org.glassfish.jersey.containers</groupId><artifactId>jersey-container-jdk-http</artifactId><scope>test</scope></dependency>
+  </dependencies>
+</project>

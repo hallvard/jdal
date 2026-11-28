@@ -17,7 +17,6 @@ import dev.jdal.json.JsonNumber;
 import dev.jdal.json.JsonObject;
 import dev.jdal.json.JsonString;
 import dev.jdal.json.JsonValue;
-import dev.jdal.server.oapif.FeatureServer.ApiException;
 import dev.jdal.srs.CoordinateTransformation;
 import dev.jdal.srs.SpatialReference;
 import dev.jdal.srs.TransformException;
