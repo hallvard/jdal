@@ -556,4 +556,38 @@ class ShapefileTest {
       }
     }
   }
+
+  @Test
+  void aBoxAndASpatialFilterThatAreApart() {
+    String path = join(dir, "lines.shp");
+    try (Dataset ds = Jdal.create("ESRI Shapefile", path, Map.of())) {
+      Layer l =
+          ds.createLayer(
+              FeatureType.of(
+                  "lines",
+                  GeometryType.LINESTRING,
+                  null,
+                  List.of(FieldDefn.of("n", FieldType.INTEGER))),
+              Map.of());
+      l.insert(
+          Feature.builder(l.type())
+              .set("n", 1)
+              .geometry(Wkt.read("LINESTRING (-20 1, 20 1)"))
+              .build());
+      l.insert(
+          Feature.builder(l.type())
+              .set("n", 2)
+              .geometry(Wkt.read("LINESTRING (-20 1, -9 1)"))
+              .build());
+    }
+    try (Dataset ds = Jdal.open(path)) {
+      Query q =
+          Query.spatial(
+                  SpatialOp.INTERSECTS, Wkt.read("POLYGON ((8 0, 10 0, 10 2, 8 2, 8 0))"))
+              .withBbox(new Envelope(-10, 0, -8, 2));
+      try (Stream<Feature> s2 = ds.layers().getFirst().features(q)) {
+        assertEquals(List.of(1), s2.map(f -> f.get("n")).toList()); // it reaches both
+      }
+    }
+  }
 }

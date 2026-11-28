@@ -87,6 +87,27 @@ class SpatialFilterTest {
   }
 
   @Test
+  void aBoxAndAPolygonThatAreApart() {
+    Envelope left = new Envelope(-10, 0, -8, 2), right = new Envelope(8, 0, 10, 2);
+    Query q =
+        Query.spatial(SpatialOp.INTERSECTS, g("POLYGON ((8 0, 10 0, 10 2, 8 2, 8 0))"))
+            .withBbox(left);
+    // no box that both overlap: the candidates are those of one of them, never nothing
+    assertEquals(right, q.candidateBox());
+    assertEquals(right, q.geometryBox());
+    Query overlapping = q.withBbox(new Envelope(9, 0, 20, 2));
+    assertEquals(new Envelope(9, 0, 10, 2), overlapping.candidateBox());
+    assertEquals(right, overlapping.geometryBox()); // for stores that test the geometry
+    assertTrue(q.matches(line("LINESTRING (-20 1, 20 1)")));
+    assertFalse(q.matches(line("LINESTRING (-20 1, -9 1)")));
+  }
+
+  private static Feature line(String wkt) {
+    FeatureType t = FeatureType.of("l", GeometryType.LINESTRING, null, List.of());
+    return Feature.builder(t).geometry(g(wkt)).build();
+  }
+
+  @Test
   void combinesWithOtherFilters() {
     Layer l = layer();
     Query q =

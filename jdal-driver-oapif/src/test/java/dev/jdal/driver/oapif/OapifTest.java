@@ -507,6 +507,50 @@ class OapifTest {
   }
 
   @Test
+  void aBoxAndASpatialPredicateSendOneBoxAndNoLimit() {
+    spatialService();
+    String cql = "S_INTERSECTS(shape, " + dev.jdal.geom.Wkt.read(SQUARE).toWkt() + ")";
+    // the polygon's box, not the overlap of the two; the limit stays here, as the other box does
+    String url =
+        "/oapif/collections/foo/items?limit=1000&bbox=0,0,10,10&filter="
+            + cqlParam(cql)
+            + "&filter-lang=cql2-text";
+    geojson(url, WITH_GEOMS);
+    try (Dataset ds = Jdal.open(url())) {
+      Query q =
+          Query.spatial(dev.jdal.core.SpatialOp.INTERSECTS, dev.jdal.geom.Wkt.read(SQUARE))
+              .withBbox(new Envelope(4, 4, 20, 20))
+              .withLimit(1);
+      assertEquals(
+          List.of(1), ds.layers().getFirst().features(q).map(f -> f.get("n")).toList());
+    }
+    assertTrue(requests.contains(url), requests.toString());
+  }
+
+  @Test
+  void countingWithASpatialFilterDoesNotAskForTheAttributesAlone() {
+    spatialService();
+    String cql = "n >= 1 AND S_INTERSECTS(shape, " + dev.jdal.geom.Wkt.read(SQUARE).toWkt() + ")";
+    geojson(
+        "/oapif/collections/foo/items?limit=1000&bbox=0,0,10,10&filter="
+            + cqlParam(cql)
+            + "&filter-lang=cql2-text",
+        WITH_GEOMS);
+    // what the service would say if only the attribute filter were sent
+    geojson(
+        "/oapif/collections/foo/items?limit=1&filter="
+            + cqlParam("n >= 1")
+            + "&filter-lang=cql2-text",
+        "{ \"type\": \"FeatureCollection\", \"numberMatched\": 99, \"features\": [] }");
+    try (Dataset ds = Jdal.open(url())) {
+      Query q =
+          Query.spatial(dev.jdal.core.SpatialOp.INTERSECTS, dev.jdal.geom.Wkt.read(SQUARE))
+              .withWhere("n >= 1");
+      assertEquals(1, ds.layers().getFirst().count(q));
+    }
+  }
+
+  @Test
   void aTooLongPolygonIsSentAsItsEnvelopeOnly() {
     spatialService();
     StringBuilder wkt = new StringBuilder("POLYGON ((0 0");

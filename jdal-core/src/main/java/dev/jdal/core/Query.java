@@ -58,17 +58,35 @@ public record Query(
   }
 
   /**
-   * The box that every matching feature's envelope must intersect, from the bounding box and the
+   * A box that every matching feature's envelope must intersect, from the bounding box and the
    * spatial filter, or null if there is no such restriction (no filters, or {@code DISJOINT}).
-   * Drivers use it to select candidates with an index before the exact test.
+   * Drivers use it to select candidates with an index before the exact test, which still has to
+   * apply both restrictions.
    */
   public Envelope candidateBox() {
-    Envelope s = spatial != null && spatial.op().needsEnvelopeOverlap() ? spatial.envelope() : null;
-    if (bbox == null) return s;
+    Envelope s = spatialBox();
     if (s == null) return bbox;
+    if (bbox == null) return s;
+    // a box that reaches two overlapping boxes reaches their overlap; if they are apart, a feature
+    // can reach both, and either one of them is all that can be asked for
+    if (!bbox.intersects(s)) return s;
     return new Envelope(
         Math.max(bbox.minX(), s.minX()), Math.max(bbox.minY(), s.minY()),
         Math.min(bbox.maxX(), s.maxX()), Math.min(bbox.maxY(), s.maxY()));
+  }
+
+  /**
+   * Like {@link #candidateBox} for stores that test the geometry itself rather than its envelope,
+   * as web services do. A geometry can reach two boxes without reaching their overlap, so this is
+   * one of them: the spatial filter's if there is one, else the bounding box.
+   */
+  public Envelope geometryBox() {
+    Envelope s = spatialBox();
+    return s != null ? s : bbox;
+  }
+
+  private Envelope spatialBox() {
+    return spatial != null && spatial.op().needsEnvelopeOverlap() ? spatial.envelope() : null;
   }
 
   public Query withBbox(Envelope b) {

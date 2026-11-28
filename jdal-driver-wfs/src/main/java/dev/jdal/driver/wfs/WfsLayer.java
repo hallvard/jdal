@@ -273,7 +273,7 @@ final class WfsLayer implements Layer {
     Predicate<Feature> sql =
         query.where() == null ? null : SqlEngine.require().compileFilter(t, query.where());
     OgcFilter.Version fv = OgcFilter.Version.forWfs(settings.version());
-    Envelope box = query.candidateBox();
+    Envelope box = query.geometryBox();
     Envelope urlBox = box;
     String filter = "";
     boolean exact;
@@ -331,7 +331,7 @@ final class WfsLayer implements Layer {
    * cannot have both BBOX and FILTER, so a spatial filter takes precedence.
    */
   private Translation pushedFilter(Query query) {
-    if (query.where() == null || query.candidateBox() != null) return Translation.NONE;
+    if (query.where() == null || query.geometryBox() != null) return Translation.NONE;
     return OgcFilter.translate(query.where(), type(), OgcFilter.Version.forWfs(settings.version()));
   }
 
@@ -431,7 +431,8 @@ final class WfsLayer implements Layer {
   public long count(Query query) {
     if (query.where() != null
         && query.filter() == null
-        && query.candidateBox() == null
+        && query.bbox() == null
+        && query.spatial() == null
         && query.limit() < 0) {
       Translation t = pushedFilter(query);
       if (t.present() && t.complete()) {

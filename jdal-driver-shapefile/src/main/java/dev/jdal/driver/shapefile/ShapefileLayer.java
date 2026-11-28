@@ -320,11 +320,18 @@ final class ShapefileLayer implements Layer {
             while (pending == null && next < n && (q.limit() < 0 || returned < q.limit())) {
               int i = next++;
               if (isDeleted(i)) continue;
-              Envelope box = q.candidateBox();
-              if (box != null) {
+              // each box by itself: a feature can reach both without reaching an overlap
+              Envelope bbox = q.bbox();
+              Envelope spatial =
+                  q.spatial() != null && q.spatial().op().needsEnvelopeOverlap()
+                      ? q.spatial().envelope()
+                      : null;
+              if (bbox != null || spatial != null) {
                 if (shp == null) continue;
                 Envelope e = shp.envelope(i);
-                if (e == null || !e.intersects(box)) continue;
+                if (e == null) continue;
+                if (bbox != null && !e.intersects(bbox)) continue;
+                if (spatial != null && !e.intersects(spatial)) continue;
               }
               Feature f = build(i);
               if (q.spatial() != null && !q.spatial().test(f.geometry())) continue;

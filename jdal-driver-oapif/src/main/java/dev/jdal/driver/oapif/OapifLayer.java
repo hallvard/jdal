@@ -256,11 +256,13 @@ final class OapifLayer implements Layer {
     boolean exact =
         query.filter() == null
             && (sql == null || attributes.complete())
-            && (query.spatial() == null || spatialText != null);
+            && (query.spatial() == null || spatialText != null)
+            // only one box is sent, so the other one is applied here alone
+            && (query.bbox() == null || query.bbox().equals(query.geometryBox()));
     long limit = exact ? query.limit() : -1;
     StringBuilder params = new StringBuilder();
     int page = settings.pageSize();
-    Envelope b = query.candidateBox();
+    Envelope b = query.geometryBox();
     StringBuilder common = new StringBuilder();
     if (b != null) {
       common
@@ -350,6 +352,7 @@ final class OapifLayer implements Layer {
     } else if (query.where() != null
         && query.filter() == null
         && query.bbox() == null
+        && query.spatial() == null
         && query.limit() < 0) {
       load();
       Translation t = pushedFilter(query);
