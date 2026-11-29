@@ -445,7 +445,9 @@ checked again here. String comparisons ignore case as in OGR SQL (`LIKE` does no
 For exact matches of text fields, case included, use `Query.ALL.withValues(Map.of("code", "E6"))`
 (add `.withWhere(...)` or `.withSpatial(...)` as usual; `withFilter` replaces the values). PostGIS and
 GeoPackage look them up with a plain index; the server's property parameters work this way. In
-PostGIS, a query with nothing but such values is also limited, skipped and counted by the database.
+PostGIS, a query with nothing but such values, a box and a spatial filter is also limited, skipped and
+counted by the database, so `items?bbox=...` is cheap on large tables (except a box more than 20
+degrees across in another CRS than the data, whose features are read and tested one by one).
 
 ```sql
 CREATE INDEX ON observations (borehole_fk);   -- serves ?borehole_fk=...

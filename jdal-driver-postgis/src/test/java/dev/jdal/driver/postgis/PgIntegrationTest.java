@@ -159,6 +159,49 @@ class PgIntegrationTest {
   }
 
   @Test
+  void boxesAndShapesAreCountedAndSkippedByTheDatabase() {
+    String name = "jdal_it_boxes";
+    try (Dataset ds = Jdal.open(conn, true, Map.of())) {
+      ds.executeSql("DROP TABLE IF EXISTS " + name, "PostgreSQL");
+      ds.executeSql(
+          "CREATE TABLE " + name + " (lokalid text PRIMARY KEY, kind text,"
+              + " geom geometry(Geometry, 25833))",
+          "PostgreSQL");
+      // points at x = 1..5, a triangle whose envelope reaches a box that it misses, no geometry
+      ds.executeSql(
+          "INSERT INTO " + name + " SELECT 'p' || i, 'point', ST_SetSRID(ST_MakePoint(i, 0), 25833)"
+              + " FROM generate_series(1, 5) i",
+          "PostgreSQL");
+      ds.executeSql(
+          "INSERT INTO " + name + " VALUES ('t', 'area',"
+              + " ST_GeomFromText('POLYGON ((0 10, 10 10, 10 20, 0 10))', 25833)),"
+              + " ('x', 'point', NULL)",
+          "PostgreSQL");
+    }
+    try (Dataset ds = Jdal.open(conn)) {
+      Layer l = ds.requireLayer(name);
+      Query box = Query.bbox(new Envelope(2, -1, 4, 1));
+      assertEquals(3, l.count(box));
+      assertEquals(List.of("p3", "p4"), keys(l.features(box.withLimit(2), 1)));
+      assertEquals(2, l.count(Query.bbox(new Envelope(4, 0, 100, 0))), "edges count");
+      // a point just outside, closer than the rounding of the index
+      assertEquals(0, l.count(Query.bbox(new Envelope(5.0000001, -1, 6, 1))));
+      assertEquals(1, l.count(Query.bbox(new Envelope(0, 15, 2, 20))), "by its envelope");
+      Query shape =
+          Query.spatial(
+              SpatialOp.INTERSECTS, Wkt.read("POLYGON ((0 15, 2 15, 2 20, 0 20, 0 15))"));
+      assertEquals(0, l.count(shape), "by its shape");
+      assertEquals(3, l.count(box.withValues(Map.of("kind", "point"))));
+      assertEquals(0, l.count(box.withValues(Map.of("kind", "area"))));
+      assertEquals(2, l.count(box.withWhere("lokalid <> 'p3'")));
+    } finally {
+      try (Dataset ds = Jdal.open(conn, true, Map.of())) {
+        ds.executeSql("DROP TABLE IF EXISTS " + name, "PostgreSQL");
+      }
+    }
+  }
+
+  @Test
   void preselectionDoesNotChangeTheResult() {
     String name = "jdal_it_filter";
     FeatureType t =

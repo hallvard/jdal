@@ -480,20 +480,75 @@ final class PgLayer implements Layer {
     }
   }
 
+  /** SQL conditions and their parameters. */
+  private record Conditions(List<String> sql, List<Object> parameters) {
+    String all() {
+      return sql.isEmpty() ? null : String.join(" AND ", sql);
+    }
+  }
+
+  /** What the database can apply of the query's box, spatial filter and values. */
+  private Conditions conditions(Query query) {
+    var out = new Conditions(new ArrayList<>(), new ArrayList<>());
+    if (query.bbox() != null && geomColumn != null) {
+      Envelope b = query.bbox();
+      out.sql().add(q(geomColumn) + " && ST_MakeEnvelope(?, ?, ?, ?, " + srid + ")");
+      out.parameters().addAll(List.of(b.minX(), b.minY(), b.maxX(), b.maxY()));
+    }
+    if (query.spatial() != null && geomColumn != null) {
+      // PostGIS does the exact test; the filter geometry is taken to be in the layer's CRS
+      SpatialFilter sf = query.spatial();
+      out.sql()
+          .add(
+              "ST_"
+                  + postgisFunction(sf.op())
+                  + "("
+                  + q(geomColumn)
+                  + ", ST_GeomFromWKB(?, "
+                  + srid
+                  + "))");
+      out.parameters().add(Wkb.write(sf.geometry()));
+    }
+    Values values = values(query);
+    out.sql().addAll(values.conditions());
+    out.parameters().addAll(values.parameters());
+    return out;
+  }
+
   /**
-   * The database's conditions for a query that it can answer by itself, so that it can also limit,
-   * skip and count: one with nothing but values that it compares. Null for other queries.
+   * The conditions of a query that the database can answer by itself, so that it can also limit, skip
+   * and count: a box, a spatial filter and values that it compares. Null for other queries.
    */
-  private Values answerable(Query query) {
-    if (!(query.filter() instanceof ValueFilter filter)
-        || filter.rest() != null
-        || query.where() != null
-        || query.bbox() != null
-        || query.spatial() != null) {
+  private Conditions answerable(Query query) {
+    if (query.where() != null
+        || (query.bbox() != null || query.spatial() != null) && geomColumn == null) {
       return null;
     }
-    Values v = values(query);
-    return v.complete() ? v : null;
+    if (query.filter() != null
+        && !(query.filter() instanceof ValueFilter v
+            && v.rest() == null
+            && values(query).complete())) {
+      return null;
+    }
+    Conditions out = conditions(query);
+    if (query.bbox() != null) {
+      // && compares boxes rounded outwards: this is the test of the envelopes
+      Envelope b = query.bbox();
+      String g = q(geomColumn);
+      out.sql()
+          .add(
+              "ST_XMax("
+                  + g
+                  + ") >= ? AND ST_XMin("
+                  + g
+                  + ") <= ? AND ST_YMax("
+                  + g
+                  + ") >= ? AND ST_YMin("
+                  + g
+                  + ") <= ?");
+      out.parameters().addAll(List.of(b.minX(), b.maxX(), b.minY(), b.maxY()));
+    }
+    return out.sql().isEmpty() ? null : out;
   }
 
   /** Null if the database cannot preselect for {@code where}. */
@@ -527,38 +582,18 @@ final class PgLayer implements Layer {
    */
   private Stream<Feature> select(
       Query query, DatabaseFilter.Condition preselection, Predicate<Feature> sql) {
-    List<String> conditions = new ArrayList<>();
-    List<Object> params = new ArrayList<>();
-    if (query.bbox() != null && geomColumn != null) {
-      Envelope b = query.bbox();
-      conditions.add(q(geomColumn) + " && ST_MakeEnvelope(?, ?, ?, ?, " + srid + ")");
-      params.addAll(List.of(b.minX(), b.minY(), b.maxX(), b.maxY()));
-    }
-    if (query.spatial() != null && geomColumn != null) {
-      // PostGIS does the exact test; the filter geometry is taken to be in the layer's CRS
-      SpatialFilter sf = query.spatial();
-      conditions.add(
-          "ST_"
-              + postgisFunction(sf.op())
-              + "("
-              + q(geomColumn)
-              + ", ST_GeomFromWKB(?, "
-              + srid
-              + "))");
-      params.add(Wkb.write(sf.geometry()));
-    }
-    if (preselection != null) {
-      conditions.add(preselection.sql());
-      params.addAll(preselection.parameters());
-    }
-    Values values = values(query);
-    conditions.addAll(values.conditions());
-    params.addAll(values.parameters());
-    String where = conditions.isEmpty() ? null : String.join(" AND ", conditions);
-    if (sql == null && answerable(query) != null) {
+    Conditions answer = sql == null ? answerable(query) : null;
+    if (answer != null) {
       // tested here as well, though the database has done it
-      return select(where, params, query.limit()).filter(query::matches);
+      return select(answer.all(), answer.parameters(), query.limit()).filter(query::matches);
     }
+    Conditions found = conditions(query);
+    if (preselection != null) {
+      found.sql().add(preselection.sql());
+      found.parameters().addAll(preselection.parameters());
+    }
+    String where = found.all();
+    List<Object> params = found.parameters();
     boolean javaFilter =
         sql != null
             || query.filter() != null
@@ -578,10 +613,9 @@ final class PgLayer implements Layer {
     // only where the database does all the filtering, and a key gives the pages a stable order
     if (offset > 0 && (fidColumn != null || keyColumn != null)) {
       Query q = query.withoutImpliedWhere();
-      Values v = answerable(q);
-      if (v != null) {
-        return select(String.join(" AND ", v.conditions()), v.parameters(), q.limit(), offset)
-            .filter(q::matches);
+      Conditions answer = answerable(q);
+      if (answer != null) {
+        return select(answer.all(), answer.parameters(), q.limit(), offset).filter(q::matches);
       }
       if (q.where() == null && q.bbox() == null && q.filter() == null && q.spatial() == null) {
         return select(null, List.of(), q.limit(), offset);
@@ -593,12 +627,13 @@ final class PgLayer implements Layer {
   @Override
   public long count(Query query) {
     Query q = query.withoutImpliedWhere();
-    Values v = q.limit() < 0 ? answerable(q) : null;
-    if (v == null) return Layer.super.count(query);
-    String sql =
-        "SELECT COUNT(*) FROM " + qualified() + " WHERE " + String.join(" AND ", v.conditions());
+    Conditions answer = q.limit() < 0 ? answerable(q) : null;
+    if (answer == null) return Layer.super.count(query);
+    String sql = "SELECT COUNT(*) FROM " + qualified() + " WHERE " + answer.all();
     try (PreparedStatement ps = conn.prepareStatement(sql)) {
-      for (int i = 0; i < v.parameters().size(); i++) ps.setObject(i + 1, v.parameters().get(i));
+      for (int i = 0; i < answer.parameters().size(); i++) {
+        ps.setObject(i + 1, answer.parameters().get(i));
+      }
       try (ResultSet rs = ps.executeQuery()) {
         return rs.next() ? rs.getLong(1) : 0;
       }

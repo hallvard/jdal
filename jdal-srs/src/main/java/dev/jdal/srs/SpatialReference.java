@@ -20,6 +20,10 @@ public record SpatialReference(int epsg, String wkt, String proj4) {
   public static final SpatialReference WGS84 = fromEpsg(4326);
 
   private static final CRSFactory FACTORY = new CRSFactory();
+
+  /** By EPSG code: loading one reads proj4j's tables, which takes milliseconds. */
+  private static final java.util.Map<Integer, CoordinateReferenceSystem> BY_CODE =
+      new java.util.concurrent.ConcurrentHashMap<>();
   private static final Pattern EPSG_NAME = Pattern.compile("^(?:EPSG|epsg):(\\d+)$");
   private static final Pattern EPSG_URN =
       Pattern.compile("^urn:ogc:def:crs:EPSG:[^:]*:(\\d+)$", Pattern.CASE_INSENSITIVE);
@@ -124,7 +128,9 @@ public record SpatialReference(int epsg, String wkt, String proj4) {
    * string.
    */
   CoordinateReferenceSystem toProj() {
-    if (epsg > 0) return FACTORY.createFromName("EPSG:" + epsg);
+    if (epsg > 0) {
+      return BY_CODE.computeIfAbsent(epsg, code -> FACTORY.createFromName("EPSG:" + code));
+    }
     if (proj4 != null) return FACTORY.createFromParameters(null, proj4);
     throw new UnsupportedOperationException(
         "Cannot transform WKT-only CRS without EPSG identifier");

@@ -2,6 +2,10 @@ package dev.jdal.server.oapif;
 
 import dev.jdal.core.Layer;
 import dev.jdal.core.Query;
+import dev.jdal.geom.Polygon;
+import dev.jdal.geom.CoordinateSequence;
+import dev.jdal.core.SpatialOp;
+import dev.jdal.core.SpatialFilter;
 import dev.jdal.feature.Feature;
 import dev.jdal.feature.FieldDefn;
 import dev.jdal.geom.Envelope;
@@ -21,8 +25,11 @@ import java.util.function.Predicate;
  */
 final class Collection {
 
-  /** Largest box (in degrees) that is projected to preselect features. */
+  /** Largest box (in degrees) that is projected into the data's CRS. */
   private static final double MAX_PROJECTED_BOX = 20;
+
+  /** Longest part (in degrees, roughly) of a projected box's side. */
+  private static final double STEP_DEGREES = 0.05;
 
   private final Layer layer;
   private final String id;
@@ -144,6 +151,22 @@ final class Collection {
     boolean wraps = minX > maxX;
     boolean same = srs.isSame(boxSrs);
     if (!wraps && same) return query.withBbox(new Envelope(minX, minY, maxX, maxY));
+    // In another CRS the box is a polygon with bent sides, which the store can test by itself, and
+    // so also count. Not where projecting it is not well behaved: a box covering much of the world
+    // can turn into nonsense in a projected CRS and lose features.
+    if (!wraps && minX < maxX && minY < maxY) {
+      try {
+        Envelope box = new Envelope(minX, minY, maxX, maxY);
+        Envelope degrees = project(box, boxSrs, SpatialReference.WGS84);
+        if (degrees.width() <= MAX_PROJECTED_BOX && degrees.height() <= MAX_PROJECTED_BOX) {
+          Geometry area =
+              CoordinateTransformation.between(boxSrs, srs).transform(outline(box, degrees));
+          return query.withSpatial(new SpatialFilter(SpatialOp.INTERSECTS, area));
+        }
+      } catch (TransformException e) {
+        // outside a projection: the features are tested one by one
+      }
+    }
     Envelope west = new Envelope(minX, minY, wraps ? 180 : maxX, maxY);
     Envelope east = wraps ? new Envelope(-180, minY, maxX, maxY) : west;
     CoordinateTransformation toBox = CoordinateTransformation.between(srs, boxSrs);
@@ -157,20 +180,29 @@ final class Collection {
             return false; // outside the area of the box's CRS, so not in the box
           }
         };
-    Query q = query.withFilter(query.filter() == null ? inside : query.filter().and(inside));
-    // Let the store preselect, but only where projecting the box is well behaved: a box covering
-    // much of the world can turn into nonsense in a projected CRS and lose features.
-    if (!wraps && !same) {
-      try {
-        Envelope degrees = project(west, boxSrs, SpatialReference.WGS84);
-        if (degrees.width() <= MAX_PROJECTED_BOX && degrees.height() <= MAX_PROJECTED_BOX) {
-          q = q.withBbox(project(west, boxSrs, srs));
-        }
-      } catch (TransformException e) {
-        // outside the projection: the filter alone gives the answer
+    return query.withFilter(query.filter() == null ? inside : query.filter().and(inside));
+  }
+
+  /** The box as a polygon with points close enough along its sides to follow them when projected. */
+  private static Geometry outline(Envelope box, Envelope degrees) {
+    int steps =
+        (int) Math.max(8, Math.ceil(Math.max(degrees.width(), degrees.height()) / STEP_DEGREES));
+    double[] ring = new double[(4 * steps + 1) * 2];
+    double[][] corners = {
+      {box.minX(), box.minY()}, {box.maxX(), box.minY()},
+      {box.maxX(), box.maxY()}, {box.minX(), box.maxY()}
+    };
+    int k = 0;
+    for (int side = 0; side < 4; side++) {
+      double[] from = corners[side], to = corners[(side + 1) % 4];
+      for (int i = 0; i < steps; i++) {
+        ring[k++] = from[0] + (to[0] - from[0]) * i / steps;
+        ring[k++] = from[1] + (to[1] - from[1]) * i / steps;
       }
     }
-    return q;
+    ring[k++] = corners[0][0];
+    ring[k] = corners[0][1];
+    return Polygon.of(CoordinateSequence.xy(ring));
   }
 
   /** The envelope of a box after transformation, following its edges as they bend. */
