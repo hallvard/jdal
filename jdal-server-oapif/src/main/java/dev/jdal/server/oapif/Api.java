@@ -436,6 +436,8 @@ final class Api {
     }
     String bbox = params.get("bbox");
     if (bbox != null) query = bbox(c, query, bbox, bboxCrs);
+    // texts must match exactly; the attribute filter above is for sources that preselect with it
+    query = query.withValues(PropertyFilter.texts(c.layer().type(), properties));
 
     // one feature more than asked for tells whether there is a next page
     List<Feature> page;

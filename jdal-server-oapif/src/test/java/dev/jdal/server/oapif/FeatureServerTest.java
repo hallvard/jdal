@@ -215,8 +215,9 @@ class FeatureServerTest {
   void propertyParameters() throws Exception {
     serve(4326);
     String items = "/collections/cities/items";
-    // strings ignore case, as in OGR SQL; several parameters must all hold
-    assertEquals(List.of("Oslo"), names(get(items + "?name=oslo")));
+    // texts match exactly, unlike in OGR SQL; several parameters must all hold
+    assertEquals(List.of("Oslo"), names(get(items + "?name=Oslo")));
+    assertEquals(List.of(), names(get(items + "?name=oslo")));
     assertEquals(List.of("Bergen"), names(get(items + "?founded=1100-01-01")));
     assertEquals(List.of(), names(get(items + "?name=Oslo&founded=1100-01-01")));
     assertEquals(List.of(), names(get(items + "?name=%27%20OR%20%271%27%3D%271")));

@@ -97,6 +97,21 @@ public record Query(
     return new Query(bbox, f, limit, where, spatial);
   }
 
+  /**
+   * Also demands that these text fields have exactly these values (see {@link ValueFilter}); the
+   * filter there is stays. Replacing the filter afterwards drops them.
+   */
+  public Query withValues(java.util.Map<String, String> values) {
+    return values.isEmpty() ? this : withFilter(new ValueFilter(values, filter));
+  }
+
+  /** This query without an attribute filter that its {@link ValueFilter} demands more strictly. */
+  public Query withoutImpliedWhere() {
+    return filter instanceof ValueFilter v && where != null && where.equals(v.where())
+        ? withWhere(null)
+        : this;
+  }
+
   public Query withLimit(long l) {
     return new Query(bbox, filter, l, where, spatial);
   }

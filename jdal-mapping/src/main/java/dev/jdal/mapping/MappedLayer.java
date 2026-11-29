@@ -6,6 +6,7 @@ import dev.jdal.core.JdalException;
 import dev.jdal.core.Layer;
 import dev.jdal.core.Query;
 import dev.jdal.core.SqlEngine;
+import dev.jdal.core.ValueFilter;
 import dev.jdal.feature.Feature;
 import dev.jdal.feature.FeatureType;
 import dev.jdal.feature.FieldDefn;
@@ -21,6 +22,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -396,7 +398,20 @@ final class MappedLayer implements Layer {
   /** The query for the source layer; the caller's predicate sees the new names. */
   private Query toSource(Query q) {
     Predicate<Feature> filter = q.filter();
-    return filter == null ? q : q.withFilter(f -> filter.test(map(f)));
+    if (filter == null) return q;
+    Predicate<Feature> whole = f -> filter.test(map(f));
+    if (!(filter instanceof ValueFilter v)) return q.withFilter(whole);
+    // the source gets the values by its names, so that it can look them up
+    var values = new LinkedHashMap<String, String>();
+    boolean all = true;
+    for (var e : v.values().entrySet()) {
+      int k = type().requireFieldIndex(e.getKey());
+      Slot slot = slots == null ? new Slot(k, null) : slots.get(k);
+      if (slot.path() != null) all = false; // the source cannot look into its JSON
+      else values.put(source.type().fields().get(slot.source()).name(), e.getValue());
+    }
+    if (values.isEmpty()) return q.withFilter(whole);
+    return q.withFilter(new ValueFilter(values, all && v.rest() == null ? null : whole));
   }
 
   private boolean filtersHere(Query q) {
@@ -423,7 +438,8 @@ final class MappedLayer implements Layer {
   }
 
   @Override
-  public Stream<Feature> features(Query query) {
+  public Stream<Feature> features(Query unreduced) {
+    Query query = unreduced.withoutImpliedWhere();
     if (!filtersHere(query)) return source.features(toSource(query)).map(this::map);
     Predicate<Feature> where = SqlEngine.require().compileFilter(type(), query.where());
     String preselection = WhereRewriter.rename(query.where(), this::sourceName);
@@ -436,7 +452,8 @@ final class MappedLayer implements Layer {
   }
 
   @Override
-  public Stream<Feature> features(Query query, long offset) {
+  public Stream<Feature> features(Query unreduced, long offset) {
+    Query query = unreduced.withoutImpliedWhere();
     return filtersHere(query)
         ? Layer.super.features(query, offset)
         : source.features(toSource(query), offset).map(this::map);
@@ -448,7 +465,8 @@ final class MappedLayer implements Layer {
   }
 
   @Override
-  public long count(Query query) {
+  public long count(Query unreduced) {
+    Query query = unreduced.withoutImpliedWhere();
     return filtersHere(query) ? Layer.super.count(query) : source.count(toSource(query));
   }
 

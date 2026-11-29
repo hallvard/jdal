@@ -83,7 +83,8 @@ Features Part 1 (core), Part 2 (CRS) and the queryables of Part 3, with GeoJSON.
   `http://www.opengis.net/def/crs/EPSG/0/25833`. These follow the EPSG axis order: **4326 is
   latitude first**, CRS84 is longitude first.
 - `datetime` (the first date field)
-- a field name for equality, e.g. `items?name=Oslo&pop=700000` (all must hold; strings ignore case)
+- a field name for equality, e.g. `items?name=Oslo&pop=700000` (all must hold; texts match exactly, case
+  included, unlike `--where`)
 
 `/collections/{id}/queryables` lists (as JSON Schema) the fields that work as parameters, which is
 every field except lists, binary and names of other parameters, plus the geometry (use `bbox`).
@@ -441,6 +442,15 @@ layer.count();   layer.extent();   layer.feature(fid);
 Filters are pushed to PostGIS, GeoPackage, WFS and OGC API Features where possible and always
 checked again here. String comparisons ignore case as in OGR SQL (`LIKE` does not, `ILIKE` does).
 
+For exact matches of text fields, case included, use `Query.ALL.withValues(Map.of("code", "E6"))`
+(add `.withWhere(...)` or `.withSpatial(...)` as usual; `withFilter` replaces the values). PostGIS and
+GeoPackage look them up with a plain index; the server's property parameters work this way. In
+PostGIS, a query with nothing but such values is also limited, skipped and counted by the database.
+
+```sql
+CREATE INDEX ON observations (borehole_fk);   -- serves ?borehole_fk=...
+```
+
 #### Attribute filters in databases
 
 `Query.where` means the same on every source; a database only preselects the rows. In PostGIS these
@@ -458,8 +468,8 @@ full for them.
 
 In GeoPackage the key, and `=` on indexed integer and real columns, use an index (for ranges SQLite
 decides, and may scan); text is preselected without one, and dates are not preselected. Filters with arithmetic, functions or casts, `NOT` (except
-`IS NOT NULL`), and an `OR` with such a part, read every row. A PostGIS table without a primary key
-is always read in full.
+`IS NOT NULL`), and an `OR` with such a part, read every row. A PostGIS view, or a table without an
+integer, text or UUID key of one column, is read in full for attribute filters.
 
 ### SQL
 

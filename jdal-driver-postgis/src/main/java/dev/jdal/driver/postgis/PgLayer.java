@@ -431,24 +431,76 @@ final class PgLayer implements Layer {
   @Override
   public Stream<Feature> features(Query query) {
     if (query.isUnrestricted()) return features();
-    if (query.where() == null) return select(query, null, null);
+    Query q = query.withoutImpliedWhere();
+    if (q.where() == null) return select(q, null, null);
     // the database preselects, the SQL engine decides
-    Predicate<Feature> sql = SqlEngine.require().compileFilter(type, query.where());
-    DatabaseFilter.Condition c = preselection(query.where());
+    Predicate<Feature> sql = SqlEngine.require().compileFilter(type, q.where());
+    DatabaseFilter.Condition c = preselection(q.where());
     if (c != null) {
       try {
-        return select(query, c, sql);
+        return select(q, c, sql);
       } catch (JdalException e) {
         Diagnostics.warn("Filtering the features of " + table + " here: " + e.getMessage());
       }
     }
-    return select(query, null, sql);
+    return select(q, null, sql);
+  }
+
+  /**
+   * @param conditions for the values of a {@link ValueFilter} that the database can compare
+   * @param complete whether those are all its values
+   */
+  private record Values(List<String> conditions, List<Object> parameters, boolean complete) {}
+
+  private Values values(Query query) {
+    var out = new Values(new ArrayList<>(), new ArrayList<>(), true);
+    if (!(query.filter() instanceof ValueFilter filter)) return out;
+    boolean complete = true;
+    for (var e : filter.values().entrySet()) {
+      int i = type.requireFieldIndex(e.getKey());
+      String udt = pgTypes.get(i), value = e.getValue(), column = q(fieldColumns.get(i));
+      if (!udt.equals("text") && !udt.equals("varchar") && !udt.equals("uuid")) {
+        complete = false;
+      } else if (value.indexOf(0) >= 0 || udt.equals("uuid") && !isUuid(value)) {
+        out.conditions().add("FALSE"); // no value of the column is written so
+      } else {
+        out.conditions().add(column + (udt.equals("uuid") ? " = ?::uuid" : " = ?"));
+        out.parameters().add(value);
+      }
+    }
+    return new Values(out.conditions(), out.parameters(), complete);
+  }
+
+  /** Whether the text is a UUID as the database writes it. */
+  private static boolean isUuid(String value) {
+    try {
+      return value.equals(UUID.fromString(value).toString());
+    } catch (IllegalArgumentException e) {
+      return false;
+    }
+  }
+
+  /**
+   * The database's conditions for a query that it can answer by itself, so that it can also limit,
+   * skip and count: one with nothing but values that it compares. Null for other queries.
+   */
+  private Values answerable(Query query) {
+    if (!(query.filter() instanceof ValueFilter filter)
+        || filter.rest() != null
+        || query.where() != null
+        || query.bbox() != null
+        || query.spatial() != null) {
+      return null;
+    }
+    Values v = values(query);
+    return v.complete() ? v : null;
   }
 
   /** Null if the database cannot preselect for {@code where}. */
   private DatabaseFilter.Condition preselection(String where) {
-    // without a key, feature ids count the rows of the result, so all rows must be read
-    if (fidColumn == null) return null;
+    // without a key, feature ids count the rows of the result, so all rows must be read; with a text
+    // key, that is the id, and the numbers do not matter
+    if (fidColumn == null && keyColumn == null) return null;
     try {
       // a refused statement would abort a transaction, and with it what has been written
       if (dataset.writable() && !conn.getAutoCommit()) return null;
@@ -461,7 +513,9 @@ final class PgLayer implements Layer {
   private DatabaseFilter.Column column(String property) {
     int i = FilterNames.resolve(type, property);
     if (i == FilterNames.FID)
-      return new DatabaseFilter.Column(q(fidColumn), DatabaseFilter.Kind.INTEGER);
+      return fidColumn == null
+          ? null
+          : new DatabaseFilter.Column(q(fidColumn), DatabaseFilter.Kind.INTEGER);
     return i < 0
         ? null
         : new DatabaseFilter.Column(q(fieldColumns.get(i)), PgFilter.kind(pgTypes.get(i)));
@@ -497,7 +551,14 @@ final class PgLayer implements Layer {
       conditions.add(preselection.sql());
       params.addAll(preselection.parameters());
     }
+    Values values = values(query);
+    conditions.addAll(values.conditions());
+    params.addAll(values.parameters());
     String where = conditions.isEmpty() ? null : String.join(" AND ", conditions);
+    if (sql == null && answerable(query) != null) {
+      // tested here as well, though the database has done it
+      return select(where, params, query.limit()).filter(query::matches);
+    }
     boolean javaFilter =
         sql != null
             || query.filter() != null
@@ -513,15 +574,38 @@ final class PgLayer implements Layer {
 
   @Override
   public Stream<Feature> features(Query query, long offset) {
-    // only without filters, and with a key that gives the pages a stable order
-    boolean filtered =
-        query.where() != null
-            || query.bbox() != null
-            || query.filter() != null
-            || query.spatial() != null;
-    return offset > 0 && !filtered && (fidColumn != null || keyColumn != null)
-        ? select(null, List.of(), query.limit(), offset)
-        : Layer.super.features(query, offset);
+    if (offset < 0) throw new IllegalArgumentException("Negative offset: " + offset);
+    // only where the database does all the filtering, and a key gives the pages a stable order
+    if (offset > 0 && (fidColumn != null || keyColumn != null)) {
+      Query q = query.withoutImpliedWhere();
+      Values v = answerable(q);
+      if (v != null) {
+        return select(String.join(" AND ", v.conditions()), v.parameters(), q.limit(), offset)
+            .filter(q::matches);
+      }
+      if (q.where() == null && q.bbox() == null && q.filter() == null && q.spatial() == null) {
+        return select(null, List.of(), q.limit(), offset);
+      }
+    }
+    return Layer.super.features(query, offset);
+  }
+
+  @Override
+  public long count(Query query) {
+    Query q = query.withoutImpliedWhere();
+    Values v = q.limit() < 0 ? answerable(q) : null;
+    if (v == null) return Layer.super.count(query);
+    String sql =
+        "SELECT COUNT(*) FROM " + qualified() + " WHERE " + String.join(" AND ", v.conditions());
+    try (PreparedStatement ps = conn.prepareStatement(sql)) {
+      for (int i = 0; i < v.parameters().size(); i++) ps.setObject(i + 1, v.parameters().get(i));
+      try (ResultSet rs = ps.executeQuery()) {
+        return rs.next() ? rs.getLong(1) : 0;
+      }
+    } catch (SQLException e) {
+      dataset.rollbackQuietly();
+      throw new JdalException("Count failed: " + e.getMessage(), e);
+    }
   }
 
   private static String postgisFunction(SpatialOp op) {
@@ -596,7 +680,7 @@ final class PgLayer implements Layer {
         case "text", "varchar" -> {}
         case "uuid" -> {
           // the database accepts other spellings, and refuses what is none
-          if (!value.equals(UUID.fromString(value).toString())) return Optional.empty();
+          if (!isUuid(value)) return Optional.empty();
           marker = "?::uuid";
         }
         case "int2", "int4", "int8" -> parameter = Long.parseLong(value);

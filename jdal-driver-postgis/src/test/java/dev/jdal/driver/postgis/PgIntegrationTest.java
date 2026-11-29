@@ -116,6 +116,49 @@ class PgIntegrationTest {
   }
 
   @Test
+  void valuesAreMatchedExactly() {
+    try (Dataset ds = Jdal.open(conn, true, Map.of())) {
+      ds.executeSql("DROP TABLE IF EXISTS jdal_it_values", "PostgreSQL");
+      ds.executeSql(
+          "CREATE TABLE jdal_it_values (lokalid text PRIMARY KEY, fk text, u uuid, n int)",
+          "PostgreSQL");
+      ds.executeSql(
+          "INSERT INTO jdal_it_values VALUES"
+              + " ('d', 'A', '0000009f-3c5a-426b-b280-08bff5220b02', 1), ('b', 'A', NULL, 2),"
+              + " ('c', 'a', NULL, 3), ('a', 'A', NULL, 4), ('e', 'it''s \\', NULL, 5)",
+          "PostgreSQL");
+    }
+    try (Dataset ds = Jdal.open(conn)) {
+      Layer l = ds.requireLayer("jdal_it_values");
+      Query a = Query.ALL.withValues(Map.of("fk", "A"));
+      assertEquals(List.of("a", "b", "d"), keys(l.features(a.withLimit(10))));
+      assertEquals(List.of("b"), keys(l.features(a.withLimit(1), 1)));
+      assertEquals(3, l.count(a));
+      assertEquals(1, l.count(Query.ALL.withValues(Map.of("fk", "a"))));
+      assertEquals(1, l.count(Query.ALL.withValues(Map.of("fk", "it's \\"))));
+      String u = "0000009f-3c5a-426b-b280-08bff5220b02";
+      assertEquals(1, l.count(Query.ALL.withValues(Map.of("u", u))));
+      assertEquals(0, l.count(Query.ALL.withValues(Map.of("u", u.toUpperCase()))));
+      assertEquals(0, l.count(Query.ALL.withValues(Map.of("u", "nonsense"))));
+      // together with other conditions, which the database only preselects with
+      assertEquals(2, l.count(a.withWhere("n > 1")));
+      assertEquals(
+          List.of("b"), keys(l.features(a.withFilter(a.filter().and(f -> ((Number) f.get(3)).intValue() == 2)))));
+      assertEquals(3, l.count(Query.sql("fk = 'a' AND n < 4")));
+    } finally {
+      try (Dataset ds = Jdal.open(conn, true, Map.of())) {
+        ds.executeSql("DROP TABLE IF EXISTS jdal_it_values", "PostgreSQL");
+      }
+    }
+  }
+
+  private static List<Object> keys(java.util.stream.Stream<Feature> features) {
+    try (features) {
+      return features.map(f -> f.get(0)).toList();
+    }
+  }
+
+  @Test
   void preselectionDoesNotChangeTheResult() {
     String name = "jdal_it_filter";
     FeatureType t =

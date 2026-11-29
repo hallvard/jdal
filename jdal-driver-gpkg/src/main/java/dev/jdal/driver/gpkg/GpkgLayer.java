@@ -383,8 +383,9 @@ final class GpkgLayer implements Layer {
   }
 
   @Override
-  public Stream<Feature> features(Query query) {
-    if (query.isUnrestricted()) return features();
+  public Stream<Feature> features(Query unreduced) {
+    if (unreduced.isUnrestricted()) return features();
+    Query query = unreduced.withoutImpliedWhere();
     if (query.bbox() == null
         && query.filter() == null
         && query.spatial() == null
@@ -423,6 +424,15 @@ final class GpkgLayer implements Layer {
         SpatialFilter spatial = query.spatial();
         if (spatial != null && spatial.op().needsEnvelopeOverlap()) {
           inBox(spatial.envelope(), conditions, parameters);
+        }
+      }
+      if (query.filter() instanceof ValueFilter v) {
+        for (var e : v.values().entrySet()) {
+          int i = type.requireFieldIndex(e.getKey());
+          if (type.fields().get(i).type() == FieldType.STRING) {
+            conditions.add(q(fieldColumns.get(i)) + " = ?");
+            parameters.add(e.getValue());
+          }
         }
       }
       if (query.where() != null) {

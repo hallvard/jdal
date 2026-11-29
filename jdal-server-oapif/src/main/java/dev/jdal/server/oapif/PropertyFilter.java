@@ -10,6 +10,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -36,6 +37,17 @@ final class PropertyFilter {
           conditions.add("\"" + quoted + "\" = " + literal(field, value));
         });
     return conditions.isEmpty() ? null : String.join(" AND ", conditions);
+  }
+
+  /** The values of text fields, by the fields' names. */
+  static Map<String, String> texts(FeatureType type, Map<String, String> values) {
+    var out = new LinkedHashMap<String, String>();
+    values.forEach(
+        (name, value) -> {
+          FieldDefn field = type.fields().get(type.requireFieldIndex(name));
+          if (field.type() == FieldType.STRING) out.put(field.name(), value);
+        });
+    return out;
   }
 
   private static String literal(FieldDefn field, String value) {
