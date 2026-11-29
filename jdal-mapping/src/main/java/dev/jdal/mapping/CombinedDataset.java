@@ -4,35 +4,25 @@ import dev.jdal.core.Dataset;
 import dev.jdal.core.Driver;
 import dev.jdal.core.Layer;
 import java.util.List;
-import java.util.Locale;
-import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Layers of several datasets. SQL runs with the generic engine. */
 final class CombinedDataset implements Dataset {
 
-  /** A layer and the number of the source it comes from. */
-  record Part(int source, Layer layer) {}
-
   private final List<Dataset> datasets;
   private final List<Layer> layers;
+  private final Driver driver;
+  private final AtomicBoolean stale;
 
-  /** Takes over the datasets once it is constructed. */
-  CombinedDataset(List<Dataset> datasets, List<Part> parts) {
-    var names = new TreeMap<String, Integer>(String.CASE_INSENSITIVE_ORDER);
-    for (Part p : parts) {
-      Integer other = names.put(p.layer().name(), p.source());
-      if (other != null) {
-        throw Sources.error(
-            String.format(
-                Locale.ROOT,
-                "sources %d and %d both have a layer '%s'; rename one with a mapping",
-                other,
-                p.source(),
-                p.layer().name()));
-      }
-    }
+  /**
+   * @param datasets those that are open, which this one takes over
+   * @param stale set when a source that was missing can be opened again
+   */
+  CombinedDataset(List<Dataset> datasets, List<Layer> layers, Driver driver, AtomicBoolean stale) {
     this.datasets = List.copyOf(datasets);
-    this.layers = parts.stream().map(Part::layer).toList();
+    this.layers = List.copyOf(layers);
+    this.driver = driver;
+    this.stale = stale;
   }
 
   @Override
@@ -43,7 +33,7 @@ final class CombinedDataset implements Dataset {
   /** That of the first source: a combination has no driver of its own. */
   @Override
   public Driver driver() {
-    return datasets.getFirst().driver();
+    return driver;
   }
 
   @Override
@@ -51,9 +41,10 @@ final class CombinedDataset implements Dataset {
     return layers;
   }
 
+  /** False if a connection is lost, or a better dataset can be had by opening again. */
   @Override
   public boolean isUsable() {
-    return datasets.stream().allMatch(Dataset::isUsable);
+    return !stale.get() && datasets.stream().allMatch(Dataset::isUsable);
   }
 
   @Override

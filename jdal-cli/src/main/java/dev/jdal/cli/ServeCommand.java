@@ -136,7 +136,7 @@ public class ServeCommand implements Command<CommandInvocation> {
       }
       options = options.withConnections(connections);
     }
-    Supplier<Dataset> datasets = api != null ? api.sources()::open : datasets(oo);
+    Supplier<Dataset> datasets = api != null ? api.sources().opener() : datasets(oo);
     try (FeatureServer server = FeatureServer.start(datasets, options)) {
       invocation.println(
           "Serving "

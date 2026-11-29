@@ -154,6 +154,6 @@ public record ApiConfig(Sources sources, ServerOptions options) {
    * @throws JdalException if a source cannot be opened or no layer can be served
    */
   public FeatureApi open() {
-    return new FeatureApi(sources::open, options);
+    return new FeatureApi(sources.opener(), options);
   }
 }

@@ -1,6 +1,7 @@
 package dev.jdal.server.oapif;
 
 import dev.jdal.core.Dataset;
+import dev.jdal.mapping.SourceUnavailableException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -106,6 +107,14 @@ public final class FeatureApi implements AutoCloseable {
       }
     } catch (ApiException e) {
       r = Response.error(e.status, e.code, e.getMessage());
+    } catch (SourceUnavailableException e) {
+      // the source's failure is logged where it is opened
+      return new ApiResponse(
+          Response.error(
+              503,
+              "ServiceUnavailable",
+              "The data of " + e.layer() + " cannot be read at the moment"),
+          Map.of("Retry-After", RETRY_AFTER));
     } catch (RuntimeException e) {
       // the details may name files, tables or connection settings: log them, do not send them
       LOG.log(System.Logger.Level.ERROR, "Request failed: " + path, e);

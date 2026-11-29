@@ -151,7 +151,7 @@ one dataset is yours and requests take turns reading it.
 ```
 
 - A source has a `location` (what `jdal info` takes) and optionally `options` (as `--oo`), `layers`
-  (the source's names of those to take; all without it) and `mapping` (see `--mapping`: the same
+  (the source's names of those to take; all without it), `optional` (see below) and `mapping` (see `--mapping`: the same
   JSON inline, or the path of a mapping file).
 - `${NAME}` in a location or option value is the setting `NAME` (system property, environment,
   `.env`), so the file holds no passwords. A setting that is not set is an error.
@@ -163,10 +163,18 @@ one dataset is yours and requests take turns reading it.
   `--mapping` and `--a_srs` cannot be combined with `--config`.
 - `/download` covers these layers, in one file.
 
-Every connection of the API opens all sources, and a source that cannot be opened stops all of them
-(at start, an error naming its number; later, status 503). Mind `connections` with several databases
-or web services. The data's CRS cannot be overridden per source (an Excel source has the `SRS`
-option).
+A source that fails affects only its own layers:
+
+- At start every source must open (the error names its number), unless it has `"optional": true`.
+  An optional source that cannot be opened is left out with a warning, and its layers are not served
+  until a restart.
+- Later, its layers answer status 503 with `Retry-After`, and so does a `/download` that includes
+  one (the message names the layer); other layers work as before. The source is tried again, at most
+  every 10 seconds, and comes back by itself. Collections and schemas are described meanwhile.
+- A web service that opens but then fails when read gives status 500 for its layers.
+
+Every connection of the API opens all sources: mind `connections` with several databases or web
+services. The data's CRS cannot be overridden per source (an Excel source has the `SRS` option).
 
 From Java: `ApiConfig.read("api.json").open()` gives a `FeatureApi`; `ApiConfig.parse(json)` takes
 the text, with relative names from the current directory.

@@ -2,18 +2,19 @@ package dev.jdal.mapping;
 
 import dev.jdal.config.Config;
 import dev.jdal.core.Dataset;
-import dev.jdal.core.Jdal;
 import dev.jdal.core.JdalException;
 import dev.jdal.core.OpenInfo;
 import dev.jdal.json.JsonArray;
+import dev.jdal.json.JsonBoolean;
 import dev.jdal.json.JsonObject;
 import dev.jdal.json.JsonString;
 import dev.jdal.json.JsonValue;
-import dev.jdal.vsi.Vsi;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -29,8 +30,8 @@ import java.util.regex.Pattern;
  * </pre>
  *
  * Each source has a {@code location}, and may have open {@code options}, the {@code layers} to take
- * (by the source's names; all without it) and a {@code mapping}, either as in a {@link Mapping} file
- * or the path of one. In the location and the option values, {@code ${NAME}} stands for the setting
+ * (by the source's names; all without it), a {@code mapping}, either as in a {@link Mapping} file
+ * or the path of one, and {@code "optional": true} to do without it if it cannot be opened. In the location and the option values, {@code ${NAME}} stands for the setting
  * {@code NAME} ({@link Config}), so that passwords need not be written down.
  *
  * <p>The layers keep the order of the sources. Two of them cannot have the same name: a mapping can
@@ -45,9 +46,14 @@ public record Sources(List<Source> sources) {
    * @param options open options
    * @param layers the source's names of the layers to take; empty for all
    * @param mapping how the source is seen, or null
+   * @param optional whether to start without the source if it cannot be opened
    */
   public record Source(
-      String location, Map<String, String> options, List<String> layers, Mapping mapping) {
+      String location,
+      Map<String, String> options,
+      List<String> layers,
+      Mapping mapping,
+      boolean optional) {
     public Source {
       options = Map.copyOf(options);
       layers = List.copyOf(layers);
@@ -59,6 +65,8 @@ public record Sources(List<Source> sources) {
       return "Source[layers=" + layers + "]";
     }
   }
+
+  private static final Duration RETRY_AFTER = Duration.ofSeconds(10);
 
   private static final Pattern SETTING = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_.]*)}");
 
@@ -92,13 +100,13 @@ public record Sources(List<Source> sources) {
       JsonValue value, String where, String directory, UnaryOperator<String> settings) {
     if (!(value instanceof JsonObject o)) throw error(where + " must be an object");
     for (String member : o.members().keySet()) {
-      if (!List.of("location", "options", "layers", "mapping").contains(member)) {
+      if (!List.of("location", "options", "layers", "mapping", "optional").contains(member)) {
         throw error(
             "unknown member '"
                 + member
                 + "' in "
                 + where
-                + " (expected location, options, layers, mapping)");
+                + " (expected location, options, layers, mapping, optional)");
       }
     }
     String location =
@@ -130,7 +138,14 @@ public record Sources(List<Source> sources) {
               ? Mapping.read(resolve(file.value(), directory))
               : Mapping.parse(o.get("mapping").toString());
     }
-    return new Source(location, options, layers, mapping);
+    boolean optional = false;
+    if (o.has("optional")) {
+      if (!(o.get("optional") instanceof JsonBoolean b)) {
+        throw error(where + ", optional must be true or false");
+      }
+      optional = b.value();
+    }
+    return new Source(location, options, layers, mapping, optional);
   }
 
   private static String text(JsonValue value, String where) {
@@ -165,46 +180,33 @@ public record Sources(List<Source> sources) {
 
   /**
    * Opens every source and returns their layers as one dataset; closing it closes them all.
+   * Optional sources that cannot be opened are left out with a warning.
    *
-   * @throws JdalException if a source cannot be opened or lacks a layer, or if two layers have the
-   *     same name
+   * @throws JdalException if a source that is not optional cannot be opened or lacks a layer, or if
+   *     two layers have the same name
    */
   public Dataset open() {
-    var opened = new ArrayList<Dataset>();
-    boolean done = false;
-    try {
-      var layers = new ArrayList<CombinedDataset.Part>();
-      for (int i = 0; i < sources.size(); i++) {
-        Source source = sources.get(i);
-        String where = "source " + (i + 1);
-        Dataset dataset;
-        try {
-          dataset = Jdal.open(Vsi.expandHome(source.location()), false, source.options());
-        } catch (JdalException e) {
-          throw new JdalException("Cannot open " + where + ": " + e.getMessage(), e);
-        }
-        opened.add(dataset);
-        // a mapped dataset has the layers of its source, in the same order
-        Dataset view = source.mapping() == null ? dataset : source.mapping().apply(dataset);
-        for (String name : source.layers()) {
-          if (dataset.layers().stream().noneMatch(l -> l.name().equalsIgnoreCase(name))) {
-            throw error("no layer '" + name + "' in " + where);
-          }
-        }
-        for (int j = 0; j < dataset.layers().size(); j++) {
-          String name = dataset.layers().get(j).name();
-          if (source.layers().isEmpty()
-              || source.layers().stream().anyMatch(name::equalsIgnoreCase)) {
-            layers.add(new CombinedDataset.Part(i + 1, view.layers().get(j)));
-          }
-        }
-      }
-      Dataset combined = new CombinedDataset(opened, layers);
-      done = true;
-      return combined;
-    } finally {
-      if (!done) CombinedDataset.close(opened);
-    }
+    return opener().get();
+  }
+
+  /**
+   * For those who keep several datasets, such as a server: the first call is {@link #open()}, and
+   * decides which layers there are. Later calls always give those layers; the ones whose source
+   * cannot be opened throw {@link SourceUnavailableException} when read, and {@link
+   * Dataset#isUsable} becomes false once such a source is found to be back. Safe to call from several
+   * threads.
+   */
+  public Supplier<Dataset> opener() {
+    return opener(RETRY_AFTER);
+  }
+
+  /**
+   * As {@link #opener()}.
+   *
+   * @param retryAfter how long a source that failed to open is left alone
+   */
+  public Supplier<Dataset> opener(Duration retryAfter) {
+    return new SourceOpener(sources, retryAfter);
   }
 
   static JdalException error(String message) {

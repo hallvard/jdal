@@ -6,12 +6,14 @@ import dev.jdal.core.*;
 import dev.jdal.feature.*;
 import dev.jdal.geom.*;
 import dev.jdal.json.Json;
+import dev.jdal.mapping.SourceUnavailableException;
 import dev.jdal.mapping.Sources;
 import dev.jdal.srs.SpatialReference;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -159,6 +161,80 @@ class ApiConfigTest {
     fails(
         "[{\"location\": \"stations.gpkg\"}, {\"location\": \"missing.gpkg\"}]",
         "Cannot open source 2");
+  }
+
+  /** Moves a source away, or back. */
+  private void move(String from, String to) throws IOException {
+    Files.move(dir.resolve(from), dir.resolve(to));
+  }
+
+  @Test
+  void keepsServingWhenASourceFails() throws IOException {
+    ApiConfig config = config(TWO_SOURCES);
+    var datasets = config.sources().opener(Duration.ZERO);
+    datasets.get().close(); // the first opening finds the layers
+    move("stations.gpkg", "away.gpkg");
+    // what a server sees when it opens another connection while a source is down
+    try (FeatureApi api = new FeatureApi(datasets, config.options())) {
+      assertEquals(List.of("veg", "stations"), api.collections());
+      assertEquals(200, status(api, "/collections"));
+      assertEquals(200, status(api, "/collections/stations"));
+      assertEquals(200, status(api, "/collections/stations/schema"));
+      assertEquals(200, status(api, "/collections/veg/items"));
+      try (ApiResponse r = get(api, "/collections/stations/items", null)) {
+        assertEquals(503, r.status());
+        assertNotNull(r.headers().get("Retry-After"));
+      }
+      assertEquals(503, status(api, "/collections/stations/items/1"));
+      // a download that lacks a part is no download
+      try (ApiResponse r = get(api, "/download", null)) {
+        assertEquals(503, r.status());
+        var out = new java.io.ByteArrayOutputStream();
+        r.writeTo(out);
+        assertTrue(out.toString(StandardCharsets.UTF_8).contains("stations"));
+      }
+      try (ApiResponse r = get(api, "/download", "collections=veg")) {
+        assertEquals(200, r.status());
+      }
+
+      move("away.gpkg", "stations.gpkg");
+      assertTrue(text(get(api, "/collections/stations/items", null)).contains("stations"));
+    }
+  }
+
+  @Test
+  void leavesAFailedSourceAloneForAWhile() throws IOException {
+    var datasets = config(TWO_SOURCES).sources().opener(Duration.ofHours(1));
+    datasets.get().close();
+    move("stations.gpkg", "away.gpkg");
+    datasets.get().close(); // fails, and is noted
+    move("away.gpkg", "stations.gpkg");
+    try (Dataset ds = datasets.get()) {
+      Layer stations = ds.requireLayer("stations");
+      assertThrows(SourceUnavailableException.class, stations::count);
+      assertTrue(ds.isUsable());
+      assertEquals(1, ds.requireLayer("veg").count());
+    }
+  }
+
+  @Test
+  void startsWithoutAnOptionalSource() throws IOException {
+    var config =
+        config(
+            """
+            {"sources": [{"location": "stations.gpkg"},
+                         {"location": "missing.gpkg", "optional": true}]}
+            """);
+    var warnings =
+        Diagnostics.capture(
+            () -> {
+              try (FeatureApi api = config.open()) {
+                assertEquals(List.of("stations"), api.collections());
+              }
+            });
+    assertTrue(
+        warnings.stream().anyMatch(w -> w.contains("Source 2 is left out")), warnings.toString());
+    fails("[{\"location\": \"missing.gpkg\", \"optional\": true}]", "no source can be opened");
   }
 
   @Test
