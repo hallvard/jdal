@@ -495,6 +495,18 @@ final class GpkgLayer implements Layer {
     }
   }
 
+  /** Compared by the database, so that an index on the column serves. */
+  @Override
+  public Optional<Feature> featureByValue(String field, String value) {
+    int i = type().requireFieldIndex(field);
+    if (type().fields().get(i).type() != FieldType.STRING) {
+      return Layer.super.featureByValue(field, value);
+    }
+    try (Stream<Feature> s = query(q(fieldColumns.get(i)) + " = ?", List.of(value), 1)) {
+      return s.findFirst();
+    }
+  }
+
   // ------------------------------------------------------------------ writing
 
   private void begin() throws SQLException {

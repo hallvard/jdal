@@ -72,7 +72,7 @@ jdal serve "PG:host=localhost dbname=gis user=me password=secret"
 ```
 
 Any source that jdal opens can be served (every layer is a collection). Read only; OGC API -
-Features Part 1 (core), Part 2 (CRS) and the queryables of Part 3, with GeoJSON. Feature ids are the source's fids.
+Features Part 1 (core), Part 2 (CRS) and the queryables of Part 3, with GeoJSON.
 
 `items` takes:
 
@@ -87,6 +87,12 @@ Features Part 1 (core), Part 2 (CRS) and the queryables of Part 3, with GeoJSON.
 
 `/collections/{id}/queryables` lists (as JSON Schema) the fields that work as parameters, which is
 every field except lists, binary and names of other parameters, plus the geometry (use `bbox`).
+
+A feature's id, in `items/{id}`, is the source's fid, unless the layer has an **id field**: a text
+or UUID primary key in PostGIS, or what a mapping names (`"layers": {"veg": {"id": "lokalid"}}`,
+e.g. for a view or a file). The field's value is then the id, compared exactly (case included), and
+it should be unique and indexed. `id` is given by the source's name of the field; the field stays a
+property. Java: `Layer.idField()`, `Layer.featureByValue(field, value)`.
 
 No CQL2 `filter`, comparisons other than equality, or HTML. Other parameters give 400.
 

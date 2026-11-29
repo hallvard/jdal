@@ -4,6 +4,8 @@ import dev.jdal.core.Capability;
 import dev.jdal.core.Layer;
 import dev.jdal.feature.Feature;
 import dev.jdal.feature.FeatureType;
+import dev.jdal.geom.Envelope;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -14,7 +16,8 @@ import java.util.stream.Stream;
  * @param type as last seen
  * @param retry run when the layer is read, to see whether the source is back
  */
-record UnavailableLayer(String name, FeatureType type, Runnable retry) implements Layer {
+record UnavailableLayer(String name, FeatureType type, Optional<String> idField, Runnable retry)
+    implements Layer {
 
   @Override
   public Set<Capability> capabilities() {
@@ -28,7 +31,7 @@ record UnavailableLayer(String name, FeatureType type, Runnable retry) implement
   }
 
   @Override
-  public java.util.Optional<dev.jdal.geom.Envelope> extent() {
-    return java.util.Optional.empty();
+  public Optional<Envelope> extent() {
+    return Optional.empty();
   }
 }

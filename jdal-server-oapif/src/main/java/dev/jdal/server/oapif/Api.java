@@ -474,23 +474,27 @@ final class Api {
   private Response item(Collection c, String id, Map<String, String> params, String base) {
     allow(params, Set.of("f", "crs"));
     Crs crs = crs(c, params, "crs");
-    long fid;
-    try {
-      fid = Long.parseLong(id);
-    } catch (NumberFormatException e) {
-      throw ApiException.notFound("No feature " + id);
-    }
-    Feature f =
-        c.layer().feature(fid).orElseThrow(() -> ApiException.notFound("No feature " + id));
+    Feature f = find(c, id).orElseThrow(() -> ApiException.notFound("No feature " + id));
     String url = collectionUrl(c, base);
     JsonObject.Builder o = JsonObject.builder();
     encode(c, f, crs).members().forEach(o::put);
     o.put(
         "links",
         array(
-            link(url + "/items/" + fid, "self", Response.GEOJSON),
+            link(url + "/items/" + encodeSegment(id), "self", Response.GEOJSON),
             link(url, "collection", Response.JSON)));
     return new Response(200, Response.GEOJSON, o.build(), crs.uri());
+  }
+
+  /** The feature that an id in a URL names. */
+  private static Optional<Feature> find(Collection c, String id) {
+    Optional<String> field = c.layer().idField();
+    if (field.isPresent()) return c.layer().featureByValue(field.get(), id);
+    try {
+      return c.layer().feature(Long.parseLong(id));
+    } catch (NumberFormatException e) {
+      return Optional.empty();
+    }
   }
 
   private static Crs crs(Collection c, Map<String, String> params, String name) {
@@ -512,7 +516,14 @@ final class Api {
       if (!Double.isFinite(e.minX() + e.minY() + e.maxX() + e.maxY())) throw outside(crs);
     }
     Feature out = g == f.geometry() ? f : f.withGeometry(g);
-    return GeoJson.feature(out);
+    JsonObject json = GeoJson.feature(out);
+    Optional<String> field = c.layer().idField();
+    if (field.isEmpty()) return json;
+    Object value = out.get(out.type().requireFieldIndex(field.get()));
+    var members = new LinkedHashMap<>(json.members());
+    if (value == null) members.remove("id");
+    else members.put("id", value instanceof Number n ? Json.of(n) : Json.of(value.toString()));
+    return new JsonObject(members);
   }
 
   private static ApiException outside(Crs crs) {

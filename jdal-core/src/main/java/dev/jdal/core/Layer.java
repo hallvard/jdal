@@ -86,6 +86,26 @@ public interface Layer extends AutoCloseable {
     }
   }
 
+  /**
+   * The field whose value identifies a feature to those outside, such as a UUID that is the key of a
+   * table, whose fids then only number the rows. Empty if the fid does.
+   */
+  default Optional<String> idField() {
+    return Optional.empty();
+  }
+
+  /**
+   * The first feature whose {@code field} has exactly the value written as {@code value}, case
+   * included, unlike an attribute filter. The default reads all features; drivers override this when
+   * their store can look the value up.
+   */
+  default Optional<Feature> featureByValue(String field, String value) {
+    int i = type().requireFieldIndex(field);
+    try (Stream<Feature> s = features()) {
+      return s.filter(f -> f.get(i) != null && String.valueOf(f.get(i)).equals(value)).findFirst();
+    }
+  }
+
   // -------------------------------------------------------------------- writing
 
   /**

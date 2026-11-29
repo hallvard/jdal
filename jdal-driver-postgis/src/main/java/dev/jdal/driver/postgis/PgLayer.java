@@ -24,6 +24,7 @@ final class PgLayer implements Layer {
   private final String schema;
   private final String table;
   private final String fidColumn; // null for views/tables without integer primary key
+  private final String keyColumn; // a text or UUID primary key, or null
   private final String geomColumn; // null if no geometry
   private final int srid;
   private volatile FeatureType type;
@@ -36,6 +37,7 @@ final class PgLayer implements Layer {
       String schema,
       String table,
       String fidColumn,
+      String keyColumn,
       String geomColumn,
       int srid,
       FeatureType type,
@@ -46,6 +48,7 @@ final class PgLayer implements Layer {
     this.schema = schema;
     this.table = table;
     this.fidColumn = fidColumn;
+    this.keyColumn = keyColumn;
     this.geomColumn = geomColumn;
     this.srid = srid;
     this.type = type;
@@ -91,7 +94,8 @@ final class PgLayer implements Layer {
       // PostGIS not installed: plain tables only
       if (!conn.getAutoCommit()) conn.rollback();
     }
-    String fid = primaryKey(conn, schema, table);
+    Key key = primaryKey(conn, schema, table);
+    String fid = key.fid();
     List<FieldDefn> fields = new ArrayList<>();
     List<String> columns = new ArrayList<>();
     List<String> types = new ArrayList<>();
@@ -128,10 +132,14 @@ final class PgLayer implements Layer {
                     srid > 0 ? SpatialReference.fromEpsg(srid) : null,
                     true));
     FeatureType ft = new FeatureType(table, fields, geoms);
-    return new PgLayer(ds, conn, schema, table, fid, geomCol, srid, ft, columns, types);
+    return new PgLayer(
+        ds, conn, schema, table, fid, key.text(), geomCol, srid, ft, columns, types);
   }
 
-  private static String primaryKey(Connection conn, String schema, String table)
+  /** A primary key of one column: an integer one gives the fids, a text or UUID one the ids. */
+  private record Key(String fid, String text) {}
+
+  private static Key primaryKey(Connection conn, String schema, String table)
       throws SQLException {
     try (PreparedStatement ps =
         conn.prepareStatement(
@@ -140,19 +148,21 @@ final class PgLayer implements Layer {
                 + " i.indrelid = ?::regclass AND i.indisprimary")) {
       ps.setString(1, q(schema) + "." + q(table));
       try (ResultSet rs = ps.executeQuery()) {
-        String name = null;
+        String name = null, text = null;
         int n = 0;
         while (rs.next()) {
           n++;
           String t = rs.getString(2);
           if (t.equals("integer") || t.equals("bigint") || t.equals("smallint"))
             name = rs.getString(1);
+          if (t.equals("text") || t.equals("uuid") || t.startsWith("character varying"))
+            text = rs.getString(1);
         }
-        return n == 1 ? name : null;
+        return n == 1 ? new Key(name, text) : new Key(null, null);
       }
     } catch (SQLException e) {
       if (!conn.getAutoCommit()) conn.rollback();
-      return null; // views have no primary key (regclass lookup of a view still works; other
+      return new Key(null, null); // views have no primary key (regclass lookup of a view still works; other
       // failures are ignored)
     }
   }
@@ -233,6 +243,7 @@ final class PgLayer implements Layer {
         schema,
         table,
         fid,
+        null,
         g == null ? null : geomName,
         srid,
         new FeatureType(table, fields, geoms),
@@ -283,13 +294,23 @@ final class PgLayer implements Layer {
   }
 
   private Stream<Feature> select(String where, List<Object> params, long limit, long offset) {
+    return select(where, params, limit, offset, limit >= 0 || offset > 0);
+  }
+
+  /**
+   * @param paged whether the rows must come in an order that is the same every time; with an integer
+   *     key they always do
+   */
+  private Stream<Feature> select(
+      String where, List<Object> params, long limit, long offset, boolean paged) {
+    String order = fidColumn != null ? fidColumn : paged ? keyColumn : null;
     String sql =
         "SELECT "
             + selectList()
             + " FROM "
             + qualified()
             + (where == null ? "" : " WHERE " + where)
-            + (fidColumn != null ? " ORDER BY " + q(fidColumn) : "")
+            + (order != null ? " ORDER BY " + q(order) : "")
             + (limit >= 0 ? " LIMIT " + limit : "")
             + (offset > 0 ? " OFFSET " + offset : "");
     boolean reading = false;
@@ -324,7 +345,7 @@ final class PgLayer implements Layer {
               if (!hasNext()) throw new NoSuchElementException();
               fetched = false;
               try {
-                return readRow(rs, t, fidColumn == null ? seq++ : -2);
+                return readRow(rs, t, fidColumn == null ? offset + seq++ : -2);
               } catch (SQLException e) {
                 throw new JdalException("Read failed: " + e.getMessage(), e);
               }
@@ -481,7 +502,8 @@ final class PgLayer implements Layer {
         sql != null
             || query.filter() != null
             || ((query.bbox() != null || query.spatial() != null) && geomColumn == null);
-    Stream<Feature> s = select(where, params, javaFilter ? -1 : query.limit());
+    Stream<Feature> s =
+        select(where, params, javaFilter ? -1 : query.limit(), 0, query.limit() >= 0);
     if (javaFilter) {
       s = s.filter(f -> query.matches(f) && (sql == null || sql.test(f)));
       if (query.limit() >= 0) s = s.limit(query.limit());
@@ -497,7 +519,7 @@ final class PgLayer implements Layer {
             || query.bbox() != null
             || query.filter() != null
             || query.spatial() != null;
-    return offset > 0 && !filtered && fidColumn != null
+    return offset > 0 && !filtered && (fidColumn != null || keyColumn != null)
         ? select(null, List.of(), query.limit(), offset)
         : Layer.super.features(query, offset);
   }
@@ -554,6 +576,47 @@ final class PgLayer implements Layer {
     if (fidColumn == null) return Layer.super.feature(fid);
     try (Stream<Feature> s = select(q(fidColumn) + " = ?", List.of(fid), -1)) {
       return s.findFirst();
+    }
+  }
+
+  @Override
+  public Optional<String> idField() {
+    return Optional.ofNullable(keyColumn).filter(fieldColumns::contains);
+  }
+
+  /** Compared by the database, so that an index on the column serves. */
+  @Override
+  public Optional<Feature> featureByValue(String field, String value) {
+    int i = type.requireFieldIndex(field);
+    String udt = pgTypes.get(i);
+    Object parameter = value;
+    String marker = "?";
+    try {
+      switch (udt) {
+        case "text", "varchar" -> {}
+        case "uuid" -> {
+          // the database accepts other spellings, and refuses what is none
+          if (!value.equals(UUID.fromString(value).toString())) return Optional.empty();
+          marker = "?::uuid";
+        }
+        case "int2", "int4", "int8" -> parameter = Long.parseLong(value);
+        default -> {
+          return Layer.super.featureByValue(field, value);
+        }
+      }
+    } catch (IllegalArgumentException e) {
+      return Optional.empty(); // not a value of the column's type
+    }
+    // PostgreSQL has no texts with this character
+    if (value.indexOf(0) >= 0) return Optional.empty();
+    try (Stream<Feature> s =
+        select(q(fieldColumns.get(i)) + " = " + marker, List.of(parameter), 1, 0, false)) {
+      return s.findFirst()
+          .map(
+              f ->
+                  fidColumn != null
+                      ? f
+                      : new Feature(f.type(), Feature.NO_FID, f.values(), f.geometries()));
     }
   }
 

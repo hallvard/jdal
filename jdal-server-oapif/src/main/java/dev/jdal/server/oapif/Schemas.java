@@ -37,7 +37,15 @@ final class Schemas {
     var required = new ArrayList<String>();
 
     String id = type.fieldIndex("id").isPresent() ? "featureId" : "id";
-    properties.put(id, ordered("type", "integer", "readOnly", true, "x-ogc-role", "id"));
+    boolean number =
+        c.layer()
+            .idField()
+            .map(n -> type.fields().get(type.requireFieldIndex(n)).type())
+            .map(t -> t == FieldType.INTEGER || t == FieldType.INTEGER64)
+            .orElse(true);
+    properties.put(
+        id,
+        ordered("type", number ? "integer" : "string", "readOnly", true, "x-ogc-role", "id"));
     int sequence = 1;
     if (c.hasGeometry()) {
       GeomFieldDefn g = type.geomFields().getFirst();

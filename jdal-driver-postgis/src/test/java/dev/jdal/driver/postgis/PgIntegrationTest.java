@@ -6,8 +6,10 @@ import dev.jdal.core.*;
 import dev.jdal.feature.*;
 import dev.jdal.geom.*;
 import dev.jdal.srs.SpatialReference;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -63,6 +65,52 @@ class PgIntegrationTest {
     } finally {
       try (Dataset ds = Jdal.open(conn, true, Map.of())) {
         ds.deleteLayer(name);
+      }
+    }
+  }
+
+  @Test
+  void textAndUuidKeysAreIds() {
+    try (Dataset ds = Jdal.open(conn, true, Map.of())) {
+      ds.executeSql("DROP TABLE IF EXISTS jdal_it_text, jdal_it_uuid", "PostgreSQL");
+      ds.executeSql("CREATE TABLE jdal_it_text (lokalid text PRIMARY KEY, n int)", "PostgreSQL");
+      ds.executeSql(
+          "INSERT INTO jdal_it_text VALUES ('c', 3), ('a', 1), ('B', 2), ('d/e f', 4)",
+          "PostgreSQL");
+      ds.executeSql("CREATE TABLE jdal_it_uuid (id uuid PRIMARY KEY, n int)", "PostgreSQL");
+      ds.executeSql(
+          "INSERT INTO jdal_it_uuid VALUES ('0000009f-3c5a-426b-b280-08bff5220b02', 1)",
+          "PostgreSQL");
+    }
+    try (Dataset ds = Jdal.open(conn)) {
+      Layer text = ds.requireLayer("jdal_it_text");
+      assertEquals(Optional.of("lokalid"), text.idField());
+      assertEquals(1, text.featureByValue("lokalid", "a").orElseThrow().get(1));
+      assertEquals(4, text.featureByValue("lokalid", "d/e f").orElseThrow().get(1));
+      assertTrue(text.featureByValue("lokalid", "A").isEmpty(), "case matters for an id");
+      assertEquals("B", text.featureByValue("n", "2").orElseThrow().get(0));
+      assertTrue(text.featureByValue("n", "two").isEmpty());
+      // pages come in the order of the key
+      var ids = new ArrayList<Object>();
+      for (int offset = 0; offset < 4; offset++) {
+        try (var page = text.features(Query.ALL.withLimit(1), offset)) {
+          page.forEach(f -> ids.add(f.get(0)));
+        }
+      }
+      try (var all = text.features(Query.ALL.withLimit(4))) {
+        assertEquals(all.map(f -> f.get(0)).toList(), ids);
+      }
+
+      Layer uuid = ds.requireLayer("jdal_it_uuid");
+      assertEquals(Optional.of("id"), uuid.idField());
+      String id = "0000009f-3c5a-426b-b280-08bff5220b02";
+      assertTrue(uuid.featureByValue("id", id).isPresent());
+      assertTrue(uuid.featureByValue("id", id.toUpperCase()).isEmpty());
+      assertTrue(uuid.featureByValue("id", "1").isEmpty());
+      assertTrue(uuid.featureByValue("id", "nonsense").isEmpty());
+    } finally {
+      try (Dataset ds = Jdal.open(conn, true, Map.of())) {
+        ds.executeSql("DROP TABLE IF EXISTS jdal_it_text, jdal_it_uuid", "PostgreSQL");
       }
     }
   }

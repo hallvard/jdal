@@ -1,6 +1,7 @@
 package dev.jdal.mapping;
 
 import dev.jdal.core.Capability;
+import dev.jdal.core.Diagnostics;
 import dev.jdal.core.JdalException;
 import dev.jdal.core.Layer;
 import dev.jdal.core.Query;
@@ -57,6 +58,15 @@ final class MappedLayer implements Layer {
     this.mapping = mapping;
     this.name = mapping == null || mapping.name() == null ? source.name() : mapping.name();
     if (changesFields()) type(); // report unknown fields and clashes at once
+    if (mapping != null && mapping.id() != null) idField();
+    else if (selectsFields() && source.idField().isPresent() && idField().isEmpty()) {
+      Diagnostics.warn(
+          "Layer "
+              + source.name()
+              + ": its id field "
+              + source.idField().get()
+              + " is left out, so features are identified by number");
+    }
   }
 
   private boolean changesFields() {
@@ -450,6 +460,42 @@ final class MappedLayer implements Layer {
   @Override
   public Optional<Feature> feature(long fid) {
     return source.feature(fid).map(this::map);
+  }
+
+  /** The mapping's id field, or the source's, by its name here. */
+  @Override
+  public Optional<String> idField() {
+    String configured = mapping == null ? null : mapping.id();
+    String field = configured != null ? configured : source.idField().orElse(null);
+    if (field == null) return Optional.empty();
+    int i =
+        source
+            .type()
+            .fieldIndex(field)
+            .orElseThrow(
+                () -> Mapping.error("no field '" + field + "' in layer '" + source.name() + "'"));
+    type(); // fills in the slots
+    if (slots == null) return Optional.of(type().fields().get(i).name());
+    for (int k = 0; k < slots.size(); k++) {
+      if (slots.get(k).source() == i && slots.get(k).path() == null) {
+        return Optional.of(type().fields().get(k).name());
+      }
+    }
+    if (configured != null) {
+      throw Mapping.error("field '" + configured + "' is the id but is left out");
+    }
+    return Optional.empty();
+  }
+
+  @Override
+  public Optional<Feature> featureByValue(String field, String value) {
+    int k = type().requireFieldIndex(field);
+    Slot slot = slots == null ? new Slot(k, null) : slots.get(k);
+    // the source cannot look into its JSON
+    if (slot.path() != null) return Layer.super.featureByValue(field, value);
+    return source
+        .featureByValue(source.type().fields().get(slot.source()).name(), value)
+        .map(this::map);
   }
 
   @Override

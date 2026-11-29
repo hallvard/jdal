@@ -238,6 +238,40 @@ class ApiConfigTest {
   }
 
   @Test
+  void identifiesFeaturesByAField() throws IOException {
+    for (String mapping :
+        List.of(
+            "{\"layers\": {\"stations\": {\"id\": \"title\"}}}",
+            "{\"layers\": {\"stations\": {\"id\": \"title\", \"fields\": {\"title\": \"navn\"}}}}",
+            "{\"layers\": {\"stations\": {\"id\": \"title\", \"collect\":"
+                + " {\"ident\": {\"from\": {\"navn\": \"title\"}}}}}}")) {
+      var config =
+          config(
+              "{\"sources\": [{\"location\": \"stations.gpkg\", \"mapping\": "
+                  + mapping
+                  + "}]}");
+      try (FeatureApi api = config.open()) {
+        String items = text(get(api, "/collections/stations/items", null));
+        assertTrue(items.contains("\"id\":\"stations\""), items);
+        String item = text(get(api, "/collections/stations/items/stations", null));
+        assertTrue(item.contains("/collections/stations/items/stations\""), item);
+        assertEquals(404, status(api, "/collections/stations/items/Stations"));
+        assertEquals(404, status(api, "/collections/stations/items/1"));
+        String schema = text(get(api, "/collections/stations/schema", null));
+        assertTrue(Json.parse(schema).toString().contains("\"type\":\"string\",\"readOnly\""), schema);
+      }
+    }
+    fails(
+        "[{\"location\": \"stations.gpkg\", \"mapping\": {\"layers\": {\"stations\":"
+            + " {\"id\": \"nope\"}}}}]",
+        "no field 'nope'");
+    fails(
+        "[{\"location\": \"stations.gpkg\", \"mapping\": {\"layers\": {\"stations\":"
+            + " {\"id\": \"title\", \"drop\": [\"title\"]}}}}]",
+        "is the id but is left out");
+  }
+
+  @Test
   void fillsInSettings() {
     var json =
         Json.parse(

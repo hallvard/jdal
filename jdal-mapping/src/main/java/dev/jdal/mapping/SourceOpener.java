@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLongArray;
@@ -27,7 +28,7 @@ final class SourceOpener implements Supplier<Dataset> {
   private static final System.Logger LOG = System.getLogger(SourceOpener.class.getName());
 
   /** A layer as the first opening saw it. */
-  private record Known(String name, FeatureType type) {}
+  private record Known(String name, FeatureType type, Optional<String> idField) {}
 
   /** What the first opening found: the layers per source, none for a source that was left out. */
   private record Found(List<List<Known>> layers, Driver driver) {}
@@ -87,7 +88,7 @@ final class SourceOpener implements Supplier<Dataset> {
                     layer.name()));
           }
           layers.add(layer);
-          seen.add(new Known(layer.name(), layer.type()));
+          seen.add(new Known(layer.name(), layer.type(), layer.idField()));
         }
         perSource.add(List.copyOf(seen));
       }
@@ -117,7 +118,9 @@ final class SourceOpener implements Supplier<Dataset> {
         Layer layer = opened == null ? null : find(opened.layers(), k.name());
         if (layer == null) {
           int source = i;
-          layer = new UnavailableLayer(k.name(), k.type(), () -> retry(source, k.name(), stale));
+          layer =
+              new UnavailableLayer(
+                  k.name(), k.type(), k.idField(), () -> retry(source, k.name(), stale));
         }
         layers.add(layer);
       }
