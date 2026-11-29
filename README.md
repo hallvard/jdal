@@ -32,6 +32,7 @@ assessment and [CONSTRAINTS.md](CONSTRAINTS.md) for the rules.
 | `jdal-server-oapif` | OGC API - Features server over any dataset, with area downloads as GeoPackage (`jdal serve`), configurable with several sources (`--config`) |
 | `jdal-server-oapif-jaxrs` | The same service as a Jakarta REST resource, e.g. for Quarkus |
 | `jdal-cli` | `jdal info|convert|serve|drivers` (aesh) |
+| `jdal-nadag-sample` | Sample: configuration of an OGC API - Features service over NGU's NADAG database |
 | `jdal-testkit` | `@Port` annotation and access to GDAL's `autotest` data |
 
 ## Build and test

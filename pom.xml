@@ -38,6 +38,7 @@
     <module>jdal-server-oapif</module>
     <module>jdal-server-oapif-jaxrs</module>
     <module>jdal-cli</module>
+    <module>jdal-nadag-sample</module>
   </modules>
 
   <properties>

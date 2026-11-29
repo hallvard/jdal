@@ -1,0 +1,102 @@
+{
+  "title": "NADAG (jdal)",
+  "crs": ["EPSG:25833"],
+  "connections": 2,
+  "downloadLimit": 20000,
+  "sources": [
+    {
+      "location": "${nadag.distribution.db.url}",
+      "options": {
+        "USER": "${nadag.distribution.db.user}",
+        "PASSWORD": "${nadag.distribution.db.password}",
+        "ACTIVE_SCHEMA": "grunnundersokelser"
+      },
+      "layers": ["geotekniskunders", "geotekniskborehull", "geotekniskborehullunders"],
+      "mapping": {
+        "datatypes": {
+          "Identifikasjon": ["lokalId", "navnerom", "versjonId"],
+          "EksternIdentifikasjon": [
+            "eksternId",
+            "eksternNavnerom",
+            "eksternVersjonId",
+            {"name": "eksternLeveringDato", "type": "DateTime"}
+          ],
+          "BorlengdeTilBerg": ["borlengdeKvalitet", {"name": "borlengdeTilBerg", "type": "Real"}]
+        },
+        "layers": {
+          "geotekniskunders": {
+            "geometry": "omrade",
+            "drop": ["objtype"],
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              },
+              "eksternIdentifikasjon": {
+                "type": "EksternIdentifikasjon",
+                "from": {
+                  "eksternId": "eksternid",
+                  "eksternNavnerom": "eksternnavnerom",
+                  "eksternVersjonId": "eksternversjonid",
+                  "eksternLeveringDato": "eksternleveringdato"
+                }
+              }
+            }
+          },
+          "geotekniskborehull": {
+            "geometry": "posisjon",
+            "drop": ["objtype"],
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              },
+              "eksternIdentifikasjon": {
+                "type": "EksternIdentifikasjon",
+                "from": {
+                  "eksternId": "eksternid",
+                  "eksternNavnerom": "eksternnavnerom",
+                  "eksternVersjonId": "eksternversjonid",
+                  "eksternLeveringDato": "eksternleveringdato"
+                }
+              },
+              "boretLengdeTilBerg": {
+                "type": "BorlengdeTilBerg",
+                "from": {
+                  "borlengdeKvalitet": "borlengdekvalitet",
+                  "borlengdeTilBerg": "borlengdetilberg"
+                }
+              }
+            }
+          },
+          "geotekniskborehullunders": {
+            "geometry": "posisjon",
+            "drop": ["objtype"],
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              },
+              "eksternIdentifikasjon": {
+                "type": "EksternIdentifikasjon",
+                "from": {
+                  "eksternId": "eksternid",
+                  "eksternNavnerom": "eksternnavnerom",
+                  "eksternVersjonId": "eksternversjonid",
+                  "eksternLeveringDato": "eksternleveringdato"
+                }
+              },
+              "boretLengdeTilBerg": {
+                "type": "BorlengdeTilBerg",
+                "from": {
+                  "borlengdeKvalitet": "borlengdekvalitet",
+                  "borlengdeTilBerg": "borlengdetilberg"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
