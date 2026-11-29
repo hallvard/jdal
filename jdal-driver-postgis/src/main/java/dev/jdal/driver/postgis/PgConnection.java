@@ -14,6 +14,25 @@ import java.util.Properties;
  */
 record PgConnection(String jdbcUrl, Properties properties, String schema) {
 
+  /**
+   * With GDAL's open options {@code USER}, {@code PASSWORD} and {@code ACTIVE_SCHEMA}, which win
+   * over the connection string.
+   */
+  PgConnection with(Map<String, String> options) {
+    Properties props = new Properties();
+    props.putAll(properties);
+    String active = schema;
+    for (var e : options.entrySet()) {
+      switch (e.getKey().toUpperCase(java.util.Locale.ROOT)) {
+        case "USER" -> props.setProperty("user", e.getValue());
+        case "PASSWORD" -> props.setProperty("password", e.getValue());
+        case "ACTIVE_SCHEMA" -> active = e.getValue();
+        default -> {}
+      }
+    }
+    return new PgConnection(jdbcUrl, props, active);
+  }
+
   static boolean isPgLocation(String s) {
     String l = s.stripLeading();
     return l.regionMatches(true, 0, "PG:", 0, 3)

@@ -7,6 +7,7 @@ import dev.jdal.feature.FieldSubType;
 import dev.jdal.feature.FieldType;
 import dev.jdal.geom.Dimension;
 import dev.jdal.geom.GeometryType;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /** Tests that need no database server. */
@@ -52,5 +53,16 @@ class PgUnitTest {
     assertEquals(Dimension.XYZ, PgTypes.dimension(3, "POINT"));
     assertEquals("my_layer_1", PgLayer.launder("My Layer-1"));
     assertEquals("_1abc", PgLayer.launder("1abc"));
+  }
+
+  @Test
+  void openOptionsGiveWhatAJdbcUrlLacks() {
+    PgConnection c =
+        PgConnection.parse("jdbc:postgresql://host:5432/db")
+            .with(Map.of("USER", "reader", "password", "p w=?&", "Active_Schema", "data"));
+    assertEquals("jdbc:postgresql://host:5432/db", c.jdbcUrl());
+    assertEquals("reader", c.properties().getProperty("user"));
+    assertEquals("p w=?&", c.properties().getProperty("password"));
+    assertEquals("data", c.schema());
   }
 }

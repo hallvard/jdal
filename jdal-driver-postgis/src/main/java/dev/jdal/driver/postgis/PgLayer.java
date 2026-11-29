@@ -74,6 +74,15 @@ final class PgLayer implements Layer {
 
   static PgLayer open(PgDataset ds, Connection conn, String schema, String table)
       throws SQLException {
+    return open(ds, conn, schema, table, null);
+  }
+
+  /**
+   * @param geometry the geometry column to use, or null for the first by name
+   */
+  private static PgLayer open(
+      PgDataset ds, Connection conn, String schema, String table, String geometry)
+      throws SQLException {
     String geomCol = null, geomTypeName = "GEOMETRY";
     int srid = 0, coordDim = 2;
     try (PreparedStatement ps =
@@ -83,7 +92,8 @@ final class PgLayer implements Layer {
       ps.setString(1, schema);
       ps.setString(2, table);
       try (ResultSet rs = ps.executeQuery()) {
-        if (rs.next()) {
+        while (geomCol == null && rs.next()) {
+          if (geometry != null && !rs.getString(1).equalsIgnoreCase(geometry)) continue;
           geomCol = rs.getString(1);
           coordDim = rs.getInt(2);
           srid = rs.getInt(3);
@@ -93,6 +103,9 @@ final class PgLayer implements Layer {
     } catch (SQLException e) {
       // PostGIS not installed: plain tables only
       if (!conn.getAutoCommit()) conn.rollback();
+    }
+    if (geometry != null && geomCol == null) {
+      throw new JdalException("Layer " + table + " has no geometry column " + geometry + " to use");
     }
     Key key = primaryKey(conn, schema, table);
     String fid = key.fid();
@@ -695,6 +708,17 @@ final class PgLayer implements Layer {
     if (fidColumn == null) return Layer.super.feature(fid);
     try (Stream<Feature> s = select(q(fidColumn) + " = ?", List.of(fid), -1)) {
       return s.findFirst();
+    }
+  }
+
+  @Override
+  public Layer withGeometry(String column) {
+    if (column.equalsIgnoreCase(geomColumn)) return this;
+    try {
+      return open(dataset, conn, schema, table, column);
+    } catch (SQLException e) {
+      dataset.rollbackQuietly();
+      throw new JdalException("Cannot read layer " + table + ": " + e.getMessage(), e);
     }
   }
 

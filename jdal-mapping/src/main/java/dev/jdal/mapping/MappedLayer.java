@@ -55,18 +55,21 @@ final class MappedLayer implements Layer {
   private record Slot(int source, List<String> path) {}
 
   MappedLayer(Layer source, Mapping config, Mapping.LayerMapping mapping) {
-    this.source = source;
+    this.source =
+        mapping == null || mapping.geometry() == null
+            ? source
+            : source.withGeometry(mapping.geometry());
     this.config = config;
     this.mapping = mapping;
-    this.name = mapping == null || mapping.name() == null ? source.name() : mapping.name();
+    this.name = mapping == null || mapping.name() == null ? this.source.name() : mapping.name();
     if (changesFields()) type(); // report unknown fields and clashes at once
     if (mapping != null && mapping.id() != null) idField();
-    else if (selectsFields() && source.idField().isPresent() && idField().isEmpty()) {
+    else if (selectsFields() && this.source.idField().isPresent() && idField().isEmpty()) {
       Diagnostics.warn(
           "Layer "
-              + source.name()
+              + this.source.name()
               + ": its id field "
-              + source.idField().get()
+              + this.source.idField().get()
               + " is left out, so features are identified by number");
     }
   }

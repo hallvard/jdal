@@ -66,6 +66,8 @@ import java.util.TreeSet;
  *
  * <p>They describe the data: values that are not among the codes are kept.
  *
+ * <p>{@code "geometry": "posisjon"} chooses among several geometry columns of a table.
+ *
  * <p>{@code "id": "lokalid"} names the field that identifies the features of a layer, e.g. in the
  * URLs of a server; see {@link dev.jdal.core.Layer#idField()}.
  *
@@ -121,6 +123,7 @@ public record Mapping(
    * @param codelists the codelist of source fields
    * @param id the source field whose value identifies a feature, or null to keep what the source
    *     says
+   * @param geometry the geometry column to use of a source layer that has several, or null
    */
   public record LayerMapping(
       String name,
@@ -131,7 +134,8 @@ public record Mapping(
       Map<String, String> nested,
       Map<String, Flatten> flatten,
       Map<String, String> codelists,
-      String id) {
+      String id,
+      String geometry) {
     public LayerMapping {
       codelists = ignoringCase(codelists);
       for (String field : codelists.keySet()) {
@@ -336,7 +340,8 @@ public record Mapping(
   private static LayerMapping layer(String source, JsonValue value) {
     String where = "layer '" + source + "'";
     JsonObject o = object(value, where);
-    only(o, where, "name", "fields", "keep", "drop", "collect", "nested", "flatten", "codelists", "id");
+    only(o, where, "name", "fields", "keep", "drop", "collect", "nested", "flatten", "codelists", "id",
+        "geometry");
     if (o.has("keep") && o.has("drop")) {
       throw error(where + " has either keep or drop, not both");
     }
@@ -355,7 +360,8 @@ public record Mapping(
         names(o, "nested", where),
         flatten(o, where),
         names(o, "codelists", where),
-        o.has("id") ? name(o.get("id"), where + ", id") : null);
+        o.has("id") ? name(o.get("id"), where + ", id") : null,
+        o.has("geometry") ? name(o.get("geometry"), where + ", geometry") : null);
   }
 
   /** Either a list of codes, or an object with the label of each code. */

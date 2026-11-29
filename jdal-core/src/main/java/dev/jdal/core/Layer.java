@@ -106,6 +106,19 @@ public interface Layer extends AutoCloseable {
     }
   }
 
+  /**
+   * This layer with another of the columns it has geometries in as its geometry, for stores that can
+   * hold several per feature. The default knows only the layer's own.
+   *
+   * @throws JdalException if there is no such geometry column
+   */
+  default Layer withGeometry(String column) {
+    if (type().geomFields().stream().limit(1).anyMatch(g -> g.name().equalsIgnoreCase(column))) {
+      return this;
+    }
+    throw new JdalException("Layer " + name() + " has no geometry column " + column + " to use");
+  }
+
   // -------------------------------------------------------------------- writing
 
   /**

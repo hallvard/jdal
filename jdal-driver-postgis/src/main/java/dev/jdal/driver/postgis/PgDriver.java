@@ -34,7 +34,7 @@ public final class PgDriver implements Driver {
 
   @Override
   public Dataset open(String location, boolean update, Map<String, String> options) {
-    return connect(location, update);
+    return connect(location, update, options);
   }
 
   /**
@@ -48,11 +48,11 @@ public final class PgDriver implements Driver {
 
   @Override
   public Dataset create(String location, Map<String, String> options) {
-    return connect(location, true);
+    return connect(location, true, options);
   }
 
-  private Dataset connect(String location, boolean update) {
-    PgConnection pc = PgConnection.parse(location);
+  private Dataset connect(String location, boolean update, Map<String, String> options) {
+    PgConnection pc = PgConnection.parse(location).with(options);
     try {
       Connection c = DriverManager.getConnection(pc.jdbcUrl(), pc.properties());
       return new PgDataset(this, location, c, pc.schema(), update);

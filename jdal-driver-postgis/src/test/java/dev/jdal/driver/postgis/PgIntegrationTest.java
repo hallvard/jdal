@@ -202,6 +202,39 @@ class PgIntegrationTest {
   }
 
   @Test
+  void aGeometryColumnCanBeChosen() {
+    String name = "jdal_it_two";
+    try (Dataset ds = Jdal.open(conn, true, Map.of())) {
+      ds.executeSql("DROP TABLE IF EXISTS " + name, "PostgreSQL");
+      ds.executeSql(
+          "CREATE TABLE " + name + " (lokalid text PRIMARY KEY, forlop geometry(LineString, 25833),"
+              + " posisjon geometry(Point, 25833))",
+          "PostgreSQL");
+      ds.executeSql(
+          "INSERT INTO " + name + " VALUES ('a', ST_GeomFromText('LINESTRING (0 0, 1 1)', 25833),"
+              + " ST_SetSRID(ST_MakePoint(5, 5), 25833))",
+          "PostgreSQL");
+    }
+    try (Dataset ds = Jdal.open(conn)) {
+      Layer first = ds.requireLayer(name);
+      assertEquals("forlop", first.type().geomFields().getFirst().name());
+      Layer chosen = first.withGeometry("POSISJON");
+      assertEquals(GeometryType.POINT, chosen.type().geomFields().getFirst().type());
+      assertEquals(Optional.of("lokalid"), chosen.idField());
+      assertEquals(1, chosen.count(Query.bbox(new Envelope(4, 4, 6, 6))));
+      assertEquals(0, first.count(Query.bbox(new Envelope(4, 4, 6, 6))));
+      assertEquals(
+          "POINT (5 5)",
+          chosen.featureByValue("lokalid", "a").orElseThrow().geometry().toWkt());
+      assertThrows(JdalException.class, () -> first.withGeometry("nope"));
+    } finally {
+      try (Dataset ds = Jdal.open(conn, true, Map.of())) {
+        ds.executeSql("DROP TABLE IF EXISTS " + name, "PostgreSQL");
+      }
+    }
+  }
+
+  @Test
   void preselectionDoesNotChangeTheResult() {
     String name = "jdal_it_filter";
     FeatureType t =
