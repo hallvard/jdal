@@ -1,7 +1,10 @@
 package dev.jdal.server.oapif;
 
 import dev.jdal.srs.SpatialReference;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -20,6 +23,8 @@ import java.util.Objects;
  * @param connections the most datasets open at once, and so requests reading at once, when the API
  *     opens them itself
  * @param concurrentDownloads the most downloads being written at once
+ * @param links the relations between collections: by collection, then by the name of the property
+ *     that items give the link in
  */
 public record ServerOptions(
     String host,
@@ -32,7 +37,8 @@ public record ServerOptions(
     List<SpatialReference> crs,
     long downloadLimit,
     int connections,
-    int concurrentDownloads) {
+    int concurrentDownloads,
+    Map<String, Map<String, LinkDefinition>> links) {
 
   public static final long DEFAULT_DOWNLOAD_LIMIT = 100_000;
   public static final int DEFAULT_CONNECTIONS = 8;
@@ -46,6 +52,9 @@ public record ServerOptions(
     Objects.requireNonNull(host, "host");
     Objects.requireNonNull(title, "title");
     layers = List.copyOf(layers);
+    var copy = new LinkedHashMap<String, Map<String, LinkDefinition>>();
+    links.forEach((k, v) -> copy.put(k, Collections.unmodifiableMap(new LinkedHashMap<>(v))));
+    links = Collections.unmodifiableMap(copy);
     crs = List.copyOf(crs);
     for (SpatialReference s : crs) {
       if (s.epsg() <= 0) throw new IllegalArgumentException("A served CRS needs an EPSG code: " + s);
@@ -64,7 +73,8 @@ public record ServerOptions(
         List.of(),
         DEFAULT_DOWNLOAD_LIMIT,
         DEFAULT_CONNECTIONS,
-        DEFAULT_CONCURRENT_DOWNLOADS);
+        DEFAULT_CONCURRENT_DOWNLOADS,
+        Map.of());
   }
 
   public ServerOptions withHost(String value) {
@@ -79,7 +89,7 @@ public record ServerOptions(
         crs,
         downloadLimit,
         connections,
-        concurrentDownloads);
+        concurrentDownloads, links);
   }
 
   public ServerOptions withPort(int value) {
@@ -94,7 +104,7 @@ public record ServerOptions(
         crs,
         downloadLimit,
         connections,
-        concurrentDownloads);
+        concurrentDownloads, links);
   }
 
   public ServerOptions withBaseUrl(String value) {
@@ -109,7 +119,7 @@ public record ServerOptions(
         crs,
         downloadLimit,
         connections,
-        concurrentDownloads);
+        concurrentDownloads, links);
   }
 
   public ServerOptions withCors(boolean value) {
@@ -124,7 +134,7 @@ public record ServerOptions(
         crs,
         downloadLimit,
         connections,
-        concurrentDownloads);
+        concurrentDownloads, links);
   }
 
   public ServerOptions withSourceSrs(SpatialReference value) {
@@ -139,7 +149,7 @@ public record ServerOptions(
         crs,
         downloadLimit,
         connections,
-        concurrentDownloads);
+        concurrentDownloads, links);
   }
 
   public ServerOptions withLayers(List<String> value) {
@@ -154,7 +164,7 @@ public record ServerOptions(
         crs,
         downloadLimit,
         connections,
-        concurrentDownloads);
+        concurrentDownloads, links);
   }
 
   public ServerOptions withTitle(String value) {
@@ -169,7 +179,7 @@ public record ServerOptions(
         crs,
         downloadLimit,
         connections,
-        concurrentDownloads);
+        concurrentDownloads, links);
   }
 
   public ServerOptions withCrs(List<SpatialReference> value) {
@@ -184,7 +194,7 @@ public record ServerOptions(
         value,
         downloadLimit,
         connections,
-        concurrentDownloads);
+        concurrentDownloads, links);
   }
 
   public ServerOptions withDownloadLimit(long value) {
@@ -199,17 +209,33 @@ public record ServerOptions(
         crs,
         value,
         connections,
-        concurrentDownloads);
+        concurrentDownloads, links);
   }
 
   public ServerOptions withConnections(int value) {
     return new ServerOptions(
         host, port, baseUrl, cors, sourceSrs, layers, title, crs, downloadLimit, value,
-        concurrentDownloads);
+        concurrentDownloads, links);
   }
 
   public ServerOptions withConcurrentDownloads(int value) {
     return new ServerOptions(
-        host, port, baseUrl, cors, sourceSrs, layers, title, crs, downloadLimit, connections, value);
+        host, port, baseUrl, cors, sourceSrs, layers, title, crs, downloadLimit, connections, value, links);
+  }
+
+  public ServerOptions withLinks(Map<String, Map<String, LinkDefinition>> value) {
+    return new ServerOptions(
+        host,
+        port,
+        baseUrl,
+        cors,
+        sourceSrs,
+        layers,
+        title,
+        crs,
+        downloadLimit,
+        connections,
+        concurrentDownloads,
+        value);
   }
 }

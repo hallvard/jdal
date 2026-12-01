@@ -13,7 +13,9 @@ import dev.jdal.srs.SpatialReference;
 import dev.jdal.vsi.Vsi;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -28,8 +30,18 @@ import java.util.Set;
  * </pre>
  *
  * Only {@code sources} is required. The other members are {@code title}, {@code baseUrl}, {@code
- * crs}, {@code downloadLimit}, {@code connections} and {@code concurrentDownloads}, as in {@link
- * ServerOptions}. The same file serves locally ({@code jdal serve --config}) and in an application:
+ * crs}, {@code downloadLimit}, {@code connections}, {@code concurrentDownloads} and {@code links}, as
+ * in {@link ServerOptions}. Links are given by collection and name, each as a {@link
+ * LinkDefinition}:
+ *
+ * <pre>
+ * "links": {"areas": {"holes": {"to": "holes", "through": {"table": "pairs", "from": "area",
+ *                                                         "to": "hole"}},
+ *                     "documents": {"to": "documents", "inverseField": "area"}},
+ *           "surveys": {"hole": {"to": "holes", "field": "hole"}}}
+ * </pre>
+ *
+ * The same file serves locally ({@code jdal serve --config}) and in an application:
  *
  * <pre>{@code
  * FeatureApi api = ApiConfig.read("api.json").open();
@@ -48,7 +60,8 @@ public record ApiConfig(Sources sources, ServerOptions options) {
           "crs",
           "downloadLimit",
           "connections",
-          "concurrentDownloads");
+          "concurrentDownloads",
+          "links");
 
   /**
    * Reads a configuration file (any path that the virtual file system reads). Relative file names in
@@ -106,10 +119,67 @@ public record ApiConfig(Sources sources, ServerOptions options) {
             options.withConcurrentDownloads(
                 (int) number(o, "concurrentDownloads", Integer.MAX_VALUE));
       }
+      if (o.has("links")) options = options.withLinks(links(o.get("links")));
     } catch (IllegalArgumentException e) {
       throw error(e.getMessage());
     }
     return new ApiConfig(Sources.parse(o.get("sources"), directory), options);
+  }
+
+  private static Map<String, Map<String, LinkDefinition>> links(JsonValue value) {
+    var out = new LinkedHashMap<String, Map<String, LinkDefinition>>();
+    object(value, "links")
+        .members()
+        .forEach(
+            (collection, all) -> {
+              var links = new LinkedHashMap<String, LinkDefinition>();
+              object(all, "the links of " + collection)
+                  .members()
+                  .forEach(
+                      (name, link) ->
+                          links.put(name, link(link, "link " + name + " of " + collection)));
+              out.put(collection, links);
+            });
+    return out;
+  }
+
+  private static LinkDefinition link(JsonValue value, String where) {
+    JsonObject o = object(value, where);
+    known(o, where, "to", "field", "inverseField", "through", "title");
+    LinkDefinition.Through through = null;
+    if (o.has("through")) {
+      String at = where + ", through";
+      JsonObject t = object(o.get("through"), at);
+      known(t, at, "table", "from", "to");
+      through =
+          new LinkDefinition.Through(
+              text(t.get("table"), at + ", table"),
+              text(t.get("from"), at + ", from"),
+              text(t.get("to"), at + ", to"));
+    }
+    try {
+      return new LinkDefinition(
+          text(o.get("to"), where + ", to"),
+          o.has("field") ? text(o.get("field"), where + ", field") : null,
+          o.has("inverseField") ? text(o.get("inverseField"), where + ", inverseField") : null,
+          through,
+          o.has("title") ? text(o.get("title"), where + ", title") : null);
+    } catch (IllegalArgumentException e) {
+      throw error(where + ": " + e.getMessage());
+    }
+  }
+
+  private static JsonObject object(JsonValue value, String where) {
+    if (value instanceof JsonObject o) return o;
+    throw error(where + " must be an object");
+  }
+
+  private static void known(JsonObject o, String where, String... members) {
+    for (String member : o.members().keySet()) {
+      if (!List.of(members).contains(member)) {
+        throw error("unknown member '" + member + "' in " + where);
+      }
+    }
   }
 
   private static String text(JsonValue value, String name) {

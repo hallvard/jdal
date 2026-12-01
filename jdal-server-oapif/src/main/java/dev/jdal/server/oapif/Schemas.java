@@ -70,6 +70,20 @@ final class Schemas {
       }
     }
 
+    for (Links.Link link : c.links()) {
+      Map<String, Object> schema =
+          ordered(
+              "title", link.name(),
+              "type", "object",
+              "readOnly", true,
+              "properties",
+                  ordered(
+                      "title", ordered("type", "string"),
+                      "href", ordered("type", "string", "format", "uri")),
+              "x-ogc-propertySeq", sequence++);
+      properties.put(link.name(), schema);
+    }
+
     var out = new LinkedHashMap<String, Object>();
     out.put("$schema", "https://json-schema.org/draft/2020-12/schema");
     out.put("$id", url);

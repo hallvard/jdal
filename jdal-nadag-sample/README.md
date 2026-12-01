@@ -40,15 +40,30 @@ A read only database user is enough.
 | `geotekniskunders` | `geotekniskunders` | `omrade` |
 | `geotekniskborehull` | `geotekniskborehull` | `posisjon` |
 | `geotekniskborehullunders` | `geotekniskborehullunders` | `posisjon` |
+| `geotekniskfeltunders` | `geotekniskfeltunders` | `posisjon` |
+| `geoteknisktolketpunkt` | `geoteknisktolketpunkt` | `posisjon` |
+| `geotekniskdokument` | `geotekniskdokument` | none |
 
-Features are identified by `lokalid`.
+Features are identified by `lokalid`, documents by `objid`.
+
+Links have the names of the model's relations, between these collections. Investigations and
+boreholes are linked through the table `undersomr_underspkt`, which is not served:
+
+    http://localhost:8080/collections/geotekniskborehull/items?undersOmr=<investigation lokalid>
+    http://localhost:8080/collections/geotekniskunders/items?undersPkt=<borehole lokalid>
+
+The current service instead follows investigation to boreholes by `opprinneligGeotekniskUndersID`,
+which does not agree with the table for all boreholes.
 
 Differences from the current service:
 
-- only three of its collections;
+- only six of its collections;
 - properties have the column names (`borenr`), not the model names (`boreNr`);
 - `kvalitet` is not collected into an object;
-- no links between features (`harDokument`, `harTolkning`, `harUndersøkelse`);
+- a link is an object (`"harDokument": {"title": ..., "href": ...}`), not two properties
+  (`harDokument.title`, `harDokument.href`), as other nested values;
+- boreholes link back to their investigation (`undersOmr`);
+- no links to collections that are not served (`harObservasjon`, `metode`, `harTolketLag`);
 - empty properties are written as `null`, not left out;
 - the other geometries (`sammensattomrade`, `borehullforlop`) are left out;
 - no titles or descriptions of collections and properties.

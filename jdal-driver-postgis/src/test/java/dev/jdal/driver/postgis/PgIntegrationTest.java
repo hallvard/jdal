@@ -140,6 +140,18 @@ class PgIntegrationTest {
       assertEquals(1, l.count(Query.ALL.withValues(Map.of("u", u))));
       assertEquals(0, l.count(Query.ALL.withValues(Map.of("u", u.toUpperCase()))));
       assertEquals(0, l.count(Query.ALL.withValues(Map.of("u", "nonsense"))));
+      // any of several values
+      assertEquals(1, l.count(Query.ALL.withAnyOf(Map.of("u", List.of(u, "nonsense")))));
+      assertEquals(
+          1, l.count(Query.ALL.withAnyOf(Map.of("u", List.of(u, java.util.UUID.randomUUID() + "")))));
+      assertEquals(0, l.count(Query.ALL.withAnyOf(Map.of("u", List.<String>of()))));
+      assertEquals(0, l.count(Query.ALL.withAnyOf(Map.of("fk", List.<String>of()))));
+      var many = new ArrayList<String>(List.of("A", "a"));
+      for (int i = 0; i < 5000; i++) many.add("none " + i);
+      assertEquals(
+          l.count(Query.ALL.withValues(Map.of("fk", "A")))
+              + l.count(Query.ALL.withValues(Map.of("fk", "a"))),
+          l.count(Query.ALL.withAnyOf(Map.of("fk", many))));
       // together with other conditions, which the database only preselects with
       assertEquals(2, l.count(a.withWhere("n > 1")));
       assertEquals(

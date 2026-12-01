@@ -68,6 +68,8 @@ final class Api {
             ? dataset.layers()
             : options.layers().stream().map(dataset::requireLayer).toList();
     for (Layer layer : layers) {
+      // a table that only pairs ids is no collection
+      if (pairsIds(layer.name())) continue;
       try {
         Collection c = collection(layer);
         collections.put(c.id(), c);
@@ -76,6 +78,13 @@ final class Api {
       }
     }
     if (collections.isEmpty()) throw new JdalException("No layer can be served");
+    Links.resolve(dataset, options.links(), collections);
+  }
+
+  private boolean pairsIds(String layer) {
+    return options.links().values().stream()
+        .flatMap(links -> links.values().stream())
+        .anyMatch(l -> l.through() != null && l.through().table().equalsIgnoreCase(layer));
   }
 
   private Collection collection(Layer layer) {
@@ -259,6 +268,11 @@ final class Api {
     for (FieldDefn field : c.queryables()) {
       properties.put(field.name(), Schemas.property(field, field.name()));
     }
+    for (Links.Link link : c.links()) {
+      if (link.parameter()) {
+        properties.put(link.name(), Map.of("title", link.name(), "type", "string"));
+      }
+    }
     // the geometry is queried with bbox; the schema describes it by format only, without a type
     if (c.hasGeometry()) {
       GeomFieldDefn g = c.layer().type().geomFields().getFirst();
@@ -384,6 +398,9 @@ final class Api {
     for (FieldDefn field : c.queryables()) {
       parameters.add(query(field.name(), Map.of("type", Schemas.type(field))));
     }
+    for (Links.Link link : c.links()) {
+      if (link.parameter()) parameters.add(query(link.name(), Map.of("type", "string")));
+    }
     return operation("Features of " + c.id(), parameters.toArray());
   }
 
@@ -415,8 +432,14 @@ final class Api {
   private Response items(
       Collection c, Map<String, String> params, String rawQuery, String base) {
     Map<String, String> properties = new LinkedHashMap<>();
+    Map<Links.Link, String> followed = new LinkedHashMap<>();
     for (var p : params.entrySet()) {
       if (ITEMS_PARAMETERS.contains(p.getKey())) continue;
+      Optional<Links.Link> link = c.linkParameter(p.getKey());
+      if (link.isPresent()) {
+        followed.put(link.get(), p.getValue());
+        continue;
+      }
       if (c.queryable(p.getKey()).isEmpty()) {
         throw ApiException.badParameter("Unknown parameter: " + p.getKey());
       }
@@ -438,6 +461,10 @@ final class Api {
     if (bbox != null) query = bbox(c, query, bbox, bboxCrs);
     // texts must match exactly; the attribute filter above is for sources that preselect with it
     query = query.withValues(PropertyFilter.texts(c.layer().type(), properties));
+    for (var link : followed.entrySet()) {
+      String id = c.layer().idField().orElseThrow();
+      query = query.withAnyOf(Map.of(id, link.getKey().related(link.getValue())));
+    }
 
     // one feature more than asked for tells whether there is a next page
     List<Feature> page;
@@ -458,7 +485,7 @@ final class Api {
           link(pageUrl(url, params, limit, Math.max(0, offset - limit)), "prev", Response.GEOJSON));
     }
     List<JsonValue> features = new ArrayList<>(page.size());
-    for (Feature f : page) features.add(encode(c, f, crs));
+    for (Feature f : page) features.add(encode(c, f, crs, base));
     return new Response(
         200,
         Response.GEOJSON,
@@ -479,7 +506,7 @@ final class Api {
     Feature f = find(c, id).orElseThrow(() -> ApiException.notFound("No feature " + id));
     String url = collectionUrl(c, base);
     JsonObject.Builder o = JsonObject.builder();
-    encode(c, f, crs).members().forEach(o::put);
+    encode(c, f, crs, base).members().forEach(o::put);
     o.put(
         "links",
         array(
@@ -506,7 +533,7 @@ final class Api {
         .orElseThrow(() -> ApiException.badParameter("Unsupported " + name + ": " + uri));
   }
 
-  private static JsonObject encode(Collection c, Feature f, Crs crs) {
+  private static JsonObject encode(Collection c, Feature f, Crs crs, String base) {
     Geometry g;
     try {
       g = c.geometry(f, crs);
@@ -520,12 +547,50 @@ final class Api {
     Feature out = g == f.geometry() ? f : f.withGeometry(g);
     JsonObject json = GeoJson.feature(out);
     Optional<String> field = c.layer().idField();
-    if (field.isEmpty()) return json;
-    Object value = out.get(out.type().requireFieldIndex(field.get()));
+    if (field.isEmpty() && c.links().isEmpty()) return json;
+    Object id = field.map(name -> out.get(out.type().requireFieldIndex(name))).orElse(null);
     var members = new LinkedHashMap<>(json.members());
-    if (value == null) members.remove("id");
-    else members.put("id", value instanceof Number n ? Json.of(n) : Json.of(value.toString()));
+    if (field.isPresent()) {
+      if (id == null) members.remove("id");
+      else members.put("id", id instanceof Number n ? Json.of(n) : Json.of(id.toString()));
+    } else if (out.hasFid()) {
+      id = out.fid();
+    }
+    if (!c.links().isEmpty()) members.put("properties", links(c, out, id, members, base));
     return new JsonObject(members);
+  }
+
+  /** The properties of a feature, with its links after them. */
+  private static JsonObject links(
+      Collection c, Feature f, Object id, Map<String, JsonValue> members, String base) {
+    var properties = new LinkedHashMap<String, JsonValue>();
+    if (members.get("properties") instanceof JsonObject o) properties.putAll(o.members());
+    for (Links.Link link : c.links()) {
+      LinkDefinition definition = link.definition();
+      Object value =
+          definition.field() == null
+              ? id
+              : f.get(f.type().requireFieldIndex(definition.field()));
+      if (value == null) continue;
+      String items = collectionUrl(link.target(), base) + "/items";
+      String href;
+      if (definition.field() != null) {
+        href = items + "/" + encodeSegment(value.toString());
+      } else {
+        String parameter =
+            definition.inverseField() != null
+                ? link.target().queryable(definition.inverseField()).orElseThrow().name()
+                : Links.back(c, link);
+        href = items + "?" + encodeSegment(parameter) + "=" + encodeSegment(value.toString());
+      }
+      String title = definition.title();
+      if (title == null) {
+        title = definition.field() != null ? value.toString() : link.target().id();
+      }
+      properties.put(
+          link.name(), JsonObject.builder().put("title", title).put("href", href).build());
+    }
+    return new JsonObject(properties);
   }
 
   private static ApiException outside(Crs crs) {

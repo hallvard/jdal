@@ -11,7 +11,15 @@
         "PASSWORD": "${nadag.distribution.db.password}",
         "ACTIVE_SCHEMA": "grunnundersokelser"
       },
-      "layers": ["geotekniskunders", "geotekniskborehull", "geotekniskborehullunders"],
+      "layers": [
+        "geotekniskunders",
+        "geotekniskborehull",
+        "geotekniskborehullunders",
+        "geotekniskfeltunders",
+        "geoteknisktolketpunkt",
+        "geotekniskdokument",
+        "undersomr_underspkt"
+      ],
       "mapping": {
         "datatypes": {
           "Identifikasjon": ["lokalId", "navnerom", "versjonId"],
@@ -94,9 +102,88 @@
                 }
               }
             }
+          },
+          "geotekniskfeltunders": {
+            "drop": ["objtype"],
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              },
+              "eksternIdentifikasjon": {
+                "type": "EksternIdentifikasjon",
+                "from": {
+                  "eksternId": "eksternid",
+                  "eksternNavnerom": "eksternnavnerom",
+                  "eksternVersjonId": "eksternversjonid",
+                  "eksternLeveringDato": "eksternleveringdato"
+                }
+              }
+            }
+          },
+          "geoteknisktolketpunkt": {
+            "drop": ["objtype"],
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "geotekniskdokument": {
+            "drop": ["objtype"],
+            "collect": {
+              "eksternIdentifikasjon": {
+                "type": "EksternIdentifikasjon",
+                "from": {
+                  "eksternId": "eksternid",
+                  "eksternNavnerom": "eksternnavnerom",
+                  "eksternVersjonId": "eksternversjonid",
+                  "eksternLeveringDato": "eksternleveringdato"
+                }
+              }
+            }
           }
         }
       }
     }
-  ]
+  ],
+  "links": {
+    "geotekniskunders": {
+      "undersPkt": {
+        "to": "geotekniskborehull",
+        "through": {"table": "undersomr_underspkt", "from": "undersomr_fk", "to": "underspkt_fk"}
+      },
+      "feltUnders": {"to": "geotekniskfeltunders", "inverseField": "tilhorergu_fk"},
+      "harTolkning": {"to": "geoteknisktolketpunkt", "inverseField": "tilhorergu_fk"},
+      "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorergu_fk"}
+    },
+    "geotekniskborehull": {
+      "undersOmr": {
+        "to": "geotekniskunders",
+        "through": {"table": "undersomr_underspkt", "from": "underspkt_fk", "to": "undersomr_fk"}
+      },
+      "harUndersøkelse": {"to": "geotekniskborehullunders", "inverseField": "underspkt_fk"},
+      "harTolkning": {"to": "geoteknisktolketpunkt", "inverseField": "tilhorergb_fk"},
+      "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorergb_fk"}
+    },
+    "geotekniskborehullunders": {
+      "undersPkt": {"to": "geotekniskborehull", "field": "underspkt_fk"},
+      "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorergbu_fk"}
+    },
+    "geotekniskfeltunders": {
+      "tilhørerGU": {"to": "geotekniskunders", "field": "tilhorergu_fk"},
+      "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorerfeltunders_fk"}
+    },
+    "geoteknisktolketpunkt": {
+      "tilhørerGU": {"to": "geotekniskunders", "field": "tilhorergu_fk"},
+      "tilhørerGB": {"to": "geotekniskborehull", "field": "tilhorergb_fk"}
+    },
+    "geotekniskdokument": {
+      "tilhørerFeltUnders": {"to": "geotekniskfeltunders", "field": "tilhorerfeltunders_fk"},
+      "tilhørerGU": {"to": "geotekniskunders", "field": "tilhorergu_fk"},
+      "tilhørerGB": {"to": "geotekniskborehull", "field": "tilhorergb_fk"},
+      "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "tilhorergbu_fk"}
+    }
+  }
 }

@@ -405,7 +405,7 @@ final class MappedLayer implements Layer {
     Predicate<Feature> whole = f -> filter.test(map(f));
     if (!(filter instanceof ValueFilter v)) return q.withFilter(whole);
     // the source gets the values by its names, so that it can look them up
-    var values = new LinkedHashMap<String, String>();
+    var values = new LinkedHashMap<String, Set<String>>();
     boolean all = true;
     for (var e : v.values().entrySet()) {
       int k = type().requireFieldIndex(e.getKey());

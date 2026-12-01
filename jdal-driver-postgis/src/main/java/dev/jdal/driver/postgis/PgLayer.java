@@ -471,17 +471,34 @@ final class PgLayer implements Layer {
     boolean complete = true;
     for (var e : filter.values().entrySet()) {
       int i = type.requireFieldIndex(e.getKey());
-      String udt = pgTypes.get(i), value = e.getValue(), column = q(fieldColumns.get(i));
+      String udt = pgTypes.get(i), column = q(fieldColumns.get(i));
       if (!udt.equals("text") && !udt.equals("varchar") && !udt.equals("uuid")) {
         complete = false;
-      } else if (value.indexOf(0) >= 0 || udt.equals("uuid") && !isUuid(value)) {
-        out.conditions().add("FALSE"); // no value of the column is written so
+        continue;
+      }
+      boolean uuid = udt.equals("uuid");
+      // other texts are not values that the column can have
+      List<String> wanted =
+          e.getValue().stream().filter(v -> v.indexOf(0) < 0 && (!uuid || isUuid(v))).toList();
+      if (wanted.isEmpty()) {
+        out.conditions().add("FALSE");
+      } else if (wanted.size() == 1) {
+        out.conditions().add(column + (uuid ? " = ?::uuid" : " = ?"));
+        out.parameters().add(wanted.getFirst());
       } else {
-        out.conditions().add(column + (udt.equals("uuid") ? " = ?::uuid" : " = ?"));
-        out.parameters().add(value);
+        out.conditions().add(column + (uuid ? " = ANY(?::uuid[])" : " = ANY(?)"));
+        out.parameters().add(textArray(wanted));
       }
     }
     return new Values(out.conditions(), out.parameters(), complete);
+  }
+
+  private java.sql.Array textArray(List<String> values) {
+    try {
+      return conn.createArrayOf("text", values.toArray());
+    } catch (SQLException e) {
+      throw new JdalException("Query failed: " + e.getMessage(), e);
+    }
   }
 
   /** Whether the text is a UUID as the database writes it. */

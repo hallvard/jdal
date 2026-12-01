@@ -170,7 +170,7 @@ one dataset is yours and requests take turns reading it.
 - Relative file names start from the configuration file's directory.
 - Two layers with the same name are an error: rename one with a mapping.
 - Besides `sources`: `title`, `crs`, `baseUrl`, `downloadLimit`, `connections`,
-  `concurrentDownloads`. `--title`, `--crs`, `--base-url`, `--download-limit` and `--connections`
+  `concurrentDownloads` and `links` (below). `--title`, `--crs`, `--base-url`, `--download-limit` and `--connections`
   win over the file; `--port`, `--host` and `--cors` are only on the command line. `SRC`, `--oo`,
   `--mapping` and `--a_srs` cannot be combined with `--config`.
 - `/download` covers these layers, in one file.
@@ -190,6 +190,37 @@ services. The data's CRS cannot be overridden per source (an Excel source has th
 
 From Java: `ApiConfig.read("api.json").open()` gives a `FeatureApi`; `ApiConfig.parse(json)` takes
 the text, with relative names from the current directory.
+
+#### Links between collections
+
+`links`, by collection and then by the name of the property, relates features:
+
+```json
+"links": {
+  "areas": {"holes": {"to": "holes",
+                      "through": {"table": "pairs", "from": "area", "to": "hole"}},
+            "documents": {"to": "documents", "inverseField": "area"}},
+  "holes": {"areas": {"to": "areas",
+                      "through": {"table": "pairs", "from": "hole", "to": "area"}}},
+  "surveys": {"hole": {"to": "holes", "field": "hole"}}
+}
+```
+
+Each link has `to` (the other collection) and one of:
+
+- `field`: a field here holds the other feature's id. The link is `holes/items/{value}`, and is left
+  out when the field is empty.
+- `inverseField`: a field there holds this feature's id. The link is `documents/items?area={id}`.
+- `through`: a table pairs the ids (`from` is the column with this feature's id, `to` the other's).
+  The link is `holes/items?areas={id}`: the parameter has the name of the link back, which `holes`
+  must declare through the same table. The table must be among the sources' `layers`; it is not
+  served. This kind needs an id field (a text key, or `id` in a mapping).
+
+Items give a link as a property, `"holes": {"title": "holes", "href": "..."}`; `title` in the
+definition replaces the title. Links to many are given without looking whether anything is there.
+Names are those the API serves (after mappings); the columns of a `through` table are the table's.
+A link to a collection or table that is not there is left out with a warning; an unknown field is
+an error. `/download` has no links.
 
 ### In your own web application
 

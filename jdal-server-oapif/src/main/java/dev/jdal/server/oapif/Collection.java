@@ -38,6 +38,7 @@ final class Collection {
   private final SpatialReference srs;
 
   private final Map<String, Crs> supported = new LinkedHashMap<>();
+  private List<Links.Link> links = List.of();
   private Crs storage;
   private final Map<String, Optional<Envelope>> extents; // by collection id
 
@@ -74,6 +75,22 @@ final class Collection {
 
   String id() {
     return id;
+  }
+
+  List<Links.Link> links() {
+    return links;
+  }
+
+  /** Set once, when all collections are there. */
+  void links(List<Links.Link> value) {
+    links = value;
+  }
+
+  /** The link that items take as a parameter of this name, ignoring case. */
+  Optional<Links.Link> linkParameter(String name) {
+    return links.stream()
+        .filter(l -> l.parameter() && l.name().equalsIgnoreCase(name))
+        .findFirst();
   }
 
   Layer layer() {

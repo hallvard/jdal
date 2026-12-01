@@ -3,6 +3,10 @@ package dev.jdal.core;
 import dev.jdal.feature.Feature;
 import dev.jdal.geom.Envelope;
 import dev.jdal.geom.Geometry;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -101,8 +105,33 @@ public record Query(
    * Also demands that these text fields have exactly these values (see {@link ValueFilter}); the
    * filter there is stays. Replacing the filter afterwards drops them.
    */
-  public Query withValues(java.util.Map<String, String> values) {
-    return values.isEmpty() ? this : withFilter(new ValueFilter(values, filter));
+  public Query withValues(Map<String, String> values) {
+    var sets = new LinkedHashMap<String, Set<String>>();
+    values.forEach((field, value) -> sets.put(field, Set.of(value)));
+    return withAnyOf(sets);
+  }
+
+  /**
+   * Also demands that each of these text fields has exactly one of its values, as {@link
+   * #withValues}. A field that already has values keeps those that are in both.
+   */
+  public Query withAnyOf(Map<String, ? extends java.util.Collection<String>> values) {
+    if (values.isEmpty()) return this;
+    ValueFilter old = filter instanceof ValueFilter v ? v : null;
+    var all = new LinkedHashMap<String, Set<String>>();
+    if (old != null) all.putAll(old.values());
+    values.forEach(
+        (field, wanted) -> {
+          var set = new LinkedHashSet<String>(wanted);
+          if (all.containsKey(field)) set.retainAll(all.get(field));
+          all.put(field, set);
+        });
+    var next = new ValueFilter(all, old != null ? old.rest() : filter);
+    Query out = withFilter(next);
+    // an attribute filter that the old values demanded more strictly is replaced by what the new
+    // ones say, so that it is still known to say nothing more
+    if (old == null || where == null || !where.equals(old.where())) return out;
+    return out.withWhere(next.where().isEmpty() ? null : next.where());
   }
 
   /** This query without an attribute filter that its {@link ValueFilter} demands more strictly. */

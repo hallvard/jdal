@@ -93,7 +93,8 @@ class ValuePushdownTest {
 
   /** A query as the server makes it: the values, and a filter that ignores case. */
   private static Query asked(Map<String, String> values) {
-    return Query.sql(new ValueFilter(values, null).where()).withValues(values);
+    var filter = (ValueFilter) Query.ALL.withValues(values).filter();
+    return Query.sql(filter.where()).withValues(values);
   }
 
   @Test
@@ -106,7 +107,7 @@ class ValuePushdownTest {
     Query got = spy.queries.getLast();
     assertNull(got.where(), "the values say it all");
     var values = (ValueFilter) got.filter();
-    assertEquals(Map.of("vnavn", "storgata"), values.values());
+    assertEquals(Map.of("vnavn", Set.of("storgata")), values.values());
     assertNull(values.rest(), "so that the source can limit and count");
   }
 
@@ -117,6 +118,7 @@ class ValuePushdownTest {
         mapped(spy, "{\"collect\": {\"id\": {\"from\": {\"navn\": \"vnavn\", \"rom\": \"ns\"}}}}");
     assertEquals(1, layer.count(asked(Map.of("id.navn", "Storgata"))));
     assertEquals(
-        Map.of("vnavn", "Storgata"), ((ValueFilter) spy.queries.getLast().filter()).values());
+        Map.of("vnavn", Set.of("Storgata")),
+        ((ValueFilter) spy.queries.getLast().filter()).values());
   }
 }

@@ -410,6 +410,8 @@ final class GpkgLayer implements Layer {
         : Layer.super.features(query, offset);
   }
 
+  private static final int MAX_VALUES = 30_000;
+
   /**
    * The rows that may match the query, as far as SQLite can tell from the spatial index and the
    * columns; all rows if it cannot.
@@ -429,9 +431,17 @@ final class GpkgLayer implements Layer {
       if (query.filter() instanceof ValueFilter v) {
         for (var e : v.values().entrySet()) {
           int i = type.requireFieldIndex(e.getKey());
-          if (type.fields().get(i).type() == FieldType.STRING) {
-            conditions.add(q(fieldColumns.get(i)) + " = ?");
-            parameters.add(e.getValue());
+          // SQLite limits the number of parameters: very many values are only tested here
+          if (type.fields().get(i).type() == FieldType.STRING
+              && e.getValue().size() <= MAX_VALUES) {
+            conditions.add(
+                e.getValue().isEmpty()
+                    ? "0"
+                    : q(fieldColumns.get(i))
+                        + " IN ("
+                        + String.join(",", Collections.nCopies(e.getValue().size(), "?"))
+                        + ")");
+            parameters.addAll(e.getValue());
           }
         }
       }
