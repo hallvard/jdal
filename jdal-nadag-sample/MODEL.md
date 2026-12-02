@@ -1,14 +1,20 @@
 # From the GeoForge model to the database and the API
 
-The rules a translator will follow, and what they give when applied to the NADAG model
-(`geoforge-dsl` commit `d413cb2`) and compared with `nadag-distribusjonsdb.sql`. The rules are
-generic; the tags and findings are about NADAG.
+The rules that the translator (`jdal geoforge`, module `jdal-geoforge`) follows, and what they give
+when applied to the NADAG model and compared with `nadag-distribusjonsdb.sql`. The rules are
+generic; the tags and findings are about NADAG. `Binder` in the module is where the rules are.
 
 ## Input
 
-The translator reads the `.geoforge.json` of a root model and of the models it imports. For NADAG
-the root is `nadag.geoforge`, which does not import the lab model, so lab types are left out.
-The JSON files must be regenerated and committed together with changes to the `.geoforge` files.
+The translator reads the `.geoforge.json` of a root model and of the files its references name
+(`sourceFile`). The JSON files must be regenerated and committed together with changes to the
+`.geoforge` files. A type has the tags of its package, unless it sets them itself.
+
+The NADAG model refers to the lab model, whose tables are not in the distribution database.
+`nadag.template.json` limits the types with patterns on qualified names: `include.root-types` is
+`no.ngu.nadag.**` (the types that become collections) and `exclude.types` is `no.ngu.nadag.lab.**`
+(types the service does not use at all, so there are no links to them either). `*` matches within
+a package, `**` across packages. A tag `-oapif.collection` on a type or package works as well.
 
 ## Database rules
 
@@ -24,6 +30,9 @@ The JSON files must be regenerated and committed together with changes to the `.
 | `child` and `parent` pair, many to many | Table `<parent property>_<child property>`, with `<each>_fk` |
 | Every table | A column `objtype`, which the API leaves out |
 
+The foreign key of a datatype with many values is `<owner type>_fk`, or the tag on the property
+that has them.
+
 A `child` property of type T is paired with the `parent` property in T whose type is the owner.
 
 ## API rules
@@ -38,6 +47,8 @@ A `child` property of type T is paired with the `parent` property in T whose typ
 | First geometry property | The collection's geometry; the others are left out |
 | `child` and `parent` properties | Links with the properties' names |
 | Description | Description of collection or property (text before `<engelsk>`) |
+| Type name | Title of the collection |
+| Datatype with its own table | Links both ways: from the owner by the property's name, back by the owner type's name |
 
 ## Result of the comparison
 

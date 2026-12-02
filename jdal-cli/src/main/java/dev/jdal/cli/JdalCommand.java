@@ -5,7 +5,7 @@ import org.aesh.command.CommandDefinition;
 import org.aesh.command.CommandResult;
 import org.aesh.command.invocation.CommandInvocation;
 
-/** Root command: {@code jdal info|convert|serve|drivers|skill}. */
+/** Root command: {@code jdal info|convert|serve|geoforge|drivers|skill}. */
 @CommandDefinition(
     name = "jdal",
     description = "Vector data utility (pure Java port of GDAL/OGR)",
@@ -13,6 +13,7 @@ import org.aesh.command.invocation.CommandInvocation;
       InfoCommand.class,
       ConvertCommand.class,
       ServeCommand.class,
+      GeoForgeCommand.class,
       DriversCommand.class,
       SkillCommand.class
     })

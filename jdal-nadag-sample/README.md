@@ -4,6 +4,9 @@ An OGC API - Features service over the NADAG distribution database (ground inves
 to grow into a replacement for
 <https://geo.ngu.no/api/features/grunnundersokelser_utvidet/collections>.
 
+The configuration, `nadag.json`, is **generated** from the GeoForge model of NADAG, which is the
+original (see `MODEL.md` for the rules). Do not edit it; change the model, or `nadag.template.json`.
+
 ## Run
 
 Build jdal once (`mvn -q install -DskipTests` in the root). Put the database settings in a `.env`
@@ -25,29 +28,38 @@ A read only database user is enough.
     http://localhost:8080/collections/geotekniskborehullunders/items?underspkt_fk=<borehole lokalid>
     http://localhost:8080/download?collections=geotekniskborehull&bbox=10.39,63.42,10.41,63.43
 
+## Generate the configuration
+
+The model is expected next to this repository, in `../../geoforge-dsl` (pull it first; it is edited
+elsewhere). After a change to the model, to the template or to the translator:
+
+    ../bin/jdal geoforge nadag.template.json -o nadag.json
+
+`--model FILE` names another compiled model (`.geoforge.json`). What the model asks for but the
+configuration leaves out is printed as `NOTE:` lines. `NadagSampleTest` fails when `nadag.json` is
+not what the model gives.
+
 ## Content
 
 | File | Content |
 |---|---|
-| `nadag.json` | The API configuration, written by hand. It is to be generated from the NADAG GeoForge model |
+| `nadag.template.json` | What the model cannot say: the database, the CRS, limits, and the collections to serve |
+| `nadag.json` | The configuration of the service, generated |
+| `MODEL.md` | The rules that the translation follows, and the tags the model uses |
 | `indexes.sql` | Spatial indexes the database should have |
-| `NadagSampleTest` | Runs `nadag.json` against a miniature of the tables; needs `JDAL_TEST_PG` |
+| `nadag-distribusjonsdb.sql` | The schema of the database (a dump, no rows) |
+| `NadagSampleTest` | Checks `nadag.json` against the model, and runs it against the tables of the dump; needs `JDAL_TEST_PG` |
 
-## Served so far
+## Served
 
-| Collection | Table | Geometry |
-|---|---|---|
-| `geotekniskunders` | `geotekniskunders` | `omrade` |
-| `geotekniskborehull` | `geotekniskborehull` | `posisjon` |
-| `geotekniskborehullunders` | `geotekniskborehullunders` | `posisjon` |
-| `geotekniskfeltunders` | `geotekniskfeltunders` | `posisjon` |
-| `geoteknisktolketpunkt` | `geoteknisktolketpunkt` | `posisjon` |
-| `geotekniskdokument` | `geotekniskdokument` | none |
+53 collections: a collection for each concrete feature type (35) and for each datatype that a
+feature has many of (18 tables of observation data). Collections are named as their tables,
+properties as the model names them (`boreNr`), and values of datatypes are objects
+(`identifikasjon`, `kvalitet`). Features are identified by `lokalid`, observation data and
+documents by `objid`.
 
-Features are identified by `lokalid`, documents by `objid`.
-
-Links have the names of the model's relations, between these collections. Investigations and
-boreholes are linked through the table `undersomr_underspkt`, which is not served:
+Links have the names of the model's relations. Investigations and boreholes are linked through the
+table `undersomr_underspkt`, which is not served:
 
     http://localhost:8080/collections/geotekniskborehull/items?undersOmr=<investigation lokalid>
     http://localhost:8080/collections/geotekniskunders/items?undersPkt=<borehole lokalid>
@@ -57,13 +69,16 @@ which does not agree with the table for all boreholes.
 
 Differences from the current service:
 
-- only six of its collections;
-- properties have the column names (`borenr`), not the model names (`boreNr`);
-- `kvalitet` is not collected into an object;
+- 22 of the collections are empty tables, and the service has 27 fewer collections than the
+  database has tables;
 - a link is an object (`"harDokument": {"title": ..., "href": ...}`), not two properties
   (`harDokument.title`, `harDokument.href`), as other nested values;
-- boreholes link back to their investigation (`undersOmr`);
-- no links to collections that are not served (`harObservasjon`, `metode`, `harTolketLag`);
+- boreholes link back to their investigation (`undersOmr`), and the collections of observation data
+  link to what they belong to;
+- no links to collections that are not served, or to a type with several concrete subtypes
+  (`metode`);
+- the foreign key columns (`tilhorergu_fk`) are properties, as links by field need them;
 - empty properties are written as `null`, not left out;
 - the other geometries (`sammensattomrade`, `borehullforlop`) are left out;
-- no titles or descriptions of collections and properties.
+- many values of a code list (`gjennomboretMedium`) are not served;
+- collections have the titles and descriptions of the model, in Norwegian only.

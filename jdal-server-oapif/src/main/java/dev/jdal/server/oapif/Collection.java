@@ -39,6 +39,7 @@ final class Collection {
 
   private final Map<String, Crs> supported = new LinkedHashMap<>();
   private List<Links.Link> links = List.of();
+  private CollectionDescription description = CollectionDescription.NONE;
   private Crs storage;
   private final Map<String, Optional<Envelope>> extents; // by collection id
 
@@ -91,6 +92,20 @@ final class Collection {
     return links.stream()
         .filter(l -> l.parameter() && l.name().equalsIgnoreCase(name))
         .findFirst();
+  }
+
+  CollectionDescription description() {
+    return description;
+  }
+
+  /** Set once, when all collections and their links are there. */
+  void description(CollectionDescription value) {
+    description = value;
+  }
+
+  /** The title of the collection: the configured one, or the id. */
+  String title() {
+    return description.title() != null ? description.title() : id;
   }
 
   Layer layer() {

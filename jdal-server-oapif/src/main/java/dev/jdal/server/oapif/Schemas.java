@@ -13,10 +13,13 @@ import dev.jdal.json.Json;
 import dev.jdal.json.JsonObject;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * JSON Schemas of fields and of a collection's features, after the draft of OGC API - Features Part
@@ -84,16 +87,51 @@ final class Schemas {
       properties.put(link.name(), schema);
     }
 
+    properties.forEach(
+        (name, schema) -> {
+          @SuppressWarnings("unchecked")
+          var map = (Map<String, Object>) schema;
+          describe(map, c.description().property(name));
+        });
     var out = new LinkedHashMap<String, Object>();
     out.put("$schema", "https://json-schema.org/draft/2020-12/schema");
     out.put("$id", url);
     out.put("type", "object");
-    out.put("title", c.id());
+    out.put("title", c.title());
+    if (c.description().description() != null) {
+      out.put("description", c.description().description());
+    }
     out.put("properties", properties);
     if (!required.isEmpty()) out.put("required", required);
     out.put("additionalProperties", false);
     if (!definitions.isEmpty()) out.put("$defs", definitions);
     return (JsonObject) Json.of(out);
+  }
+
+  /** Puts the configured title and description of a property in its schema. */
+  static void describe(Map<String, Object> schema, CollectionDescription.Property p) {
+    if (p == null) return;
+    if (p.title() != null) schema.put("title", p.title());
+    if (p.description() != null) schema.put("description", p.description());
+  }
+
+  /** The names of the properties items give, which descriptions can be about. */
+  static Set<String> propertyNames(Collection c) {
+    FeatureType type = c.layer().type();
+    var names = new LinkedHashSet<String>();
+    names.add(type.fieldIndex("id").isPresent() ? "featureId" : "id");
+    if (c.hasGeometry()) {
+      String g = type.geomFields().getFirst().name();
+      names.add(g.isEmpty() ? "geometry" : g);
+    }
+    var inObjects = new HashSet<String>();
+    for (ObjectDefn o : type.objects()) {
+      names.add(o.name());
+      o.fieldNames().forEach(inObjects::add);
+    }
+    for (FieldDefn f : type.fields()) if (!inObjects.contains(f.name())) names.add(f.name());
+    for (Links.Link link : c.links()) names.add(link.name());
+    return names;
   }
 
   /** The schema of an embedded object: a reference to its datatype, if it has one. */

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.jdal.core.Dataset;
 import dev.jdal.core.Jdal;
+import dev.jdal.geoforge.GeoForge;
 import dev.jdal.server.oapif.ApiConfig;
 import dev.jdal.server.oapif.ApiRequest;
 import dev.jdal.server.oapif.ApiResponse;
@@ -11,24 +12,43 @@ import dev.jdal.server.oapif.FeatureApi;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs {@code nadag.json} against a miniature of the distribution database. Needs {@code
- * JDAL_TEST_PG} with {@code user} and {@code password}. Creates the schema {@code
+ * The service of {@code nadag.json}. It is generated from the GeoForge model, which is expected in
+ * {@code ../../geoforge-dsl} (or where the system property {@code geoforge.model} says); without
+ * it, the first test is skipped.
+ *
+ * <p>The second test runs {@code nadag.json} against the tables of the distribution database,
+ * created without rows from {@code nadag-distribusjonsdb.sql}, with a few rows of its own. It needs
+ * {@code JDAL_TEST_PG} with {@code user} and {@code password}, creates the schema {@code
  * grunnundersokelser}, fails if it exists, and drops it afterwards.
  */
 class NadagSampleTest {
 
-  private static final String COMMON =
-      "lokalid text PRIMARY KEY, objtype text, navnerom text, versjonid text, eksternid text,"
-          + " eksternnavnerom text, eksternversjonid text, eksternleveringdato timestamptz";
+  private static final Path TEMPLATE = Path.of("nadag.template.json");
 
-  private static final String ROCK = "borlengdekvalitet text, borlengdetilberg float8";
+  @Test
+  void theConfigurationIsWhatTheModelGives() throws IOException {
+    Path model =
+        Path.of(
+            System.getProperty(
+                "geoforge.model", "../../geoforge-dsl/dsl/examples/nadag/nadag.geoforge.json"));
+    Assumptions.assumeTrue(Files.exists(model), "the NADAG model is not there");
+    String generated = GeoForge.translate(TEMPLATE, model).config();
+    assertEquals(
+        Files.readString(Path.of("nadag.json"), StandardCharsets.UTF_8),
+        generated,
+        "nadag.json is not what `jdal geoforge nadag.template.json -o nadag.json` writes");
+  }
 
   @Test
   void servesTheCollectionsAndTheirLinks() throws IOException {
@@ -43,25 +63,28 @@ class NadagSampleTest {
 
     sql(conn, "CREATE SCHEMA grunnundersokelser");
     try {
-      tables(conn);
-      linkedTables(conn);
+      for (String create : tables()) sql(conn, create);
+      rows(conn);
       settings.forEach(System::setProperty);
       try (FeatureApi api = ApiConfig.read("nadag.json").open()) {
-        assertEquals(
-            List.of(
-                "geotekniskborehull",
-                "geotekniskborehullunders",
-                "geotekniskdokument",
-                "geotekniskfeltunders",
-                "geoteknisktolketpunkt",
-                "geotekniskunders"),
-            api.collections());
+        assertEquals(53, api.collections().size());
+        assertTrue(api.collections().contains("statisksonderingdata"));
 
+        String collection = get(api, "/collections/geotekniskborehull", null);
+        assertTrue(collection.contains("\"title\":\"GeotekniskBorehull\""), collection);
+        assertTrue(collection.contains("\"description\":\""), collection);
+
+        // names are the model's, values are nested as the model says
         String hole = get(api, "/collections/geotekniskborehull/items/hole-1", null);
         assertTrue(hole.contains("\"Point\""), hole);
         assertTrue(hole.contains("\"identifikasjon\":{\"lokalId\":\"hole-1\""), hole);
+        assertTrue(hole.contains("\"boreNr\":\"2\""), hole);
         assertTrue(hole.contains("\"boretLengdeTilBerg\":{"), hole);
+        assertTrue(hole.contains("\"kvalitet\":"), hole);
         assertFalse(hole.contains("objtype"), hole);
+        String schema = get(api, "/collections/geotekniskborehull/schema", null);
+        assertTrue(schema.contains("\"boreNr\":{\"title\":\"boreNr\""), schema);
+        assertTrue(schema.contains("\"description\":\""), schema);
 
         String area = get(api, "/collections/geotekniskunders/items", null);
         assertTrue(area.contains("\"Polygon\""), area);
@@ -86,6 +109,16 @@ class NadagSampleTest {
         String documents = get(api, "/collections/geotekniskdokument/items", "tilhorergu_fk=area-1");
         assertTrue(documents.contains("/collections/geotekniskunders/items/area-1\""), documents);
         assertFalse(documents.contains("tilhørerGB\""), documents);
+
+        // a method of a survey, and the data of the method
+        String sounding = get(api, "/collections/statisksondering/items/sounding-1", null);
+        assertTrue(sounding.contains("/collections/geotekniskborehullunders/items/survey-1"), sounding);
+        assertTrue(
+            sounding.contains("/collections/statisksonderingdata/items?statisksondering_fk="),
+            sounding);
+        String data = get(api, "/collections/statisksonderingdata/items", "statisksondering_fk=sounding-1");
+        assertTrue(data.contains("\"boretLengde\":3.5"), data);
+        assertTrue(data.contains("/collections/statisksondering/items/sounding-1"), data);
       }
     } finally {
       settings.keySet().forEach(System::clearProperty);
@@ -93,62 +126,60 @@ class NadagSampleTest {
     }
   }
 
-  /** The tables that links lead to, and the table of pairs. */
-  private static void linkedTables(String conn) {
-    String point = "ST_GeomFromText('POINT(570000 7034000)', 25833)";
-    sql(
-        conn,
-        "CREATE TABLE grunnundersokelser.undersomr_underspkt (undersomr_fk text, underspkt_fk"
-            + " text, PRIMARY KEY (undersomr_fk, underspkt_fk))",
-        "INSERT INTO grunnundersokelser.undersomr_underspkt VALUES ('area-1', 'hole-1')",
-        "CREATE TABLE grunnundersokelser.geotekniskfeltunders ("
-            + COMMON
-            + ", tilhorergu_fk text, posisjon geometry(geometry, 25833))",
-        "INSERT INTO grunnundersokelser.geotekniskfeltunders (lokalid, posisjon) VALUES"
-            + " ('field-1', "
-            + point
-            + ")",
-        "CREATE TABLE grunnundersokelser.geoteknisktolketpunkt (lokalid text PRIMARY KEY, objtype"
-            + " text, navnerom text, versjonid text, tilhorergu_fk text, tilhorergb_fk text,"
-            + " posisjon geometry(geometry, 25833))",
-        "CREATE TABLE grunnundersokelser.geotekniskdokument (objid int PRIMARY KEY, objtype text,"
-            + " eksternid text, eksternnavnerom text, eksternversjonid text, eksternleveringdato"
-            + " timestamptz, tilhorerfeltunders_fk text, tilhorergu_fk text, tilhorergb_fk text,"
-            + " tilhorergbu_fk text)",
-        "INSERT INTO grunnundersokelser.geotekniskdokument (objid, tilhorergu_fk) VALUES (1,"
-            + " 'area-1')");
+  /**
+   * The CREATE TABLE statements of the dump, without the foreign keys, which only matter for the
+   * order the tables are created in.
+   */
+  private static List<String> tables() throws IOException {
+    String dump = Files.readString(Path.of("nadag-distribusjonsdb.sql"), StandardCharsets.UTF_8);
+    Matcher m =
+        Pattern.compile("CREATE TABLE (grunnundersokelser\\.\\w+) \\((.*?)\\n\\);", Pattern.DOTALL)
+            .matcher(dump);
+    List<String> out = new ArrayList<>();
+    while (m.find()) {
+      List<String> lines = new ArrayList<>();
+      for (String line : m.group(2).split("\n")) {
+        if (!line.contains("FOREIGN KEY") && !line.isBlank()) lines.add(line.strip());
+      }
+      String last = lines.removeLast();
+      lines.add(last.endsWith(",") ? last.substring(0, last.length() - 1) : last);
+      out.add("CREATE TABLE " + m.group(1) + " (" + String.join(" ", lines) + ")");
+    }
+    assertTrue(out.size() > 70, "tables in the dump: " + out.size());
+    return out;
   }
 
-  private static void tables(String conn) {
+  private static void rows(String conn) {
     String point = "ST_GeomFromText('POINT(570000 7034000)', 25833)";
+    String now = "now()";
     sql(
         conn,
-        "CREATE TABLE grunnundersokelser.geotekniskunders ("
-            + COMMON
-            + ", omrade geometry(geometry, 25833), sammensattomrade geometry(geometry, 25833))",
-        "INSERT INTO grunnundersokelser.geotekniskunders (lokalid, omrade) VALUES ('area-1',"
-            + " ST_GeomFromText('POLYGON((569000 7033000, 571000 7033000, 571000 7035000,"
+        "INSERT INTO grunnundersokelser.geotekniskunders (lokalid, navnerom, opprettetdato, omrade)"
+            + " VALUES ('area-1', 'ns', "
+            + now
+            + ", ST_GeomFromText('POLYGON((569000 7033000, 571000 7033000, 571000 7035000,"
             + " 569000 7033000))', 25833))",
-        "CREATE TABLE grunnundersokelser.geotekniskborehull ("
-            + COMMON
-            + ", "
-            + ROCK
-            + ", posisjon geometry(geometry, 25833))",
-        "INSERT INTO grunnundersokelser.geotekniskborehull (lokalid, borlengdetilberg, posisjon)"
-            + " VALUES ('hole-1', 12.5, "
+        "INSERT INTO grunnundersokelser.geotekniskborehull (lokalid, navnerom, opprettetdato,"
+            + " borenr, borlengdetilberg, posisjon) VALUES ('hole-1', 'ns', "
+            + now
+            + ", '2', 12.5, "
             + point
             + ")",
-        "CREATE TABLE grunnundersokelser.geotekniskborehullunders ("
-            + COMMON
-            + ", "
-            + ROCK
-            + ", underspkt_fk text, borehullforlop geometry(geometry, 25833),"
-            + " posisjon geometry(geometry, 25833))",
-        "INSERT INTO grunnundersokelser.geotekniskborehullunders"
-            + " (lokalid, underspkt_fk, borehullforlop, posisjon) VALUES ('survey-1', 'hole-1',"
+        "INSERT INTO grunnundersokelser.undersomr_underspkt VALUES ('area-1', 'hole-1')",
+        "INSERT INTO grunnundersokelser.geotekniskborehullunders (lokalid, navnerom,"
+            + " opprettetdato, geotekniskmetode, underspkt_fk, borehullforlop, posisjon) VALUES"
+            + " ('survey-1', 'ns', "
+            + now
+            + ", '1', 'hole-1',"
             + " ST_GeomFromText('LINESTRING(570000 7034000, 570001 7034001)', 25833), "
             + point
-            + ")");
+            + ")",
+        "INSERT INTO grunnundersokelser.geotekniskdokument (objid, dokumenttype, tilhorergu_fk)"
+            + " VALUES (1, 'pdf', 'area-1')",
+        "INSERT INTO grunnundersokelser.statisksondering (lokalid, navnerom,"
+            + " geotekniskborehullunders_fk) VALUES ('sounding-1', 'ns', 'survey-1')",
+        "INSERT INTO grunnundersokelser.statisksonderingdata (objid, boretlengde,"
+            + " statisksondering_fk) VALUES (1, 3.5, 'sounding-1')");
   }
 
   private static String part(String conn, String key) {

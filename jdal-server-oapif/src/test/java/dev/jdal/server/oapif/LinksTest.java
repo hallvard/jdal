@@ -32,16 +32,17 @@ class LinksTest {
       """
       {"sources": [{"location": "data.gpkg", "mapping": {"layers": {
          "areas": {"id": "code"}, "holes": {"id": "code"}, "surveys": {"id": "code"}}}}],
-       "links": {
-         "areas": {
+       "collections": {
+         "areas": {"links": {
            "holes": {"to": "holes", "title": "Hole",
                      "through": {"table": "pairs", "from": "area", "to": "hole"}},
-           "documents": {"to": "documents", "inverseField": "area"}},
-         "holes": {
+           "documents": {"to": "documents", "inverseField": "area",
+                         "description": "What is written about the area"}}},
+         "holes": {"links": {
            "areas": {"to": "areas", "through": {"table": "pairs", "from": "hole", "to": "area"}},
-           "surveys": {"to": "surveys", "inverseField": "hole"}},
-         "surveys": {"drilled": {"to": "holes", "field": "hole"}},
-         "documents": {"about": {"to": "areas", "field": "area"}}}}
+           "surveys": {"to": "surveys", "inverseField": "hole"}}},
+         "surveys": {"links": {"drilled": {"to": "holes", "field": "hole"}}},
+         "documents": {"links": {"about": {"to": "areas", "field": "area"}}}}}
       """;
 
   @BeforeEach
@@ -118,6 +119,14 @@ class LinksTest {
   }
 
   @Test
+  void describesLinkProperties() throws IOException {
+    try (FeatureApi api = open(CONFIG)) {
+      String schema = get(api, "/collections/areas/schema").toString();
+      assertTrue(schema.contains("\"description\":\"What is written about the area\""), schema);
+    }
+  }
+
+  @Test
   void followsLinksThroughATable() throws IOException {
     try (FeatureApi api = open(CONFIG)) {
       JsonObject area = properties(get(api, "/collections/areas/items/a%201"));
@@ -178,15 +187,23 @@ class LinksTest {
     }
   }
 
+  /** {@code links} is {@code {collection: {name: link}}}; the configuration has them per collection. */
   private void fails(String links, String message) {
-    String json = "{\"sources\": [{\"location\": \"data.gpkg\"}], \"links\": " + links + "}";
+    String collections = links;
+    if (Json.parse(links) instanceof JsonObject o) {
+      var out = JsonObject.builder();
+      o.members().forEach((id, all) -> out.put(id, JsonObject.builder().put("links", all).build()));
+      collections = out.build().toString();
+    }
+    String json =
+        "{\"sources\": [{\"location\": \"data.gpkg\"}], \"collections\": " + collections + "}";
     var e = assertThrows(JdalException.class, () -> open(json).close(), links);
     assertTrue(e.getMessage().contains(message), e.getMessage());
   }
 
   @Test
   void refusesLinksThatDoNotFit() throws IOException {
-    fails("[]", "links must be an object");
+    fails("[]", "collections must be an object");
     fails("{\"holes\": {\"x\": {\"to\": \"areas\"}}}", "needs one of field, inverseField");
     fails("{\"holes\": {\"x\": {\"to\": \"areas\", \"feild\": \"a\"}}}", "unknown member 'feild'");
     fails("{\"holes\": {\"x\": {\"to\": \"areas\", \"field\": \"nope\"}}}", "no field 'nope'");
@@ -213,8 +230,9 @@ class LinksTest {
   @Test
   void leavesOutLinksToWhatIsNotThere() throws IOException {
     String json =
-        "{\"sources\": [{\"location\": \"data.gpkg\", \"layers\": [\"surveys\"]}], \"links\":"
-            + " {\"surveys\": {\"drilled\": {\"to\": \"holes\", \"field\": \"hole\"}}}}";
+        "{\"sources\": [{\"location\": \"data.gpkg\", \"layers\": [\"surveys\"]}], \"collections\":"
+            + " {\"surveys\": {\"links\": {\"drilled\": {\"to\": \"holes\","
+            + " \"field\": \"hole\"}}}}}";
     var warnings =
         Diagnostics.capture(
             () -> {

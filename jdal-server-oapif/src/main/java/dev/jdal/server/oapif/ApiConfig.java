@@ -30,15 +30,19 @@ import java.util.Set;
  * </pre>
  *
  * Only {@code sources} is required. The other members are {@code title}, {@code baseUrl}, {@code
- * crs}, {@code downloadLimit}, {@code connections}, {@code concurrentDownloads} and {@code links}, as
- * in {@link ServerOptions}. Links are given by collection and name, each as a {@link
- * LinkDefinition}:
+ * crs}, {@code downloadLimit}, {@code connections}, {@code concurrentDownloads} and {@code
+ * collections}, as in {@link ServerOptions}. What is about a collection is given under its id: a
+ * title and description, descriptions of its properties ({@link CollectionDescription}), and its
+ * links to other collections ({@link LinkDefinition}):
  *
  * <pre>
- * "links": {"areas": {"holes": {"to": "holes", "through": {"table": "pairs", "from": "area",
- *                                                         "to": "hole"}},
- *                     "documents": {"to": "documents", "inverseField": "area"}},
- *           "surveys": {"hole": {"to": "holes", "field": "hole"}}}
+ * "collections": {
+ *   "areas": {"title": "Areas", "description": "Where we survey",
+ *             "properties": {"name": {"title": "Name", "description": "Its name"}},
+ *             "links": {"holes": {"to": "holes", "description": "The holes of the area",
+ *                                 "through": {"table": "pairs", "from": "area", "to": "hole"}},
+ *                       "documents": {"to": "documents", "inverseField": "area"}}},
+ *   "surveys": {"links": {"hole": {"to": "holes", "field": "hole"}}}}
  * </pre>
  *
  * The same file serves locally ({@code jdal serve --config}) and in an application:
@@ -61,7 +65,7 @@ public record ApiConfig(Sources sources, ServerOptions options) {
           "downloadLimit",
           "connections",
           "concurrentDownloads",
-          "links");
+          "collections");
 
   /**
    * Reads a configuration file (any path that the virtual file system reads). Relative file names in
@@ -119,33 +123,77 @@ public record ApiConfig(Sources sources, ServerOptions options) {
             options.withConcurrentDownloads(
                 (int) number(o, "concurrentDownloads", Integer.MAX_VALUE));
       }
-      if (o.has("links")) options = options.withLinks(links(o.get("links")));
+      if (o.has("collections")) options = collections(o.get("collections"), options);
     } catch (IllegalArgumentException e) {
       throw error(e.getMessage());
     }
     return new ApiConfig(Sources.parse(o.get("sources"), directory), options);
   }
 
-  private static Map<String, Map<String, LinkDefinition>> links(JsonValue value) {
-    var out = new LinkedHashMap<String, Map<String, LinkDefinition>>();
-    object(value, "links")
+  /** What the configuration says of each collection: words, and links to other collections. */
+  private static ServerOptions collections(JsonValue value, ServerOptions options) {
+    var links = new LinkedHashMap<String, Map<String, LinkDefinition>>();
+    var descriptions = new LinkedHashMap<String, CollectionDescription>();
+    object(value, "collections")
         .members()
         .forEach(
             (collection, all) -> {
-              var links = new LinkedHashMap<String, LinkDefinition>();
-              object(all, "the links of " + collection)
-                  .members()
-                  .forEach(
-                      (name, link) ->
-                          links.put(name, link(link, "link " + name + " of " + collection)));
-              out.put(collection, links);
+              String where = "collection " + collection;
+              JsonObject o = object(all, where);
+              known(o, where, "title", "description", "properties", "links");
+              var properties = new LinkedHashMap<String, CollectionDescription.Property>();
+              if (o.has("properties")) {
+                object(o.get("properties"), where + ", properties")
+                    .members()
+                    .forEach(
+                        (name, p) -> {
+                          String at = "property " + name + " of " + collection;
+                          JsonObject po = object(p, at);
+                          known(po, at, "title", "description");
+                          properties.put(
+                              name,
+                              new CollectionDescription.Property(
+                                  optional(po, "title", at), optional(po, "description", at)));
+                        });
+              }
+              if (o.has("links")) {
+                var own = new LinkedHashMap<String, LinkDefinition>();
+                object(o.get("links"), where + ", links")
+                    .members()
+                    .forEach(
+                        (name, link) -> {
+                          String at = "link " + name + " of " + collection;
+                          own.put(name, link(link, at));
+                          // a link is a property too, which can be described
+                          String description = optional((JsonObject) link, "description", at);
+                          if (description != null) {
+                            var known = properties.get(name);
+                            properties.put(
+                                name,
+                                new CollectionDescription.Property(
+                                    known == null ? null : known.title(),
+                                    known != null && known.description() != null
+                                        ? known.description()
+                                        : description));
+                          }
+                        });
+                links.put(collection, own);
+              }
+              descriptions.put(
+                  collection,
+                  new CollectionDescription(
+                      optional(o, "title", where), optional(o, "description", where), properties));
             });
-    return out;
+    return options.withLinks(links).withDescriptions(descriptions);
+  }
+
+  private static String optional(JsonObject o, String name, String where) {
+    return o.has(name) ? text(o.get(name), where + ", " + name) : null;
   }
 
   private static LinkDefinition link(JsonValue value, String where) {
     JsonObject o = object(value, where);
-    known(o, where, "to", "field", "inverseField", "through", "title");
+    known(o, where, "to", "field", "inverseField", "through", "title", "description");
     LinkDefinition.Through through = null;
     if (o.has("through")) {
       String at = where + ", through";

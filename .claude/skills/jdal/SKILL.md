@@ -170,7 +170,7 @@ one dataset is yours and requests take turns reading it.
 - Relative file names start from the configuration file's directory.
 - Two layers with the same name are an error: rename one with a mapping.
 - Besides `sources`: `title`, `crs`, `baseUrl`, `downloadLimit`, `connections`,
-  `concurrentDownloads` and `links` (below). `--title`, `--crs`, `--base-url`, `--download-limit` and `--connections`
+  `concurrentDownloads` and `collections` (below). `--title`, `--crs`, `--base-url`, `--download-limit` and `--connections`
   win over the file; `--port`, `--host` and `--cors` are only on the command line. `SRC`, `--oo`,
   `--mapping` and `--a_srs` cannot be combined with `--config`.
 - `/download` covers these layers, in one file.
@@ -191,22 +191,31 @@ services. The data's CRS cannot be overridden per source (an Excel source has th
 From Java: `ApiConfig.read("api.json").open()` gives a `FeatureApi`; `ApiConfig.parse(json)` takes
 the text, with relative names from the current directory.
 
-#### Links between collections
+#### What the API says of each collection
 
-`links`, by collection and then by the name of the property, relates features:
+`collections`, by collection id, holds what is about a collection and not about its source: its
+words, and its links to other collections. Everything in it is optional.
 
 ```json
-"links": {
-  "areas": {"holes": {"to": "holes",
-                      "through": {"table": "pairs", "from": "area", "to": "hole"}},
-            "documents": {"to": "documents", "inverseField": "area"}},
-  "holes": {"areas": {"to": "areas",
-                      "through": {"table": "pairs", "from": "hole", "to": "area"}}},
-  "surveys": {"hole": {"to": "holes", "field": "hole"}}
+"collections": {
+  "areas": {"title": "Areas", "description": "Where we survey",
+            "properties": {"name": {"title": "Name", "description": "Its name"}},
+            "links": {"holes": {"to": "holes", "description": "The holes of the area",
+                                "through": {"table": "pairs", "from": "area", "to": "hole"}},
+                      "documents": {"to": "documents", "inverseField": "area"}}},
+  "holes": {"links": {"areas": {"to": "areas",
+                                "through": {"table": "pairs", "from": "hole", "to": "area"}}}},
+  "surveys": {"links": {"hole": {"to": "holes", "field": "hole"}}}
 }
 ```
 
-Each link has `to` (the other collection) and one of:
+**Words.** The collection list, the collection, its schema and its queryables use `title` and
+`description`; without a title a collection is called by its id and a property by its name. A
+property is named as items give it: a field, an embedded object, the geometry or a link. Members of
+embedded objects have no descriptions yet. A description of a collection or property that is not
+there is left out with a warning.
+
+**Links.** The property name is the key. Each link has `to` (the other collection) and one of:
 
 - `field`: a field here holds the other feature's id. The link is `holes/items/{value}`, and is left
   out when the field is empty.
@@ -217,10 +226,22 @@ Each link has `to` (the other collection) and one of:
   served. This kind needs an id field (a text key, or `id` in a mapping).
 
 Items give a link as a property, `"holes": {"title": "holes", "href": "..."}`; `title` in the
-definition replaces the title. Links to many are given without looking whether anything is there.
-Names are those the API serves (after mappings); the columns of a `through` table are the table's.
-A link to a collection or table that is not there is left out with a warning; an unknown field is
-an error. `/download` has no links.
+definition replaces the title, and `description` describes the property. Links to many are given
+without looking whether anything is there. Names are those the API serves (after mappings); the
+columns of a `through` table are the table's. A link to a collection or table that is not there is
+left out with a warning; an unknown field is an error. `/download` has no links.
+
+#### From a GeoForge model
+
+`jdal geoforge TEMPLATE [--model FILE] [-o FILE]` writes such a configuration, `collections`, links
+and mapping included, from a compiled GeoForge model (`.geoforge.json`) of the database. The template
+is a configuration with one source that says where the database is but not what is in it, plus
+`model` (relative to the template) and optionally `include` and `exclude`, which say which types of the
+model the service is made from: each has `root-types` (the feature types that become collections) and
+`types` (all types the service may use: objects, link targets, data tables), as patterns of qualified
+names (`*` within a package, `**` across packages), e.g. `"include": {"root-types": "no.ngu.nadag.**"}`,
+`"exclude": {"types": "no.ngu.nadag.lab.**"}`.
+`jdal-nadag-sample` has an example; `MODEL.md` there has the rules.
 
 ### In your own web application
 

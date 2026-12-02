@@ -1,0 +1,847 @@
+{
+ "elementType": "model",
+ "name": [
+  "t",
+  "mini"
+ ],
+ "tags": [],
+ "types": [
+  {
+   "elementType": "builtinType",
+   "name": [
+    "t",
+    "mini",
+    "CharacterString"
+   ],
+   "tags": [],
+   "params": []
+  },
+  {
+   "elementType": "builtinType",
+   "name": [
+    "t",
+    "mini",
+    "Integer"
+   ],
+   "tags": [],
+   "params": []
+  },
+  {
+   "elementType": "builtinType",
+   "name": [
+    "t",
+    "mini",
+    "Real"
+   ],
+   "tags": [],
+   "params": []
+  },
+  {
+   "elementType": "builtinType",
+   "name": [
+    "t",
+    "mini",
+    "Meter"
+   ],
+   "tags": [],
+   "params": [
+    {
+     "name": "base",
+     "value": "Real"
+    }
+   ]
+  },
+  {
+   "elementType": "builtinType",
+   "name": [
+    "t",
+    "mini",
+    "Punkt"
+   ],
+   "tags": [],
+   "params": []
+  },
+  {
+   "elementType": "builtinType",
+   "name": [
+    "t",
+    "mini",
+    "Flate"
+   ],
+   "tags": [],
+   "params": []
+  },
+  {
+   "elementType": "codeListType",
+   "name": [
+    "t",
+    "mini",
+    "Kind"
+   ],
+   "tags": [],
+   "items": [
+    {
+     "elementType": "codeListItem",
+     "name": [
+      "A"
+     ],
+     "tags": []
+    }
+   ]
+  },
+  {
+   "elementType": "dataType",
+   "name": [
+    "t",
+    "mini",
+    "Ident"
+   ],
+   "tags": [],
+   "abstract": false,
+   "properties": [
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "lokalId"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "CharacterString"
+      ]
+     },
+     "multiplicity": {
+      "lower": 1,
+      "upper": 1
+     },
+     "kind": "id"
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "navnerom"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "CharacterString"
+      ]
+     },
+     "multiplicity": {
+      "lower": 1,
+      "upper": 1
+     }
+    }
+   ],
+   "description": "Identifies"
+  },
+  {
+   "elementType": "dataType",
+   "name": [
+    "t",
+    "mini",
+    "Quality"
+   ],
+   "tags": [],
+   "abstract": false,
+   "properties": [
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "method"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "CharacterString"
+      ]
+     },
+     "multiplicity": {
+      "lower": 1,
+      "upper": 1
+     }
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "accuracy"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Integer"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     }
+    }
+   ]
+  },
+  {
+   "elementType": "dataType",
+   "name": [
+    "t",
+    "mini",
+    "Outer"
+   ],
+   "tags": [],
+   "abstract": false,
+   "properties": [
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "label"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "CharacterString"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     }
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "inner"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Quality"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     }
+    }
+   ]
+  },
+  {
+   "elementType": "dataType",
+   "name": [
+    "t",
+    "mini",
+    "Reading"
+   ],
+   "tags": [],
+   "abstract": false,
+   "properties": [
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "value"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Meter"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     }
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "outer"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Outer"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     }
+    }
+   ],
+   "description": "A reading"
+  },
+  {
+   "elementType": "layerType",
+   "name": [
+    "t",
+    "mini",
+    "Area"
+   ],
+   "tags": [],
+   "abstract": false,
+   "properties": [
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "ident"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Ident"
+      ]
+     },
+     "multiplicity": {
+      "lower": 1,
+      "upper": 1
+     },
+     "kind": "id"
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "outline"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Flate"
+      ]
+     },
+     "multiplicity": {
+      "lower": 1,
+      "upper": 1
+     },
+     "kind": "geometry"
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "centre"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Punkt"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     },
+     "kind": "geometry"
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "title"
+     ],
+     "tags": [
+      {
+       "name": "distdb.column",
+       "value": "navn"
+      }
+     ],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "CharacterString"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     },
+     "description": "What it is called.\r\n<engelsk>English</engelsk>"
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "kind"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Kind"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     }
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "quality"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Quality"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     }
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "secret"
+     ],
+     "tags": [
+      {
+       "name": "distdb.column",
+       "value": "false"
+      }
+     ],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "CharacterString"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     }
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "readings"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Reading"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": -1
+     }
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "holes"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Hole"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": -1
+     },
+     "kind": "containment",
+     "description": "The holes"
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "notes"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Note"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": -1
+     },
+     "kind": "containment"
+    }
+   ],
+   "description": "A surveyed area.\r\n\r\n<engelsk>An area</engelsk>"
+  },
+  {
+   "elementType": "layerType",
+   "name": [
+    "t",
+    "mini",
+    "Hole"
+   ],
+   "tags": [],
+   "abstract": false,
+   "properties": [
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "ident"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Ident"
+      ]
+     },
+     "multiplicity": {
+      "lower": 1,
+      "upper": 1
+     },
+     "kind": "id"
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "position"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Punkt"
+      ]
+     },
+     "multiplicity": {
+      "lower": 1,
+      "upper": 1
+     },
+     "kind": "geometry"
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "depth"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Meter"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     }
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "areas"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Area"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": -1
+     },
+     "kind": "container"
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "methods"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Method"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": -1
+     },
+     "kind": "containment"
+    }
+   ]
+  },
+  {
+   "elementType": "layerType",
+   "name": [
+    "t",
+    "mini",
+    "Note"
+   ],
+   "tags": [],
+   "abstract": false,
+   "properties": [
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "text"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "CharacterString"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     }
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "about"
+     ],
+     "tags": [
+      {
+       "name": "distdb.column",
+       "value": "area_ref"
+      }
+     ],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Area"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     },
+     "kind": "container"
+    }
+   ]
+  },
+  {
+   "elementType": "layerType",
+   "name": [
+    "t",
+    "mini",
+    "Method"
+   ],
+   "tags": [],
+   "abstract": true,
+   "properties": [
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "ident"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Ident"
+      ]
+     },
+     "multiplicity": {
+      "lower": 1,
+      "upper": 1
+     },
+     "kind": "id"
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "hole"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Hole"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     },
+     "kind": "container"
+    }
+   ]
+  },
+  {
+   "elementType": "layerType",
+   "name": [
+    "t",
+    "mini",
+    "Sounding"
+   ],
+   "tags": [],
+   "abstract": false,
+   "properties": [
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "depth"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "Real"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     }
+    }
+   ],
+   "superType": {
+    "qName": [
+     "t",
+     "mini",
+     "Method"
+    ]
+   }
+  },
+  {
+   "elementType": "layerType",
+   "name": [
+    "t",
+    "mini",
+    "Probe"
+   ],
+   "tags": [],
+   "abstract": false,
+   "properties": [],
+   "superType": {
+    "qName": [
+     "t",
+     "mini",
+     "Method"
+    ]
+   }
+  },
+  {
+   "elementType": "layerType",
+   "name": [
+    "t",
+    "mini",
+    "Hidden"
+   ],
+   "tags": [
+    {
+     "name": "oapif.collection",
+     "value": false
+    }
+   ],
+   "abstract": false,
+   "properties": [
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "x"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "CharacterString"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     }
+    }
+   ]
+  },
+  {
+   "elementType": "layerType",
+   "name": [
+    "t",
+    "mini",
+    "Sample"
+   ],
+   "tags": [],
+   "abstract": false,
+   "properties": [
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "x"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "mini",
+       "CharacterString"
+      ]
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     }
+    },
+    {
+     "elementType": "compositeTypeProperty",
+     "name": [
+      "lab"
+     ],
+     "tags": [],
+     "type": {
+      "qName": [
+       "t",
+       "lab",
+       "LabTest"
+      ],
+      "sourceFile": "lab.geoforge"
+     },
+     "multiplicity": {
+      "lower": 0,
+      "upper": 1
+     }
+    }
+   ]
+  }
+ ]
+}

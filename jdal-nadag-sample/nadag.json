@@ -12,33 +12,157 @@
         "ACTIVE_SCHEMA": "grunnundersokelser"
       },
       "layers": [
-        "geotekniskunders",
+        "blokkprove",
+        "deformasjonmaledata",
+        "deformasjonmaling",
+        "deformasjonovervakningdata",
+        "dilatometertest",
+        "dilatometertestdata",
+        "dissipasjondata",
+        "dynamisksondering",
+        "dynamisksonderingdata",
+        "gassdata",
+        "gassmaling",
+        "gassprove",
         "geotekniskborehull",
         "geotekniskborehullunders",
-        "geotekniskfeltunders",
-        "geoteknisktolketpunkt",
         "geotekniskdokument",
+        "geotekniskfeltunders",
+        "geotekniskproveserie",
+        "geotekniskproveseriedel",
+        "geotekniskproveseriedeldata",
+        "geoteknisktolketlag",
+        "geoteknisktolketpunkt",
+        "geotekniskunders",
+        "geotekniskundersokelsegrense",
+        "graveprove",
+        "grunnvanndata",
+        "grunnvannmaling",
+        "hydrauliskedata",
+        "hydraulisktest",
+        "kanneprove",
+        "kjerneboring",
+        "kjerneboringdata",
+        "kjerneprove",
+        "kombinasjonsondering",
+        "kombinasjonsonderingdata",
+        "miljoundersokelse",
+        "naverprove",
+        "overvakningdata",
+        "platebelastning",
+        "platebelastningdata",
+        "poretrykkdata",
+        "poretrykkdatainsitu",
+        "poretrykkmaling",
+        "ramprove",
+        "sedimentprove",
+        "skovlprove",
+        "statisksondering",
+        "statisksonderingdata",
+        "stempelprove",
+        "trykksondering",
+        "trykksonderingdata",
+        "vannprove",
+        "vingeboring",
+        "vingeboringdata",
         "undersomr_underspkt"
       ],
       "mapping": {
         "datatypes": {
           "Identifikasjon": ["lokalId", "navnerom", "versjonId"],
+          "PosisjonskvalitetNADAG": [
+            "målemetode",
+            "målemetodeHøyde",
+            {"name": "nøyaktighet", "type": "Integer"},
+            {"name": "nøyaktighetHøyde", "type": "Integer"}
+          ],
+          "BorlengdeTilBerg": ["borlengdeKvalitet", {"name": "borlengdeTilBerg", "type": "Real"}],
           "EksternIdentifikasjon": [
             "eksternId",
             "eksternNavnerom",
             "eksternVersjonId",
             {"name": "eksternLeveringDato", "type": "DateTime"}
-          ],
-          "BorlengdeTilBerg": ["borlengdeKvalitet", {"name": "borlengdeTilBerg", "type": "Real"}]
+          ]
         },
         "layers": {
-          "geotekniskunders": {
-            "geometry": "omrade",
+          "blokkprove": {
             "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "provetype": "prøvetype",
+              "densitetprovetaking": "densitetPrøvetaking",
+              "miljotekniskundersokelse": "miljøtekniskUndersøkelse"
+            },
             "collect": {
               "identifikasjon": {
                 "type": "Identifikasjon",
                 "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "deformasjonmaledata": {
+            "drop": ["objtype"],
+            "fields": {
+              "maledato": "måleDato",
+              "maletidspunkt": "måleTidspunkt",
+              "deformasjonobservasjonkode": "deformasjonObservasjonKode",
+              "observasjonmerknad": "observasjonMerknad",
+              "deformasjonx": "deformasjonX",
+              "deformasjony": "deformasjonY",
+              "deformasjonz": "deformasjonZ",
+              "ergyldig": "erGyldig",
+              "boretlengde": "boretLengde",
+              "observasjonkode": "observasjonKode"
+            }
+          },
+          "deformasjonmaling": {
+            "drop": ["objtype"],
+            "fields": {
+              "digitaliseringsmalestokk": "digitaliseringsmålestokk",
+              "observasjonstart": "observasjonStart",
+              "observasjonslutt": "observasjonSlutt",
+              "observator": "observatør",
+              "borebeskrivelse": "boreBeskrivelse",
+              "boretazimuth": "boretAzimuth",
+              "borethelningsgrad": "boretHelningsgrad",
+              "boretlengde": "boretLengde",
+              "dybdefragittposisjon": "dybdeFraGittPosisjon",
+              "dybdefravannoverflaten": "dybdeFraVannoverflaten",
+              "lenketiltileggsinfo": "lenkeTilTileggsinfo",
+              "verforholdvedboring": "værforholdVedBoring",
+              "hoyde": "høyde",
+              "hoydereferanse": "høydeReferanse",
+              "undersokelsenr": "undersøkelseNr",
+              "opprettetdato": "opprettetDato",
+              "dybdegrunnvannstand": "dybdeGrunnvannstand",
+              "forboretdiameter": "forboretDiameter",
+              "forboretlengde": "forboretLengde",
+              "forboringmetode": "forboringMetode",
+              "stoppkode": "stoppKode",
+              "forboretstartlengde": "forboretStartLengde",
+              "installasjontidspunkt": "installasjonTidspunkt",
+              "installasjonniva": "installasjonNivå",
+              "malertype": "målertype",
+              "malepunkt": "målepunkt"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              },
+              "kvalitet": {
+                "type": "PosisjonskvalitetNADAG",
+                "from": {
+                  "målemetode": "malemetode",
+                  "målemetodeHøyde": "malemetodehoyde",
+                  "nøyaktighet": "noyaktighet",
+                  "nøyaktighetHøyde": "noyaktighethoyde"
+                }
+              },
+              "boretLengdeTilBerg": {
+                "type": "BorlengdeTilBerg",
+                "from": {"borlengdeKvalitet": "borlengdekvalitet", "borlengdeTilBerg": "borlengdetilberg"}
               },
               "eksternIdentifikasjon": {
                 "type": "EksternIdentifikasjon",
@@ -51,13 +175,151 @@
               }
             }
           },
-          "geotekniskborehull": {
-            "geometry": "posisjon",
+          "deformasjonovervakningdata": {
             "drop": ["objtype"],
+            "fields": {
+              "nedrealarmniva": "nedreAlarmNivå",
+              "ovrealarmniva": "øvreAlarmNivå",
+              "maledato": "måleDato",
+              "maletidspunkt": "måleTidspunkt",
+              "observasjonmerknad": "observasjonMerknad"
+            }
+          },
+          "dilatometertest": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "insituteststarttidspunkt": "insituTestStartTidspunkt",
+              "insitutestslutttidspunkt": "insituTestSluttTidspunkt",
+              "materialindeks": "materialIndeks",
+              "horisontalspenningindeks": "horisontalSpenningIndeks",
+              "dilatometermodulus": "dilatometerModulus"
+            },
             "collect": {
               "identifikasjon": {
                 "type": "Identifikasjon",
                 "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "dilatometertestdata": {
+            "drop": ["objtype"],
+            "fields": {
+              "boretdybde": "boretDybde",
+              "observasjonmerknad": "observasjonMerknad",
+              "observasjonkode": "observasjonKode",
+              "kontakttrykkp0": "kontaktTrykkP0",
+              "ekspansjontrykkp1": "ekspansjonTrykkP1",
+              "horisontalkraft": "horisontalKraft"
+            }
+          },
+          "dissipasjondata": {
+            "drop": ["objtype"],
+            "fields": {
+              "boretdybde": "boretDybde",
+              "dissipasjonsporetrykku1": "dissipasjonsPoretrykkU1",
+              "dissipasjonsporetrykku2": "dissipasjonsPoretrykkU2",
+              "dissipasjonsporetrykku3": "dissipasjonsPoretrykkU3",
+              "dissipasjonstidspunkt": "dissipasjonsTidspunkt",
+              "observasjonkode": "observasjonKode",
+              "observasjonmerknad": "observasjonMerknad"
+            }
+          },
+          "dynamisksondering": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "torvtykkelse": "torvTykkelse",
+              "antproveuttakforstyrretmatr": "antPrøveuttakForstyrretMatr"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "dynamisksonderingdata": {
+            "drop": ["objtype"],
+            "fields": {
+              "boretlengde": "boretLengde",
+              "dreiemoment": "dreieMoment",
+              "fallhoyde": "fallHøyde",
+              "harrotasjon": "harRotasjon",
+              "nedpressingtid": "nedpressingTid",
+              "observasjonkode": "observasjonKode",
+              "observasjonmerknad": "observasjonMerknad",
+              "proveuttaknummer": "prøveuttakNummer",
+              "rammotstand": "ramMotstand",
+              "rotasjonhastighet": "rotasjonHastighet",
+              "slagfrekvens": "slagFrekvens"
+            }
+          },
+          "gassdata": {"drop": ["objtype"], "fields": {"ch4": "CH4", "hg": "HG"}},
+          "gassmaling": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "insituteststarttidspunkt": "insituTestStartTidspunkt",
+              "insitutestslutttidspunkt": "insituTestSluttTidspunkt",
+              "byggnummer": "byggNummer"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "gassprove": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "provetype": "prøvetype",
+              "densitetprovetaking": "densitetPrøvetaking",
+              "miljotekniskundersokelse": "miljøtekniskUndersøkelse"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "geotekniskborehull": {
+            "drop": ["objtype"],
+            "fields": {
+              "digitaliseringsmalestokk": "digitaliseringsmålestokk",
+              "antallborehullundersokelser": "antallBorehullUndersøkelser",
+              "borenr": "boreNr",
+              "hoyde": "høyde",
+              "hoydereferanse": "høydeReferanse",
+              "opprettetdato": "opprettetDato",
+              "kvikkleirepavisning": "kvikkleirePåvisning",
+              "opprinneliggeotekniskundersid": "opprinneligGeotekniskUndersID",
+              "maksboretlengde": "maksBoretLengde"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              },
+              "kvalitet": {
+                "type": "PosisjonskvalitetNADAG",
+                "from": {
+                  "målemetode": "malemetode",
+                  "målemetodeHøyde": "malemetodehoyde",
+                  "nøyaktighet": "noyaktighet",
+                  "nøyaktighetHøyde": "noyaktighethoyde"
+                }
+              },
+              "boretLengdeTilBerg": {
+                "type": "BorlengdeTilBerg",
+                "from": {"borlengdeKvalitet": "borlengdekvalitet", "borlengdeTilBerg": "borlengdetilberg"}
               },
               "eksternIdentifikasjon": {
                 "type": "EksternIdentifikasjon",
@@ -66,13 +328,6 @@
                   "eksternNavnerom": "eksternnavnerom",
                   "eksternVersjonId": "eksternversjonid",
                   "eksternLeveringDato": "eksternleveringdato"
-                }
-              },
-              "boretLengdeTilBerg": {
-                "type": "BorlengdeTilBerg",
-                "from": {
-                  "borlengdeKvalitet": "borlengdekvalitet",
-                  "borlengdeTilBerg": "borlengdetilberg"
                 }
               }
             }
@@ -80,6 +335,97 @@
           "geotekniskborehullunders": {
             "geometry": "posisjon",
             "drop": ["objtype"],
+            "fields": {
+              "digitaliseringsmalestokk": "digitaliseringsmålestokk",
+              "borebeskrivelse": "boreBeskrivelse",
+              "boretazimuth": "boretAzimuth",
+              "borethelningsgrad": "boretHelningsgrad",
+              "boretlengde": "boretLengde",
+              "dybdefragittposisjon": "dybdeFraGittPosisjon",
+              "dybdefravannoverflaten": "dybdeFraVannoverflaten",
+              "lenketiltileggsinfo": "lenkeTilTileggsinfo",
+              "undersokelseslutt": "undersøkelseSlutt",
+              "undersokelsestart": "undersøkelseStart",
+              "verforholdvedboring": "værforholdVedBoring",
+              "hoyde": "høyde",
+              "hoydereferanse": "høydeReferanse",
+              "undersokelsenr": "undersøkelseNr",
+              "opprettetdato": "opprettetDato",
+              "geotekniskmetode": "geotekniskMetode",
+              "dybdegrunnvannstand": "dybdeGrunnvannstand",
+              "forboretdiameter": "forboretDiameter",
+              "forboretlengde": "forboretLengde",
+              "forboringmetode": "forboringMetode",
+              "stoppkode": "stoppKode",
+              "forboretstartlengde": "forboretStartLengde"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              },
+              "kvalitet": {
+                "type": "PosisjonskvalitetNADAG",
+                "from": {
+                  "målemetode": "malemetode",
+                  "målemetodeHøyde": "malemetodehoyde",
+                  "nøyaktighet": "noyaktighet",
+                  "nøyaktighetHøyde": "noyaktighethoyde"
+                }
+              },
+              "boretLengdeTilBerg": {
+                "type": "BorlengdeTilBerg",
+                "from": {"borlengdeKvalitet": "borlengdekvalitet", "borlengdeTilBerg": "borlengdetilberg"}
+              },
+              "eksternIdentifikasjon": {
+                "type": "EksternIdentifikasjon",
+                "from": {
+                  "eksternId": "eksternid",
+                  "eksternNavnerom": "eksternnavnerom",
+                  "eksternVersjonId": "eksternversjonid",
+                  "eksternLeveringDato": "eksternleveringdato"
+                }
+              }
+            }
+          },
+          "geotekniskdokument": {
+            "drop": ["objtype"],
+            "fields": {
+              "dokumentid": "dokumentID",
+              "dokumentnokkel": "dokumentNøkkel",
+              "dokumenttype": "dokumentType",
+              "dokumentfilnavn": "dokumentFilnavn",
+              "dokumenturl": "dokumentURL",
+              "innholdtype": "innholdType",
+              "dokumentnavn": "dokumentNavn",
+              "opprettetdato": "opprettetDato",
+              "dokumentnr": "dokumentNr",
+              "dokumentdato": "dokumentDato"
+            },
+            "collect": {
+              "eksternIdentifikasjon": {
+                "type": "EksternIdentifikasjon",
+                "from": {
+                  "eksternId": "eksternid",
+                  "eksternNavnerom": "eksternnavnerom",
+                  "eksternVersjonId": "eksternversjonid",
+                  "eksternLeveringDato": "eksternleveringdato"
+                }
+              }
+            }
+          },
+          "geotekniskfeltunders": {
+            "drop": ["objtype"],
+            "fields": {
+              "geotekniskfeltundersmetode": "geotekniskFeltUndersMetode",
+              "opprettetdato": "opprettetDato",
+              "feltunderstype": "feltundersType",
+              "tolkningmetode": "tolkningMetode",
+              "hoydefjell": "høydeFjell",
+              "hoyde": "høyde",
+              "hoydereferanse": "høydeReferanse",
+              "feltundersnr": "feltundersNr"
+            },
             "collect": {
               "identifikasjon": {
                 "type": "Identifikasjon",
@@ -93,23 +439,78 @@
                   "eksternVersjonId": "eksternversjonid",
                   "eksternLeveringDato": "eksternleveringdato"
                 }
-              },
-              "boretLengdeTilBerg": {
-                "type": "BorlengdeTilBerg",
-                "from": {
-                  "borlengdeKvalitet": "borlengdekvalitet",
-                  "borlengdeTilBerg": "borlengdetilberg"
-                }
               }
             }
           },
-          "geotekniskfeltunders": {
+          "geotekniskproveserie": {
             "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "provetype": "prøvetype",
+              "densitetprovetaking": "densitetPrøvetaking",
+              "miljotekniskundersokelse": "miljøtekniskUndersøkelse",
+              "provegrop": "prøvegrop",
+              "provegropkun": "prøvegropKun",
+              "skovelprove": "skovelprøve",
+              "skovelprovekun": "skovelprøveKun",
+              "eromrort": "erOmrørt",
+              "eruforstyrret": "erUforstyrret"
+            },
             "collect": {
               "identifikasjon": {
                 "type": "Identifikasjon",
                 "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
-              },
+              }
+            }
+          },
+          "geotekniskproveseriedel": {
+            "drop": ["objtype"],
+            "fields": {
+              "provemetode": "prøveMetode",
+              "proveseriedelnavn": "prøveseriedelNavn",
+              "fralengde": "fraLengde",
+              "tillengde": "tilLengde",
+              "proveseriedelid": "prøveseriedelId"
+            }
+          },
+          "geotekniskproveseriedeldata": {
+            "drop": ["objtype"],
+            "fields": {
+              "lagposisjon": "lagPosisjon",
+              "provemetode": "prøveMetode",
+              "aksieldeformasjon": "aksielDeformasjon",
+              "skjerfasthetudrenert": "skjærfasthetUdrenert",
+              "detaljertlagsammensetning": "detaljertLagSammensetning",
+              "skjerfasthetomrort": "skjærfasthetOmrørt",
+              "densitetprovetaking": "densitetPrøvetaking",
+              "eromrort": "erOmrørt",
+              "labanalyse": "labAnalyse",
+              "flytegrense": "flyteGrense",
+              "glodetap": "glødeTap",
+              "plastitetsgrense": "plastitetsGrense",
+              "skjerfasthetuforstyrret": "skjærfasthetUforstyrret",
+              "boretlengde": "boretLengde",
+              "observasjonkode": "observasjonKode",
+              "observasjonmerknad": "observasjonMerknad"
+            }
+          },
+          "geoteknisktolketlag": {
+            "drop": ["objtype"],
+            "fields": {
+              "tolketlagid": "tolketLagID",
+              "klassifiseringmetode": "klassifiseringMetode",
+              "hovedlagklassifiseringskode": "hovedLagKlassifiseringsKode",
+              "lagbeskrivelse": "lagBeskrivelse",
+              "tolketav": "tolketAv",
+              "tolkettidspunkt": "tolketTidspunkt",
+              "tolkningmerknad": "tolkningMerknad",
+              "paterrengoverflate": "påTerrengOverflate",
+              "underterrengoverflate": "underTerrengOverflate",
+              "hoyde": "høyde",
+              "hoydereferanse": "høydeReferanse"
+            },
+            "collect": {
               "eksternIdentifikasjon": {
                 "type": "EksternIdentifikasjon",
                 "from": {
@@ -123,16 +524,46 @@
           },
           "geoteknisktolketpunkt": {
             "drop": ["objtype"],
+            "fields": {
+              "tolketav": "tolketAv",
+              "tolkettidspunkt": "tolketTidspunkt",
+              "hoyde": "høyde",
+              "hoydereferanse": "høydeReferanse",
+              "digitaliseringsmalestokk": "digitaliseringsmålestokk"
+            },
             "collect": {
               "identifikasjon": {
                 "type": "Identifikasjon",
                 "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              },
+              "kvalitet": {
+                "type": "PosisjonskvalitetNADAG",
+                "from": {
+                  "målemetode": "malemetode",
+                  "målemetodeHøyde": "malemetodehoyde",
+                  "nøyaktighet": "noyaktighet",
+                  "nøyaktighetHøyde": "noyaktighethoyde"
+                }
               }
             }
           },
-          "geotekniskdokument": {
+          "geotekniskunders": {
+            "geometry": "omrade",
             "drop": ["objtype"],
+            "fields": {
+              "prosjektnavn": "prosjektNavn",
+              "undersokelseperiodefra": "undersøkelsePeriodeFra",
+              "undersokelseperiodetil": "undersøkelsePeriodeTil",
+              "representasjonkvalitet": "representasjonKvalitet",
+              "opprettetdato": "opprettetDato",
+              "prosjektnr": "prosjektNr",
+              "undersokelsearantatt": "undersøkelseÅrAntatt"
+            },
             "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              },
               "eksternIdentifikasjon": {
                 "type": "EksternIdentifikasjon",
                 "from": {
@@ -143,47 +574,1764 @@
                 }
               }
             }
+          },
+          "geotekniskundersokelsegrense": {"drop": ["objtype"]},
+          "graveprove": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "provetype": "prøvetype",
+              "densitetprovetaking": "densitetPrøvetaking",
+              "miljotekniskundersokelse": "miljøtekniskUndersøkelse"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "grunnvanndata": {
+            "drop": ["objtype"],
+            "fields": {
+              "maledato": "måleDato",
+              "dybdegrunnvannstand": "dybdeGrunnvannstand",
+              "maletidspunkt": "måleTidspunkt",
+              "observasjonkode": "observasjonKode",
+              "observasjonmerknad": "observasjonMerknad",
+              "ph": "pH",
+              "oksygeninnhold": "oksygenInnhold",
+              "boretlengde": "boretLengde",
+              "grunnvannobservasjonkode": "grunnvannObservasjonKode",
+              "ergyldig": "erGyldig"
+            }
+          },
+          "grunnvannmaling": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "insituteststarttidspunkt": "insituTestStartTidspunkt",
+              "insitutestslutttidspunkt": "insituTestSluttTidspunkt",
+              "erlangtidsobservasjon": "erLangtidsobservasjon",
+              "filterdyp": "filterDyp",
+              "filterlengde": "filterLengde",
+              "filtertype": "filterType",
+              "grunnvannakvifer": "grunnvannAkvifer",
+              "rorbunn": "rørBunn",
+              "rortopp": "rørTopp",
+              "rortype": "rørType"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "hydrauliskedata": {
+            "drop": ["objtype"],
+            "fields": {
+              "maledato": "måleDato",
+              "maletidspunkt": "måleTidspunkt",
+              "observasjonmerknad": "observasjonMerknad",
+              "hydrauliskkonduktivitet": "hydrauliskKonduktivitet",
+              "dybdegrunnvannstand": "dybdeGrunnvannstand"
+            }
+          },
+          "hydraulisktest": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "insituteststarttidspunkt": "insituTestStartTidspunkt",
+              "insitutestslutttidspunkt": "insituTestSluttTidspunkt",
+              "rorbunn": "rørBunn",
+              "rortopp": "rørTopp",
+              "rortype": "rørType"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "kanneprove": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "provetype": "prøvetype",
+              "densitetprovetaking": "densitetPrøvetaking",
+              "miljotekniskundersokelse": "miljøtekniskUndersøkelse"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "kjerneboring": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "provetype": "prøvetype",
+              "densitetprovetaking": "densitetPrøvetaking",
+              "miljotekniskundersokelse": "miljøtekniskUndersøkelse"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              },
+              "boretLengdeTilBerg": {
+                "type": "BorlengdeTilBerg",
+                "from": {"borlengdeKvalitet": "borlengdekvalitet", "borlengdeTilBerg": "borlengdetilberg"}
+              }
+            }
+          },
+          "kjerneboringdata": {
+            "drop": ["objtype"],
+            "fields": {
+              "boretlengde": "boretLengde",
+              "geologiskmaterialtekst": "geologiskMaterialTekst",
+              "geologiskmaterialtype": "geologiskMaterialType",
+              "kjerneopptak_prosent": "kjerneOpptak_Prosent",
+              "materialstruktur": "materialStruktur",
+              "observasjonkode": "observasjonKode",
+              "observasjonmerknad": "observasjonMerknad",
+              "qverdi_ja": "QVerdi_Ja",
+              "qverdi_jn": "QVerdi_Jn",
+              "qverdi_jr": "QVerdi_Jr",
+              "qverdi_jw": "QVerdi_Jw",
+              "qverdi_q": "QVerdi_Q",
+              "qverdi_qerberegnet": "QVerdi_QErBeregnet",
+              "qverdi_rqd": "QVerdi_RQD",
+              "qverdi_srf": "QVerdi_SRF",
+              "rockmassrating": "RockMassRating",
+              "sprekkefrekvens": "sprekkeFrekvens",
+              "sprekkematerialtekst": "sprekkeMaterialTekst",
+              "sprekkematerialtype": "sprekkeMaterialType",
+              "strokfall_fall": "strøkFall_Fall",
+              "strokfall_strok": "strøkFall_Strøk"
+            }
+          },
+          "kjerneprove": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "provetype": "prøvetype",
+              "densitetprovetaking": "densitetPrøvetaking",
+              "miljotekniskundersokelse": "miljøtekniskUndersøkelse"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              },
+              "boretLengdeTilBerg": {
+                "type": "BorlengdeTilBerg",
+                "from": {"borlengdeKvalitet": "borlengdekvalitet", "borlengdeTilBerg": "borlengdetilberg"}
+              }
+            }
+          },
+          "kombinasjonsondering": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "torvtykkelse": "torvTykkelse",
+              "boretlengdeiberg": "boretLengdeIBerg",
+              "makslast": "maksLast"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              },
+              "boretLengdeTilBerg": {
+                "type": "BorlengdeTilBerg",
+                "from": {"borlengdeKvalitet": "borlengdekvalitet", "borlengdeTilBerg": "borlengdetilberg"}
+              }
+            }
+          },
+          "kombinasjonsonderingdata": {
+            "drop": ["objtype"],
+            "fields": {
+              "anvendtlast": "anvendtLast",
+              "boretlengde": "boretLengde",
+              "dreiemoment": "dreieMoment",
+              "nedpressinghastighet": "nedpressingHastighet",
+              "nedpressingkraft": "nedpressingKraft",
+              "nedpressingtid": "nedpressingTid",
+              "observasjonkode": "observasjonKode",
+              "observasjonmerknad": "observasjonMerknad",
+              "rotasjonhastighet": "rotasjonHastighet",
+              "slagfrekvens": "slagFrekvens",
+              "spylemengde": "spyleMengde",
+              "spyletrykk": "spyleTrykk"
+            }
+          },
+          "miljoundersokelse": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "provetype": "prøvetype",
+              "densitetprovetaking": "densitetPrøvetaking",
+              "miljotekniskundersokelse": "miljøtekniskUndersøkelse"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "naverprove": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "provetype": "prøvetype",
+              "densitetprovetaking": "densitetPrøvetaking",
+              "miljotekniskundersokelse": "miljøtekniskUndersøkelse"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "overvakningdata": {
+            "drop": ["objtype"],
+            "fields": {
+              "maletidspunkt": "måleTidspunkt",
+              "nedrealarmniva": "nedreAlarmNivå",
+              "ovrealarmniva": "øvreAlarmNivå",
+              "maledato": "måleDato",
+              "observasjonmerknad": "observasjonMerknad"
+            }
+          },
+          "platebelastning": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "insituteststarttidspunkt": "insituTestStartTidspunkt",
+              "insitutestslutttidspunkt": "insituTestSluttTidspunkt",
+              "lasttrinnantall": "lasttrinnAntall",
+              "arealplate": "arealPlate"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "platebelastningdata": {
+            "drop": ["objtype"],
+            "fields": {
+              "tidfrastart": "tidFraStart",
+              "anvendtlast": "anvendtLast",
+              "nedpressinghastighet": "nedpressingHastighet"
+            }
+          },
+          "poretrykkdata": {
+            "drop": ["objtype"],
+            "fields": {
+              "avlesing0kontroll": "avlesing0Kontroll",
+              "avlesingetter0kontroll": "avlesingEtter0Kontroll",
+              "avlesingfor0kontroll": "avlesingFør0Kontroll",
+              "avstandmanometerfilterspiss": "avstandManometerFilterspiss",
+              "avstandtoppslangetilvannstand": "avstandToppSlangeTilVannstand",
+              "barometertrykk": "barometerTrykk",
+              "dybdegrunnvannstand": "dybdeGrunnvannstand",
+              "maledato": "måleDato",
+              "maletidspunkt": "måleTidspunkt",
+              "observasjonkode": "observasjonKode",
+              "observasjonmerknad": "observasjonMerknad",
+              "trykkhoyde": "trykkhøyde"
+            }
+          },
+          "poretrykkdatainsitu": {
+            "drop": ["objtype"],
+            "fields": {
+              "boretdybde": "boretDybde",
+              "observasjonkode": "observasjonKode",
+              "observasjonmerknad": "observasjonMerknad",
+              "boretlengde": "boretLengde"
+            }
+          },
+          "poretrykkmaling": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "insituteststarttidspunkt": "insituTestStartTidspunkt",
+              "insitutestslutttidspunkt": "insituTestSluttTidspunkt",
+              "installasjontidspunkt": "installasjonTidspunkt",
+              "filterlengde": "filterLengde",
+              "kotespiss": "koteSpiss",
+              "filtertype": "filterType",
+              "rortoppfilter": "rørToppFilter",
+              "rortoppslange": "rørToppSlange",
+              "rortopp": "rørTopp",
+              "rorbunn": "rørBunn",
+              "malerspissnummer": "målerspissNummer",
+              "malerkategori": "målerKategori",
+              "malertype": "målerType"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "ramprove": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "provetype": "prøvetype",
+              "densitetprovetaking": "densitetPrøvetaking",
+              "miljotekniskundersokelse": "miljøtekniskUndersøkelse"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "sedimentprove": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "provetype": "prøvetype",
+              "densitetprovetaking": "densitetPrøvetaking",
+              "miljotekniskundersokelse": "miljøtekniskUndersøkelse"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "skovlprove": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "provetype": "prøvetype",
+              "densitetprovetaking": "densitetPrøvetaking",
+              "miljotekniskundersokelse": "miljøtekniskUndersøkelse"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "statisksondering": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "torvtykkelse": "torvTykkelse",
+              "teleniva": "telenivå"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "statisksonderingdata": {
+            "drop": ["objtype"],
+            "fields": {
+              "boretlengde": "boretLengde",
+              "halveomdreininger": "halveOmdreininger",
+              "medslag": "medSlag",
+              "nedpressingtid": "nedpressingTid",
+              "nedsynkninghastighet": "nedsynkningHastighet",
+              "observasjonkode": "observasjonKode",
+              "observasjonmerknad": "observasjonMerknad",
+              "rotasjonhastighet": "rotasjonHastighet",
+              "harrotasjon": "harRotasjon",
+              "sidefriksjon": "sideFriksjon",
+              "slagfrekvens": "slagFrekvens"
+            }
+          },
+          "stempelprove": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "provetype": "prøvetype",
+              "densitetprovetaking": "densitetPrøvetaking",
+              "miljotekniskundersokelse": "miljøtekniskUndersøkelse"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "trykksondering": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "insituteststarttidspunkt": "insituTestStartTidspunkt",
+              "insitutestslutttidspunkt": "insituTestSluttTidspunkt",
+              "cptkorreksjonsfaktor": "cptKorreksjonsFaktor",
+              "filtertype": "filterType",
+              "initiellspissmotstand": "initiellSpissmotstand",
+              "metningsmedium": "metningsMedium",
+              "nedpressingskapasitet": "nedpressingsKapasitet",
+              "nedpressningshastighet": "nedpressningsHastighet",
+              "nullpunktskorreksjon": "nullpunktsKorreksjon",
+              "rorkappekorreksjonsfaktor": "rørKappeKorreksjonsFaktor",
+              "sidefriksjonkorreksjon": "sidefriksjonKorreksjon",
+              "sondeidentifikasjon": "sondeIdentifikasjon",
+              "sondekalibreringdato": "sondeKalibreringDato",
+              "sondekvalitetklasse": "sondeKvalitetKlasse",
+              "spisskorreksjonfaktor": "spissKorreksjonFaktor",
+              "spisstype": "spissType",
+              "atmosferisktrykkkorreksjon": "atmosferiskTrykkKorreksjon",
+              "hylseradiekorreksjon": "hylseRadieKorreksjon"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "trykksonderingdata": {
+            "drop": ["objtype"],
+            "fields": {
+              "anvendtlast": "anvendtLast",
+              "boretdybde": "boretDybde",
+              "boretlengde": "boretLengde",
+              "initieltporetrykk": "initieltPoretrykk",
+              "korrigertfriksjon": "korrigertFriksjon",
+              "korrigertnedpressningskraft": "korrigertNedpressningsKraft",
+              "nedpressinghastighet": "nedpressingHastighet",
+              "nedpressingskraft": "nedpressingsKraft",
+              "nedpressingstid": "nedpressingsTid",
+              "observasjonkode": "observasjonKode",
+              "observasjonmerknad": "observasjonMerknad",
+              "skjerbolgehastighet": "skjærbølgeHastighet",
+              "nedpressingtrykk": "nedpressingTrykk"
+            }
+          },
+          "vannprove": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "provetype": "prøvetype",
+              "densitetprovetaking": "densitetPrøvetaking",
+              "miljotekniskundersokelse": "miljøtekniskUndersøkelse",
+              "vannprovetype": "vannPrøveType"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "vingeboring": {
+            "drop": ["objtype"],
+            "fields": {
+              "fraborlengde": "fraBorlengde",
+              "tilborlengde": "tilBorlengde",
+              "insituteststarttidspunkt": "insituTestStartTidspunkt",
+              "insitutestslutttidspunkt": "insituTestSluttTidspunkt",
+              "vannstandiborehull": "vannstandIBorehull",
+              "vingediameter": "vingeDiameter",
+              "vingehoyde": "vingeHøyde",
+              "vingeidentitet": "vingeIdentitet"
+            },
+            "collect": {
+              "identifikasjon": {
+                "type": "Identifikasjon",
+                "from": {"lokalId": "lokalid", "navnerom": "navnerom", "versjonId": "versjonid"}
+              }
+            }
+          },
+          "vingeboringdata": {
+            "drop": ["objtype"],
+            "fields": {
+              "boretdybde": "boretDybde",
+              "effektivdensitet": "effektivDensitet",
+              "korrigertskjerfasthet": "korrigertSkjærfasthet",
+              "observasjonkode": "observasjonKode",
+              "observasjonmerknad": "observasjonMerknad",
+              "omrortskjerfasthet": "omrørtSkjærfasthet",
+              "omrorttorsjonmoment": "omrørtTorsjonMoment",
+              "uomrortskjerfasthet": "uomrørtSkjærfasthet",
+              "uomrorttorsjonmoment": "uomrørtTorsjonMoment",
+              "boretlengde": "boretLengde",
+              "plastisitetindeks": "plastisitetIndeks"
+            }
           }
         }
       }
     }
   ],
-  "links": {
-    "geotekniskunders": {
-      "undersPkt": {
-        "to": "geotekniskborehull",
-        "through": {"table": "undersomr_underspkt", "from": "undersomr_fk", "to": "underspkt_fk"}
+  "collections": {
+    "blokkprove": {
+      "title": "BlokkPrøve",
+      "description": "fysisk prøvemateriale manuelt skjært ut fra bunnen av en utgravning eller ved hjelp av spesialutviklet prøvetakingsutstyr",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "prøvetype": {
+          "description": "klassifisering av fysisk prøvemateriale, avhengig av type prøvetaking og jordart"
+        },
+        "densitetPrøvetaking": {"description": "vekt pr. volumenhet"},
+        "miljøtekniskUndersøkelse": {"description": "beskrivelse og resultater fra miljøteknisk undersøkelse"}
       },
-      "feltUnders": {"to": "geotekniskfeltunders", "inverseField": "tilhorergu_fk"},
-      "harTolkning": {"to": "geoteknisktolketpunkt", "inverseField": "tilhorergu_fk"},
-      "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorergu_fk"}
+      "links": {"tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}}
+    },
+    "deformasjonmaledata": {
+      "title": "DeformasjonMåleData",
+      "description": "data fra måling av setning ved angitt måletidspunkt",
+      "properties": {
+        "måleDato": {"description": "dato for utførelse av målingen"},
+        "måleTidspunkt": {"description": "tidspunkt for gjennomføring av målingen"},
+        "deformasjonObservasjonKode": {"description": "observasjonskoder for markering av hendelser i setningsmålingen"},
+        "observasjonMerknad": {"description": "merknad til observasjoner i setningsmålingen"},
+        "setning": {
+          "description": "vertikal komponent av målt deformasjon. observert høydenivå (z) for setningsmåling"
+        },
+        "deformasjonX": {"description": "deformasjonskomponent i x-retning. observert høydenivå (z) for setningen"},
+        "deformasjonY": {"description": "deformasjonskomponent i y-retning. observert høydenivå (z) for setningen"},
+        "deformasjonZ": {"description": "deformasjonskomponent i z-retning. observert høydenivå (z) for setningen"},
+        "erGyldig": {"description": "gyldighet av data, hvis falsk så er det kun til informasjon"},
+        "boretLengde": {"description": "total lengde av borehullets forløp, tilsvarer dyp ved vertikal boring"},
+        "observasjonKode": {
+          "description": "observasjonskoder for markering av hendelser. Kodene er (0..*) tallkoder gitt i en tekststreng med mellomrom mellom hver kode hvis mer enn 1. Kodene er beskrevet i kodelisten GeotekniskBoreObservasjonskode."
+        }
+      },
+      "links": {"deformasjonMåling": {"to": "deformasjonmaling", "field": "tilhorerdeformasjonmaling_fk"}}
+    },
+    "deformasjonmaling": {
+      "title": "DeformasjonMåling",
+      "description": "undersøkelse for måling av setninger og deformasjoner i felt",
+      "properties": {
+        "datafangstdato": {
+          "description": "dato når objektet siste gang ble registrert/observert/målt i terrenget Merknad: I mange tilfeller er denne forskjellig fra Oppdateringsdato, da registrerte endringer kan bufres i en kortere eller lengre periode før disse legges inn i databasen. Ved førstegangsregistrering settes Datafangstdato lik førsteDatafangstdato."
+        },
+        "digitaliseringsmålestokk": {
+          "description": "kartmålestokk registreringene/ datene er hentet fra/ registrert på Eksempel: 1:50 000 = 50000."
+        },
+        "identifikasjon": {
+          "description": "unik identifikasjon av et objekt Merknad: Bør bruke UUID. se http://en.wikipedia.org/wiki/UUID De som ikke benytter UUID må selv sørge for at denne er globalt unik."
+        },
+        "kvalitet": {"description": "beskrivelse av kvaliteten på stedfestingen"},
+        "oppdateringsdato": {
+          "description": "dato for siste endring på objektetdataene Merknad: Oppdateringsdato kan være forskjellig fra Datafangsdato ved at data som er registrert kan bufres en kortere eller lengre periode før disse legges inn i datasystemet (databasen). -Definition- Date and time at which this version of the spatial object was inserted or changed in the spatial data set."
+        },
+        "observasjonStart": {"description": "startdato for observasjon"},
+        "observasjonSlutt": {"description": "sluttdato for observasjon"},
+        "observatør": {"description": "identifikasjon av operatøren som utfører observasjonen"},
+        "opphav": {
+          "description": "referanse til opphavsmaterialet, kildematerialet, organisasjons/publiseringskilde Merknad: Kan også beskrive navn på person og årsak til oppdatering"
+        },
+        "boretAzimuth": {
+          "description": "vinkelen mellom en referansevektor i et referanseplan og en annen vektor i det samme planet som peker mot noe av interesse"
+        },
+        "boretHelningsgrad": {"description": "helning hvor 90 grader er vertikalt , 0 grader er horisontalt"},
+        "boretLengde": {"description": "total lengde av borehullets forløp, tilsvarer dyp ved vertikal boring"},
+        "boretLengdeTilBerg": {"description": "dybde til fjell som ikke er målt men basert på tolkning"},
+        "dybdeFraGittPosisjon": {
+          "description": "avstanden fra måleutstyret og ned til det punkt på jordoverflaten hvor boring/måling faktisk starter Merknad: Borehullundersøkelsens posisjon er vanligvis angitt med x,y,z-koordinat. Disse verdiene representerer vanligvis et punkt på jordoverflaten. Dybden fra denne gitte posisjon vil da være 0. Hvis boringen derimot er utført fra flåte, skip eller is, er det viktig at dybdeFraGittPosisjon blir angitt. Denne vil da være avstanden fra måleutstyrets senter (0 dybde) og ned til havbunnen, innsjøbunnen eller elvebunnen hvor sonderingen/boringen faktisk starter fra)."
+        },
+        "dybdeFraVannoverflaten": {"description": "den lengden hvor sonderingsutstyret befinner seg i vann"},
+        "lenkeTilTileggsinfo": {"description": "Lenke til mer informasjon (URL)"},
+        "værforholdVedBoring": {"description": "beskrivelse av værforhold under utførelsen av borehullundersøkelsen"},
+        "høyde": {"description": "Høyde for observasjon ved start observasjon"},
+        "høydeReferanse": {"description": "Referansesystem for høydeangivelse, som EPSG-kode."},
+        "undersøkelseNr": {"description": "Nummer på observasjon benyttet i den geotekniske undersøkelsen"},
+        "eksternIdentifikasjon": {
+          "description": "Identifikasjon av et objekt, ivaretatt av den ansvarlige levernadør, som kan benyttes av eksterne applikasjoner som referanse til objektet."
+        },
+        "opprettetDato": {"description": "Når objektet ble opprettet i database (Nadag)"},
+        "dybdeGrunnvannstand": {
+          "description": "dybde fra terrengoverflaten til det nivå i grunnen der alle porene i jorden er mettet med vann og poretrykket begynner å stige"
+        },
+        "forboretDiameter": {"description": "diameter av forboret hull i en borhullundersøkelse"},
+        "forboretLengde": {"description": "Lengde av forboret hull i en borhullundersøkelse"},
+        "forboringMetode": {"description": "metode brukt til boring uten registrering av data"},
+        "stoppKode": {
+          "description": "tosifret tall som benyttes for å angi årsak til avslutning av borehullundersøkelse"
+        },
+        "forboretStartLengde": {"description": "startlengde for hvor forboring startet i en borhullundersøkelse"},
+        "absoluttverdi": {"description": "verdi for målt bevegelse, uten angitt forteg"},
+        "installasjonTidspunkt": {"description": "tidspunktet måleren ble installert"},
+        "installasjonNivå": {
+          "description": "dybdemåleren er installert i og det punkt der setningen måles (z-nivå installasjon)"
+        },
+        "målertype": {"description": "type setningsmåler (setningsplate, setningsbolt, slange)"},
+        "målepunkt": {
+          "description": "registrering av referansepunkt for setningsmåling (z-nivå måling). Kan avvike fra installasjonsnivå"
+        }
+      },
+      "links": {
+        "harOvervåkningObservasjon": {"to": "deformasjonovervakningdata", "inverseField": "tilhorerdeformasjonmaling_fk"},
+        "harSetningObservasjon": {"to": "deformasjonmaledata", "inverseField": "tilhorerdeformasjonmaling_fk"},
+        "tilhørerGB": {"to": "geotekniskborehull", "field": "tilhorergb_fk"}
+      }
+    },
+    "deformasjonovervakningdata": {
+      "title": "DeformasjonOvervåkningData",
+      "description": "data fra overvåkning av setningsmåling, grunnvannsstand, poretrykk, rystelser eller andre overvåkningsdata",
+      "properties": {
+        "nedreAlarmNivå": {"description": "kriterium for alarmtilstand, nedre grense for måleverdi"},
+        "øvreAlarmNivå": {"description": "kriterium for alarmtilstand, øvre grense for måleverdi"},
+        "måleDato": {"description": "dato for utførelse av målingen"},
+        "måleTidspunkt": {"description": "tidspunkt for gjennomføring av målingen"},
+        "observasjonMerknad": {"description": "merknad til observasjoner i setningsmålingen"},
+        "akvifer": {"description": "grunnvannsmagasin"}
+      },
+      "links": {"deformasjonMåling": {"to": "deformasjonmaling", "field": "tilhorerdeformasjonmaling_fk"}}
+    },
+    "dilatometertest": {
+      "title": "DilatometerTest",
+      "description": "en enkel innretning, formet som et flatt blad designet for å trykkes ned i bakken. Merknad: ble utviklet for å bestemme modulus for en jordart.",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "insituTestStartTidspunkt": {"description": "tidspunkt for start av in situ prøvningen"},
+        "insituTestSluttTidspunkt": {"description": "tidspunkt for stopp av in situ prøvningen"},
+        "materialIndeks": {"description": "materialindeks"},
+        "horisontalSpenningIndeks": {"description": "horisontalspenning index"},
+        "dilatometerModulus": {"description": "dilatometer modulus (enhetsløs)"}
+      },
+      "links": {
+        "dilatometerObservasjon": {"to": "dilatometertestdata", "inverseField": "dilatometertest_fk"},
+        "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
+      }
+    },
+    "dilatometertestdata": {
+      "title": "DilatometerTestData",
+      "description": "en enkel innretning, formet som et flatt blad designet for å trykkes ned i bakken. Merknad: ble utviklet for å bestemme modulus for en jordart.",
+      "properties": {
+        "boretDybde": {
+          "description": "dybde fra 0 nivå, hvor z verdien til undersøkelsens posisjon er satt til 0. Angir hvor dypt det er boret"
+        },
+        "observasjonMerknad": {"description": "tekst som beskriver observasjonen"},
+        "observasjonKode": {
+          "description": "kode som angir observasjonen. Kodene er (0..*) tallkoder gitt i en tekststreng med mellomrom mellom hver kode hvis mer enn 1. Kodene er beskrevet i kodelisten GeotekniskBoreObservasjonskode."
+        },
+        "kontaktTrykkP0": {"description": "gasstrykk når membran ikke lenger har kontakt"},
+        "ekspansjonTrykkP1": {"description": "gasstrykk når senter av membran har flyttet seg 1,1 mm"},
+        "horisontalKraft": {"description": "horisontal last"},
+        "poretrykk": {
+          "description": "trykket i porevannet angitt som kraft pr. flateenhet, med atmosfæretrykket som nullpunkt"
+        }
+      },
+      "links": {"dilatometerTest": {"to": "dilatometertest", "field": "dilatometertest_fk"}}
+    },
+    "dissipasjondata": {
+      "title": "DissipasjonData",
+      "description": "data fra måling av dissipasjon (drenasje) i felt, aktuelt ved utførelse av dissipasjonstest i CPTU",
+      "properties": {
+        "boretDybde": {"description": "nivå for utførelse av dissipasjonstest"},
+        "dissipasjonsPoretrykkU1": {
+          "description": "reduksjon av poretrykk i filterposisjon 1 (spiss) som funksjon av tid i dissipasjonstest"
+        },
+        "dissipasjonsPoretrykkU2": {
+          "description": "reduksjon av poretrykk i filterposisjon 2 (bak spiss) som funksjon av tid i dissipasjonstest"
+        },
+        "dissipasjonsPoretrykkU3": {
+          "description": "reduksjon av poretrykk i filterposisjon 3 (bak friksjonshylse) som funksjon av tid i dissipasjonstest"
+        },
+        "dissipasjonsTidspunkt": {"description": "angitt tidspunkt i dissipasjonstest"},
+        "friksjon": {
+          "description": "målt sidefriksjon ved nedpressing av trykksonde (friksjonskraft dividert med areal av friksjonshylse)"
+        },
+        "observasjonKode": {
+          "description": "observasjonskoder for markering av hendelser i dissipasjonstesten. Kodene er (0..*) tallkoder gitt i en tekststreng med mellomrom mellom hver kode hvis mer enn 1. Kodene er beskrevet i kodelisten GeotekniskBoreObservasjonskode."
+        },
+        "observasjonMerknad": {"description": "merknad til observasjoner i dissipasjonstesten"},
+        "poretrykk1": {
+          "description": "poretrykk som utvikles i filterposisjon 1 (spiss) ved nedpressing av trykksonde"
+        },
+        "poretrykk2": {
+          "description": "poretrykk som utvikles i filterposisjon 2 (bak spiss) ved nedpressing av trykksonde"
+        },
+        "poretrykk3": {
+          "description": "poretrykk som utvikles i filterposisjon 3 (bak friksjonshylse) ved nedpressing av trykksonde"
+        },
+        "spissmotstand": {
+          "description": "målt spissmotstand ved nedpressing av trykksonde (spisskraft dividert med tverrsnittsareal av trykksonde)"
+        }
+      },
+      "links": {"trykksondering": {"to": "trykksondering", "field": "trykksondering_fk"}}
+    },
+    "dynamisksondering": {
+      "title": "DynamiskSondering",
+      "description": "sondering som benytter slag på borstrengen ved penetrasjon, benevnes også som ramsondering, flere liknende metoder aktuelle",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "torvTykkelse": {"description": "tykkelse på torvlag i meter"},
+        "antPrøveuttakForstyrretMatr": {"description": "antall prøver av fysisk prøvemateriale som er tatt opp under sonderingen"}
+      },
+      "links": {
+        "dynamiskSonderingObservasjon": {"to": "dynamisksonderingdata", "inverseField": "dynamisksondering_fk"},
+        "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
+      }
+    },
+    "dynamisksonderingdata": {
+      "title": "DynamiskSonderingData",
+      "description": "innsamlede data for utførelse og registrering ved gjennomføring av slagsondering",
+      "properties": {
+        "boretLengde": {
+          "description": "boret dybde i forhold til terrengoverflaten eller annet angitt referansenivå"
+        },
+        "dreieMoment": {
+          "description": "anvendt dreiemoment på borstrengen ved penetrasjon og rotasjon av stangsystemet"
+        },
+        "fallHøyde": {"description": "høyde for slagenhet over topp av stangsystemet i sonderingen"},
+        "harRotasjon": {"description": "markering av rotasjon ved penetrasjon av borstreng"},
+        "nedpressingTid": {"description": "tidsregistrering under nedpressing av stangsystemet, målt per meter"},
+        "observasjonKode": {
+          "description": "observasjonskoder for markering av hendelser i sonderingen. Kodene er (0..*) tallkoder gitt i en tekststreng med mellomrom mellom hver kode hvis mer enn 1. Kodene er beskrevet i kodelisten GeotekniskBoreObservasjonskode."
+        },
+        "observasjonMerknad": {"description": "merknad til observasjoner i sonderingen"},
+        "prøveuttakNummer": {
+          "description": "markering av prøvenummer ved opptak av fysisk prøvemateriale under sonderingen"
+        },
+        "ramMotstand": {
+          "description": "penetrasjonsmotstand mot ramming av borstrengen uttrykt i synk per antall påførte slag"
+        },
+        "rotasjonHastighet": {
+          "description": "antall omdreininger av stangsystemet per tidsenhet ved penetrasjon av borstrengen"
+        },
+        "slagFrekvens": {"description": "slagfrekvens ved anvendelse av slag på borstrengen"}
+      },
+      "links": {"dynamiskSondering": {"to": "dynamisksondering", "field": "dynamisksondering_fk"}}
+    },
+    "gassdata": {
+      "title": "GassData",
+      "description": "resultater fra gassmålinger",
+      "properties": {
+        "CH4": {"description": "innhold av metangass i poreluften"},
+        "HG": {"description": "innhold av kvikksølv i poreluften"}
+      },
+      "links": {"gassMåling": {"to": "gassmaling", "field": "gassmaling_fk"}}
+    },
+    "gassmaling": {
+      "title": "GassMåling",
+      "description": "måling av gass",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "insituTestStartTidspunkt": {"description": "tidspunkt for start av in situ prøvningen"},
+        "insituTestSluttTidspunkt": {"description": "tidspunkt for stopp av in situ prøvningen"},
+        "plassering": {"description": "beskrivelse av plassering"},
+        "byggNummer": {"description": "nummer som identifiserer bygg"}
+      },
+      "links": {
+        "gassObservasjon": {"to": "gassdata", "inverseField": "gassmaling_fk"},
+        "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
+      }
+    },
+    "gassprove": {
+      "title": "GassPrøve",
+      "description": "gassprøve fra poreluft",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "prøvetype": {
+          "description": "klassifisering av fysisk prøvemateriale, avhengig av type prøvetaking og jordart"
+        },
+        "densitetPrøvetaking": {"description": "vekt pr. volumenhet"},
+        "miljøtekniskUndersøkelse": {"description": "beskrivelse og resultater fra miljøteknisk undersøkelse"}
+      },
+      "links": {"tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}}
     },
     "geotekniskborehull": {
-      "undersOmr": {
-        "to": "geotekniskunders",
-        "through": {"table": "undersomr_underspkt", "from": "underspkt_fk", "to": "undersomr_fk"}
+      "title": "GeotekniskBorehull",
+      "description": "geografisk område representert ved et punkt som er den logiske enhet for tolking av laginndeling og egenskaper til de forskjellige jordlag",
+      "properties": {
+        "datafangstdato": {
+          "description": "dato når objektet siste gang ble registrert/observert/målt i terrenget Merknad: I mange tilfeller er denne forskjellig fra Oppdateringsdato, da registrerte endringer kan bufres i en kortere eller lengre periode før disse legges inn i databasen. Ved førstegangsregistrering settes Datafangstdato lik førsteDatafangstdato."
+        },
+        "digitaliseringsmålestokk": {
+          "description": "kartmålestokk registreringene/ datene er hentet fra/ registrert på Eksempel: 1:50 000 = 50000."
+        },
+        "identifikasjon": {
+          "description": "unik identifikasjon av et objekt Merknad: Bør bruke UUID. se http://en.wikipedia.org/wiki/UUID De som ikke benytter UUID må selv sørge for at denne er globalt unik."
+        },
+        "kvalitet": {"description": "beskrivelse av kvaliteten på stedfestingen"},
+        "oppdateringsdato": {
+          "description": "dato for siste endring på objektetdataene Merknad: Oppdateringsdato kan være forskjellig fra Datafangsdato ved at data som er registrert kan bufres en kortere eller lengre periode før disse legges inn i datasystemet (databasen). -Definition- Date and time at which this version of the spatial object was inserted or changed in the spatial data set."
+        },
+        "antallBorehullUndersøkelser": {
+          "description": "antall borehullsundersøkeelser i borehullets område Merknad: Borhullet er et logisk borhull hvor det innen et lite område er foretatt flere fysiske borhullsundersøkelser som tilhører det samme borehull."
+        },
+        "beskrivelse": {"description": "forklaring til objektet og undersøkelser utført på lokaliteten"},
+        "boretLengdeTilBerg": {"description": "dybde til berg som ikke er målt men basert på tolkning"},
+        "boreNr": {"description": "Nummer på borehull benyttet i den geotekniske undersøkelsen"},
+        "høyde": {"description": "Terrenghøyde ved start borehull"},
+        "høydeReferanse": {"description": "Referansesystem for høydeangivelse, som EPSG-kode."},
+        "opprettetDato": {"description": "Når objektet ble opprettet i database (Nadag)"},
+        "eksternIdentifikasjon": {
+          "description": "Identifikasjon av et objekt, ivaretatt av den ansvarlige leverandør, som kan benyttes av eksterne applikasjoner som referanse til objektet."
+        },
+        "kvikkleirePåvisning": {
+          "description": "Grad av sikkerhet for påvisning av kvikkleire (omrørt skjærfasthet mindre eller lik 0,5 kPa) eller sprøbruddmateriale (omrørt skjærfasthet mindre enn 2 kPa)"
+        },
+        "opprinneligGeotekniskUndersID": {
+          "description": "opprinneligGeotekniskUndersID - LokalID fra opprinnelig Geoteknisk undersøkelse. Benyttes for å identifisere orginal undersøkelse med rapporter etc. ved bruk av samme GeotekniskBorehull i flere undersøkelser."
+        },
+        "opphav": {
+          "description": "referanse til opphavsmaterialet, kildematerialet, organisasjons/publiseringskilde"
+        },
+        "maksBoretLengde": {"description": "Lengste boret lengde for borehullsundersøkelsene i dette borhullet"}
       },
-      "harUndersøkelse": {"to": "geotekniskborehullunders", "inverseField": "underspkt_fk"},
-      "harTolkning": {"to": "geoteknisktolketpunkt", "inverseField": "tilhorergb_fk"},
-      "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorergb_fk"}
+      "links": {
+        "harUndersøkelse": {"to": "geotekniskborehullunders", "inverseField": "underspkt_fk"},
+        "harTolkning": {"to": "geoteknisktolketpunkt", "inverseField": "tilhorergb_fk"},
+        "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorergb_fk"},
+        "harObservasjon": {"to": "deformasjonmaling", "inverseField": "tilhorergb_fk"},
+        "undersOmr": {
+          "to": "geotekniskunders",
+          "through": {"table": "undersomr_underspkt", "from": "underspkt_fk", "to": "undersomr_fk"}
+        }
+      }
     },
     "geotekniskborehullunders": {
-      "undersPkt": {"to": "geotekniskborehull", "field": "underspkt_fk"},
-      "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorergbu_fk"}
-    },
-    "geotekniskfeltunders": {
-      "tilhørerGU": {"to": "geotekniskunders", "field": "tilhorergu_fk"},
-      "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorerfeltunders_fk"}
-    },
-    "geoteknisktolketpunkt": {
-      "tilhørerGU": {"to": "geotekniskunders", "field": "tilhorergu_fk"},
-      "tilhørerGB": {"to": "geotekniskborehull", "field": "tilhorergb_fk"}
+      "title": "GeotekniskBorehullUnders",
+      "description": "geografisk punkt hvor det er utført feltforsøk, prøvetaking, måling av poretrykk osv. med tilhørende observasjoner",
+      "properties": {
+        "datafangstdato": {
+          "description": "dato når objektet siste gang ble registrert/observert/målt i terrenget Merknad: I mange tilfeller er denne forskjellig fra Oppdateringsdato, da registrerte endringer kan bufres i en kortere eller lengre periode før disse legges inn i databasen. Ved førstegangsregistrering settes Datafangstdato lik førsteDatafangstdato."
+        },
+        "digitaliseringsmålestokk": {
+          "description": "kartmålestokk registreringene/ datene er hentet fra/ registrert på Eksempel: 1:50 000 = 50000."
+        },
+        "identifikasjon": {
+          "description": "unik identifikasjon av et objekt Merknad: Bør bruke UUID. se http://en.wikipedia.org/wiki/UUID De som ikke benytter UUID må selv sørge for at denne er globalt unik."
+        },
+        "kvalitet": {"description": "beskrivelse av kvaliteten på stedfestingen"},
+        "oppdateringsdato": {
+          "description": "dato for siste endring på objektetdataene Merknad: Oppdateringsdato kan være forskjellig fra Datafangsdato ved at data som er registrert kan bufres en kortere eller lengre periode før disse legges inn i datasystemet (databasen). -Definition- Date and time at which this version of the spatial object was inserted or changed in the spatial data set."
+        },
+        "boreBeskrivelse": {"description": "forklaring av hva som er utført og/eller observert i denne undersøkelsen"},
+        "boretAzimuth": {
+          "description": "vinkelen mellom en referansevektor i et referanseplan og en annen vektor i det samme planet som peker mot noe av interesse"
+        },
+        "boretHelningsgrad": {"description": "helning hvor 90 grader er vertikalt, 0 grader er horisontalt"},
+        "boretLengde": {"description": "total lengde av borehullets forløp, tilsvarer dyp ved vertikal boring"},
+        "boretLengdeTilBerg": {"description": "dybde til fjell som ikke er målt men basert på tolkning"},
+        "dybdeFraGittPosisjon": {
+          "description": "avstanden fra måleutstyret og ned til det punkt på jordoverflaten hvor boring/måling faktisk starter Merknad: Borehullundersøkelsens posisjon er vanligvis angitt med x,y,z-koordinat. Disse verdiene representerer vanligvis et punkt på jordoverflaten. Dybden fra denne gitte posisjon vil da være 0. Hvis boringen derimot er utført fra flåte, skip eller is, er det viktig at dybdeFraGittPosisjon blir angitt. Denne vil da være avstanden fra måleutstyrets senter (0 dybde) og ned til havbunnen, innsjøbunnen eller elvebunnen hvor sonderingen/boringen faktisk starter fra)."
+        },
+        "dybdeFraVannoverflaten": {
+          "description": "den lengden hvor sonderingsutstyret befinner seg i vann Merknad: Av spesiell interesse hvis boring er utført fra is eller fra flåte/skip."
+        },
+        "lenkeTilTileggsinfo": {
+          "description": "lenke til hvor en finner tilleggsinformasjon om borehullsundersøkelsen Merknad: URL/URI for aktuelt dokument, bilde, video etc."
+        },
+        "opphav": {
+          "description": "referanse til opphavsmaterialet, kildematerialet, organisasjons/publiseringskilde Merknad: Kan også beskrive navn på person og årsak til oppdatering"
+        },
+        "undersøkelseSlutt": {"description": "tidspunkt for stopp av undersøkelsen"},
+        "undersøkelseStart": {"description": "tidspunkt for start av undersøkelsen"},
+        "værforholdVedBoring": {"description": "beskrivelse av værforhold under utførelsen av borehullundersøkelsen"},
+        "høyde": {"description": "Terrenghøyde ved start borehullsundersøkelse"},
+        "høydeReferanse": {"description": "Referansesystem for høydeangivelse, som EPSG-kode."},
+        "undersøkelseNr": {"description": "Nummer på borehullundersøkelse benyttet i den geotekniske undersøkelsen"},
+        "eksternIdentifikasjon": {
+          "description": "Identifikasjon av et objekt, ivaretatt av den ansvarlige leverandør, som kan benyttes av eksterne applikasjoner som referanse til objektet."
+        },
+        "opprettetDato": {"description": "Når objektet ble opprettet i database (Nadag)"},
+        "geotekniskMetode": {"description": "Metoder benyttet ved geotekniske borehullundersøkelser"},
+        "dybdeGrunnvannstand": {
+          "description": "dybde fra terrengoverflaten til det nivå i grunnen der alle porene i jorden er mettet med vann og poretrykket begynner å stige"
+        },
+        "forboretDiameter": {"description": "diameter av forboret hull i en borhullundersøkelse"},
+        "forboretLengde": {"description": "Lengde av forboret hull i en borhullundersøkelse"},
+        "forboringMetode": {"description": "metode brukt til boring uten registrering av data"},
+        "stoppKode": {
+          "description": "tosifret tall som benyttes for å angi årsak til avslutning av borehullundersøkelse"
+        },
+        "forboretStartLengde": {"description": "startlengde for hvor forboring startet i en borhullundersøkelse"}
+      },
+      "links": {
+        "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorergbu_fk"},
+        "undersPkt": {"to": "geotekniskborehull", "field": "underspkt_fk"}
+      }
     },
     "geotekniskdokument": {
-      "tilhørerFeltUnders": {"to": "geotekniskfeltunders", "field": "tilhorerfeltunders_fk"},
-      "tilhørerGU": {"to": "geotekniskunders", "field": "tilhorergu_fk"},
-      "tilhørerGB": {"to": "geotekniskborehull", "field": "tilhorergb_fk"},
-      "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "tilhorergbu_fk"}
+      "title": "GeotekniskDokument",
+      "description": "dokument(er) tilhørende geotekniske undersøkelsesområder og borehull",
+      "properties": {
+        "dokumentID": {"description": "Unik nøkkel for dokument."},
+        "dokumentNøkkel": {"description": "Benyttes til å angi nøkkelverdi ved kall til Web-api."},
+        "dokumentType": {"description": "Type dokument. Feks. Geoteknisk rapport, Profilbilde"},
+        "dokumentFilnavn": {"description": "Filnavn på dokumentet."},
+        "dokumentURL": {"description": "Komplett URL for dokument med id."},
+        "innholdType": {"description": "Type dokumentformat, feks. Image/png, pdf"},
+        "beskrivelse": {"description": "Kort informasjon om dokumentet"},
+        "eksternIdentifikasjon": {
+          "description": "Identifikasjon av et objekt, ivaretatt av den ansvarlige leverandør, som kan benyttes av eksterne applikasjoner som referanse til objektet."
+        },
+        "dokumentNavn": {"description": "Navn på dokument"},
+        "opprettetDato": {"description": "Når objektet ble opprettet i database (Nadag)"},
+        "dokumentNr": {"description": "Feks. rapportNr."},
+        "dokumentDato": {"description": "Dato når dokument ble opprettet"}
+      },
+      "links": {
+        "tilhørerFeltUnders": {"to": "geotekniskfeltunders", "field": "tilhorerfeltunders_fk"},
+        "tilhørerGU": {"to": "geotekniskunders", "field": "tilhorergu_fk"},
+        "tilhørerGB": {"to": "geotekniskborehull", "field": "tilhorergb_fk"},
+        "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "tilhorergbu_fk"}
+      }
+    },
+    "geotekniskfeltunders": {
+      "title": "GeotekniskFeltUnders",
+      "description": "Geoteknisk feltundersøkelse",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "geotekniskFeltUndersMetode": {"description": "Metoder benyttet ved geotekniske feltundersøkelser"},
+        "eksternIdentifikasjon": {
+          "description": "Identifikasjon av et objekt, ivaretatt av den ansvarlige leverandør, som kan benyttes av eksterne applikasjoner som referanse til objektet."
+        },
+        "opprettetDato": {"description": "Når objektet ble opprettet i database (Nadag)"},
+        "tolkningMetode": {"description": "Metoder benyttet for tolkning av geotekniske feltundersøkelser"},
+        "høydeFjell": {"description": "Høyde på observert fjell"},
+        "høyde": {"description": "Terrenghøyde ved start feltundersøkelse"},
+        "høydeReferanse": {"description": "Referansesystem for høydeangivelse, som EPSG-kode."},
+        "feltundersNr": {"description": "Nummer på feltundersøkelse benyttet i den geotekniske undersøkelsen"}
+      },
+      "links": {
+        "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorerfeltunders_fk"},
+        "tilhørerGU": {"to": "geotekniskunders", "field": "tilhorergu_fk"}
+      }
+    },
+    "geotekniskproveserie": {
+      "title": "GeotekniskPrøveserie",
+      "description": "Undersøkelse gjort i et borehull i form av en prøveserie",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "prøvetype": {
+          "description": "klassifisering av fysisk prøvemateriale, avhengig av type prøvetaking og jordart"
+        },
+        "densitetPrøvetaking": {"description": "vekt pr. volumenhet"},
+        "miljøtekniskUndersøkelse": {"description": "beskrivelse og resultater fra miljøteknisk undersøkelse"},
+        "prøvegrop": {"description": "om det er benyttet prøvegrop"},
+        "prøvegropKun": {"description": "om det kun er benyttet prøvegrop"},
+        "skovelprøve": {"description": "om det er benyttet skovlprøve"},
+        "skovelprøveKun": {"description": "om det kun er benyttet skovlprøve"},
+        "erOmrørt": {"description": "om prøvserien er omrørt"},
+        "erUforstyrret": {"description": "om prøvserien er uforstyrret"}
+      },
+      "links": {
+        "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"},
+        "harPrøveseriedel": {"to": "geotekniskproveseriedel", "inverseField": "tilhorerproveserie_fk"}
+      }
+    },
+    "geotekniskproveseriedel": {
+      "title": "GeotekniskPrøveseriedel",
+      "description": "delprøve av en prøveserie",
+      "properties": {
+        "prøveMetode": {"description": "metode benyttet for å ta prøven"},
+        "prøveseriedelNavn": {"description": "navn på prøveseriedelen"},
+        "fraLengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilLengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "prøveseriedelId": {"description": "Primærnøkkel for relasjon"}
+      },
+      "links": {
+        "harData": {"to": "geotekniskproveseriedeldata", "inverseField": "tilhorerproveseriedel_fk"},
+        "tilhørerPrøveserie": {"to": "geotekniskproveserie", "field": "tilhorerproveserie_fk"}
+      }
+    },
+    "geotekniskproveseriedeldata": {
+      "title": "GeotekniskPrøveseriedelData",
+      "description": "Data som tilhører en geoteknisk prøveseriedel",
+      "properties": {
+        "lagPosisjon": {"description": "i hvilken del av prøvedelen som det er gjort undersøkelser"},
+        "prøveMetode": {"description": "metode benyttet for å ta prøven"},
+        "aksielDeformasjon": {"description": "angis i"},
+        "skjærfasthetUdrenert": {
+          "description": "bestemmelse av udrenert skjærfasthet ved enaksial trykkprøving i laboratoriet"
+        },
+        "detaljertLagSammensetning": {"description": "tekst som beskriver lagsammensetningen"},
+        "skjærfasthetOmrørt": {"description": "skjærfasthet for en kohesjonsjordart med fullstendig omrørt struktur"},
+        "densitetPrøvetaking": {"description": "vekt pr. volumenhet"},
+        "erOmrørt": {"description": "om prøvserien er omrørt"},
+        "labAnalyse": {"description": "om prøven har blitt analysert på laboratorium"},
+        "flyteGrense": {
+          "description": "bestemmelse av flytegrense ved hjelp av støt- eller konusmetode i laboratoriet Merknad: Flytegrensen angir det vanninnhold der en omrørt leire går over fra å være flytende til å bli plastisk (formbar)"
+        },
+        "glødeTap": {"description": "angis i"},
+        "plastitetsGrense": {
+          "description": "bestemmelse av plastisitetsgrense ved hjelp av utrullingsmetode Merknad: Også kalt utrullingsgrense som angir det vanninnhold der en omrørt leire går over fra plastisk (formbar) til smuldrende konsistens"
+        },
+        "sensitivitet": {
+          "description": "forholdet mellom uforstyrret og omrørt udrenert skjærfasthet for kohesjonsjord"
+        },
+        "skjærfasthetUforstyrret": {"description": "skjærfasthet for en kohesjonsjordart med uforstyrret, intakt struktur"},
+        "boretLengde": {
+          "description": "boret lengde i forhold til terrengoverflaten eller annet angitt referansenivå"
+        },
+        "vanninnhold": {
+          "description": "undersøkelse for bestemmelse av prøvematerialets vanninnhold ved tørking. Angir forholdet mellom masse vann og masse fast stoff"
+        },
+        "observasjonKode": {
+          "description": "observasjonskoder for markering av hendelser i sonderingen. Kodene er (0..*) tallkoder gitt i en tekststreng med mellomrom mellom hver kode hvis mer enn 1. Kodene er beskrevet i kodelisten GeotekniskBoreObservasjonskode."
+        },
+        "observasjonMerknad": {"description": "merknad til observasjoner i sonderingen"}
+      },
+      "links": {
+        "geotekniskPrøveseriedel": {"to": "geotekniskproveseriedel", "field": "tilhorerproveseriedel_fk"}
+      }
+    },
+    "geoteknisktolketlag": {
+      "title": "GeotekniskTolketLag",
+      "description": "Lag med geoteknisk tolkning",
+      "properties": {
+        "tolketLagID": {"description": "Unik nøkkel for tolktet lag"},
+        "klassifiseringMetode": {"description": "oversikt over klassifiseringsmetoder for bestemmelse av grunnforhold"},
+        "hovedLagKlassifiseringsKode": {
+          "description": "oversikt over lagdeling og jordart for klassifisering og identifisering av grunnforhold"
+        },
+        "lagBeskrivelse": {"description": "Beskrivelse av tolket lag feks. Sand"},
+        "tolketAv": {"description": "Hvem som har gjort tolkning"},
+        "tolketTidspunkt": {"description": "Når tolkning ble utført"},
+        "tolkningMerknad": {"description": "Kommentar til tolkning"},
+        "navn": {"description": "Navn på tolket lag"},
+        "påTerrengOverflate": {"description": "Om tolkning er på terrengoverflate"},
+        "vurdering": {
+          "description": "Hvor sikker tolkning er, med 0=Udefinert,5=Sikker og glidende skala imellom."
+        },
+        "underTerrengOverflate": {"description": "Om tolkning er under terrengoverflate"},
+        "eksternIdentifikasjon": {
+          "description": "Identifikasjon av et objekt, ivaretatt av den ansvarlige leverandør, som kan benyttes av eksterne applikasjoner som referanse til objektet."
+        },
+        "høyde": {"description": "Laghøyde for tolkning"},
+        "høydeReferanse": {"description": "referansesystem for høydeangivelse, som EPSG-kode."}
+      },
+      "links": {"tilhørerTolketPunkt": {"to": "geoteknisktolketpunkt", "field": "tilhorertolketpunkt_fk"}}
+    },
+    "geoteknisktolketpunkt": {
+      "title": "GeotekniskTolketPunkt",
+      "description": "Punkt med geoteknisk tolkning i GeotekniskTolketLag",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "tolketAv": {"description": "Hvem som har tolket punktet"},
+        "tolketTidspunkt": {"description": "Når tolkning ble utført"},
+        "navn": {"description": "Navn på tolket punkt"},
+        "høyde": {"description": "Terrenghøyde overflate for punkt med tolkning(/er)"},
+        "høydeReferanse": {"description": "Referansesystem for høydeangivelse, som EPSG-kode."},
+        "digitaliseringsmålestokk": {
+          "description": "kartmålestokk registreringene/ datene er hentet fra/ registrert på Eksempel: 1:50 000 = 50000."
+        },
+        "kvalitet": {"description": "beskrivelse av kvaliteten på stedfestingen"},
+        "oppdateringsdato": {
+          "description": "dato for siste endring på objektetdataene Merknad: Oppdateringsdato kan være forskjellig fra Datafangsdato ved at data som er registrert kan bufres en kortere eller lengre periode før disse legges inn i datasystemet (databasen). -Definition- Date and time at which this version of the spatial object was inserted or changed in the spatial data set."
+        },
+        "beskrivelse": {"description": "kort tilleggsinformasjon om punktet for tolkning/er"}
+      },
+      "links": {
+        "harTolketLag": {"to": "geoteknisktolketlag", "inverseField": "tilhorertolketpunkt_fk"},
+        "tilhørerGU": {"to": "geotekniskunders", "field": "tilhorergu_fk"},
+        "tilhørerGB": {"to": "geotekniskborehull", "field": "tilhorergb_fk"}
+      }
+    },
+    "geotekniskunders": {
+      "title": "GeotekniskUnders",
+      "description": "geografisk område hvor det finnes eller er planlagt geotekniske borehull tilhørende et gitt prosjekt",
+      "properties": {
+        "identifikasjon": {
+          "description": "unik identifikasjon av et objekt Merknad: Bør bruke UUID. se http://en.wikipedia.org/wiki/UUID De som ikke benytter UUID må selv sørge for at denne er globalt unik."
+        },
+        "oppdateringsdato": {
+          "description": "dato for siste endring på objektetdataene Merknad: Oppdateringsdato kan være forskjellig fra Datafangsdato ved at data som er registrert kan bufres en kortere eller lengre periode før disse legges inn i datasystemet (databasen). -Definition- Date and time at which this version of the spatial object was inserted or changed in the spatial data set."
+        },
+        "beskrivelse": {"description": "beskrivelse av de geovitenskaplige undersøkelsene"},
+        "oppdragsgiver": {"description": "identifikasjon av bestiller (kunde) og dennes organisasjon"},
+        "oppdragstaker": {"description": "identifikasjon av utførende organisasjon"},
+        "prosjektNavn": {"description": "prosjekt navn og/eller nummer"},
+        "undersøkelsePeriodeFra": {"description": "startdato for undersøkelsen"},
+        "undersøkelsePeriodeTil": {"description": "sluttdato for undersøkelsen"},
+        "eksternIdentifikasjon": {
+          "description": "Identifikasjon av et objekt, ivaretatt av den ansvarlige leverandør, som kan benyttes av eksterne applikasjoner som referanse til objektet."
+        },
+        "representasjonKvalitet": {
+          "description": "Angir hva avgrensningen/polygonen for en geoteknisk undersøkelse fysisk representerer."
+        },
+        "opprettetDato": {"description": "Når objektet ble opprettet i database (Nadag)"},
+        "prosjektNr": {"description": "Nummer på prosjekt benyttet for den geotekniske undersøkelsen"},
+        "opphav": {
+          "description": "referanse til opphavsmaterialet, kildematerialet, organisasjons/publiseringskilde"
+        },
+        "undersøkelseÅrAntatt": {
+          "description": "Antatt år for gjennomføring av den geotekniske undersøkelsen. For største delen av de leverte dataene har det vært dårlig infomasjon i egenskapene for undersøkelseperiode og derfor utvides det med denne egenskapen. Årstallet her er hentet fra ulike kilder i leveransene og avhengig av hva for leveranser det er varierer usikkerheten på på det antatte årstallet."
+        }
+      },
+      "links": {
+        "undersPkt": {
+          "to": "geotekniskborehull",
+          "through": {"table": "undersomr_underspkt", "from": "undersomr_fk", "to": "underspkt_fk"}
+        },
+        "feltUnders": {"to": "geotekniskfeltunders", "inverseField": "tilhorergu_fk"},
+        "harTolkning": {"to": "geoteknisktolketpunkt", "inverseField": "tilhorergu_fk"},
+        "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorergu_fk"}
+      }
+    },
+    "geotekniskundersokelsegrense": {
+      "title": "GeotekniskUndersøkelseGrense",
+      "description": "avgrensning av et område for geotekniske undersøkelser. Merk: Benyttes kun for de formater som krever egen geometri for avgrensning av flate."
+    },
+    "graveprove": {
+      "title": "GravePrøve",
+      "description": "omrørt fysisk prøvemateriale manuelt gravd ut fra sjakt eller grøft",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "prøvetype": {
+          "description": "klassifisering av fysisk prøvemateriale, avhengig av type prøvetaking og jordart"
+        },
+        "densitetPrøvetaking": {"description": "vekt pr. volumenhet"},
+        "miljøtekniskUndersøkelse": {"description": "beskrivelse og resultater fra miljøteknisk undersøkelse"}
+      },
+      "links": {"tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}}
+    },
+    "grunnvanndata": {
+      "title": "GrunnvannData",
+      "description": "data fra måling av grunnvannstand, med observasjonskoder, kommentarer og tidsstempel for angitt måletidspunkt",
+      "properties": {
+        "måleDato": {"description": "dato for utførelse av grunnvannsmålingen"},
+        "dybdeGrunnvannstand": {"description": "angivelse av vannstand i grunnen og/eller i målerør (z-nivå)"},
+        "måleTidspunkt": {"description": "tidspunkt for gjennomføring av grunnvannsmålingen"},
+        "observasjonKode": {
+          "description": "observasjonskoder for markering av hendelser i grunnvannsmålingen. Kodene er (0..*) tallkoder gitt i en tekststreng med mellomrom mellom hver kode hvis mer enn 1. Kodene er beskrevet i kodelisten GeotekniskBoreObservasjonskode."
+        },
+        "observasjonMerknad": {"description": "merknad til observasjoner i grunnvannsmålingen"},
+        "pH": {"description": "surhetsgrad"},
+        "ledningsevne": {"description": "hydraulisk ledningsevne"},
+        "oksygenInnhold": {"description": "innhold av oksygen [ml]"},
+        "temperatur": {"description": "temperatur"},
+        "redoks": {"description": "red-oks-potensiale"},
+        "turbiditet": {"description": "angir gjennomsnittlig partikkelinnhold"},
+        "boretLengde": {"description": "total lengde av borehullets forløp, tilsvarer dyp ved vertikal boring"},
+        "grunnvannObservasjonKode": {"description": "observasjonskoder for grunnvann"},
+        "erGyldig": {"description": "gyldighet av data, hvis falsk så er det kun til informasjon"}
+      },
+      "links": {"grunnvannMåling": {"to": "grunnvannmaling", "field": "grunnvannmaling_fk"}}
+    },
+    "grunnvannmaling": {
+      "title": "GrunnvannMåling",
+      "description": "måling av grunnvannstand i felt",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "insituTestStartTidspunkt": {"description": "tidspunkt for start av in situ prøvningen"},
+        "insituTestSluttTidspunkt": {"description": "tidspunkt for stopp av in situ prøvningen"},
+        "erLangtidsobservasjon": {"description": "indikerer varighet av måleperiode ved langtidsmåling"},
+        "filterDyp": {"description": "dybde til midten av filteret i forhold til rørTopp"},
+        "filterLengde": {"description": "lengde av filter i målerør"},
+        "filterType": {"description": "type filter i målerør"},
+        "grunnvannAkvifer": {"description": "type og størrelse av grunnvannsreservoir"},
+        "rørBunn": {"description": "nivå (høyde) for bunn av målerør"},
+        "rørTopp": {"description": "nivå (høyde) for topp av målerør"},
+        "rørType": {"description": "type målerør for utførelse av hydraulisk måling"}
+      },
+      "links": {
+        "grunnvannObservasjon": {"to": "grunnvanndata", "inverseField": "grunnvannmaling_fk"},
+        "overvåkningObervasjon": {"to": "overvakningdata", "inverseField": "grunnvannmaling_fk"},
+        "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
+      }
+    },
+    "hydrauliskedata": {
+      "title": "HydrauliskeData",
+      "description": "data fra måling av vannstrømning, vannhastighetsbestemmelse og hydraulisk splitting i felt.",
+      "properties": {
+        "måleDato": {"description": "dato for utførelse av målingen"},
+        "måleTidspunkt": {"description": "tidspunkt for utførelse av målingen"},
+        "observasjonMerknad": {"description": "merknad til observasjoner i hydraulisk test"},
+        "hydrauliskKonduktivitet": {"description": "jordparameter som beskriver hydraulisk ledningsevne [m/s]"},
+        "dybdeGrunnvannstand": {"description": "angivelse av vannstand i grunnen og/eller i målerør"}
+      },
+      "links": {"hydrauliskTest": {"to": "hydraulisktest", "field": "hydraulisktest_fk"}}
+    },
+    "hydraulisktest": {
+      "title": "HydrauliskTest",
+      "description": "måling av vannstrømning, vannhastighetsbestemmelse og hydraulisk splitting i felt",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "insituTestStartTidspunkt": {"description": "tidspunkt for start av in situ prøvningen"},
+        "insituTestSluttTidspunkt": {"description": "tidspunkt for stopp av in situ prøvningen"},
+        "rørBunn": {"description": "nivå (høyde) for bunn av målerør"},
+        "rørTopp": {"description": "nivå (høyde) for topp av målerør"},
+        "rørType": {"description": "type målerør for utførelse av hydraulisk måling"}
+      },
+      "links": {
+        "hydrauliskObservasjon": {"to": "hydrauliskedata", "inverseField": "hydraulisktest_fk"},
+        "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
+      }
+    },
+    "kanneprove": {
+      "title": "KannePrøve",
+      "description": "omrørt fysisk prøvemateriale tatt i organiske materialer eller bløte leirer med enkelt håndoperert utstyr",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "prøvetype": {
+          "description": "klassifisering av fysisk prøvemateriale, avhengig av type prøvetaking og jordart"
+        },
+        "densitetPrøvetaking": {"description": "vekt pr. volumenhet"},
+        "miljøtekniskUndersøkelse": {"description": "beskrivelse og resultater fra miljøteknisk undersøkelse"}
+      },
+      "links": {"tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}}
+    },
+    "kjerneboring": {
+      "title": "KjerneBoring",
+      "description": "kjerneprøve tatt i fast berg/fjell ved kjerneboring. Ofte dype boringer og normalt ikke relevant for geoteknikk. Tatt med i denne produktspesifikasjon pga. at data kan finnes sammen med geoteknikkleveranser. Blir eventuelt overført til annen database/produktspek senere.",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "prøvetype": {
+          "description": "klassifisering av fysisk prøvemateriale, avhengig av type prøvetaking og jordart"
+        },
+        "densitetPrøvetaking": {"description": "vekt pr. volumenhet"},
+        "miljøtekniskUndersøkelse": {"description": "beskrivelse og resultater fra miljøteknisk undersøkelse"},
+        "boretLengdeTilBerg": {"description": "dybde til bergoverflaten som ikke er målt men basert på tolkning"}
+      },
+      "links": {
+        "harData": {"to": "kjerneboringdata", "inverseField": "tilhorerkjerneboring_fk"},
+        "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
+      }
+    },
+    "kjerneboringdata": {
+      "title": "KjerneBoringData",
+      "description": "Data som tilhører en Kjerneboring",
+      "properties": {
+        "boretLengde": {
+          "description": "boret lengde i forhold til terrengoverflaten eller annet angitt referansenivå"
+        },
+        "kjerneOpptak_Prosent": {"description": "Prosent av siste kjerne som er opptatt"},
+        "observasjonKode": {
+          "description": "observasjonskoder for markering av hendelser i sonderingen. Kodene er (0..*) tallkoder gitt i en tekststreng med mellomrom mellom hver kode hvis mer enn 1. Kodene er beskrevet i kodelisten GeotekniskBoreObservasjonskode."
+        },
+        "observasjonMerknad": {"description": "merknad til observasjoner i sonderingen"},
+        "QVerdi_Ja": {"description": "Tall for sprekkefylling"},
+        "QVerdi_Jn": {"description": "Tall for sprekkesett"},
+        "QVerdi_Jr": {"description": "Sprekkeruhetstall"},
+        "QVerdi_Jw": {"description": "Sprekkevannstall"},
+        "QVerdi_Q": {"description": "Q=(RQD/Jn)*(Jr/Ja)*(Jw/SRF)"},
+        "QVerdi_QErBeregnet": {
+          "description": "om Q-verdiet er beregnet basert på de øvrige leverte verdier eller kommer fra annen kilde"
+        },
+        "QVerdi_RQD": {"description": "Oppsprekkingstall (Rock Quality Designation)"},
+        "QVerdi_SRF": {"description": "Spenningsfaktor (Stress Reduction Factor)"},
+        "ruhetsindeks": {"description": "indeks (1-10) som beskriver ruhet og friksjon"},
+        "strøkFall_Fall": {
+          "description": "Måleverdi for måling utført i bergartens vertikalplan (fallretning) Merknad: Målt i grader (0-90°) på observasjonspunkt. Enhet. Verdien sees i sammenheng med måling av strøk i horisontalplanet."
+        },
+        "strøkFall_Strøk": {
+          "description": "Måleverdi for måling utført i bergartens horisontalplan (retning, strøk) Merknad: Målt i grader (0-360°) på observasjonspunkt, med eventuelt fall mot høyre. Enhet. Verdien sees i sammenheng med måling av fall i vertikalplanet."
+        }
+      },
+      "links": {"kjerneBoring": {"to": "kjerneboring", "field": "tilhorerkjerneboring_fk"}}
+    },
+    "kjerneprove": {
+      "title": "KjernePrøve",
+      "description": "kjerneprøve tatt i faste masser eller løst berg",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "prøvetype": {
+          "description": "klassifisering av fysisk prøvemateriale, avhengig av type prøvetaking og jordart"
+        },
+        "densitetPrøvetaking": {"description": "vekt pr. volumenhet"},
+        "miljøtekniskUndersøkelse": {"description": "beskrivelse og resultater fra miljøteknisk undersøkelse"},
+        "boretLengdeTilBerg": {"description": "dybde til bergoverflaten som ikke er målt men basert på tolkning"}
+      },
+      "links": {"tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}}
+    },
+    "kombinasjonsondering": {
+      "title": "KombinasjonSondering",
+      "description": "kombinasjon av boremetodene totalsondering og fjellkontrollboring som gjør det mulig å bore både i løsmasse og berg",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "torvTykkelse": {"description": "tykkelse på torvlag i meter"},
+        "boretLengdeIBerg": {"description": "boret dybde til bergoverflaten"},
+        "boretLengdeTilBerg": {"description": "dybde til bergoverflaten som ikke er målt men basert på tolkning [m]"},
+        "maksLast": {"description": "maksimal nedpressingskraft registrert på overflaten"}
+      },
+      "links": {
+        "kombinasjonSonderingObservasjon": {"to": "kombinasjonsonderingdata", "inverseField": "kombinasjonsondering_fk"},
+        "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
+      }
+    },
+    "kombinasjonsonderingdata": {
+      "title": "KombinasjonSonderingData",
+      "description": "innsamlede data for utførelse og registrering ved gjennomføring av totalsondering",
+      "properties": {
+        "anvendtLast": {"description": "anvendt nedpressingskraft registrert på overflaten under sonderingen"},
+        "boretLengde": {
+          "description": "boret dybde i forhold til terrengoverflaten eller annet angitt referansenivå"
+        },
+        "dreieMoment": {
+          "description": "anvendt dreiemoment på borstrengen ved penetrasjon og rotasjon av stangsystemet"
+        },
+        "nedpressingHastighet": {"description": "penetrasjonshastighet for stangsystemet ved nedpressing"},
+        "nedpressingKraft": {
+          "description": "nedpressingskraft påført stangsystemet ved penetrasjon og rotasjon av borstrengen"
+        },
+        "nedpressingTid": {"description": "tidsregistrering under nedpressing av stangsystemet, målt per meter"},
+        "observasjonKode": {
+          "description": "observasjonskoder for markering av hendelser i sonderingen. Kodene er (0..*) tallkoder gitt i en tekststreng med mellomrom mellom hver kode hvis mer enn 1. Kodene er beskrevet i kodelisten GeotekniskBoreObservasjonskode."
+        },
+        "observasjonMerknad": {"description": "merknad til observasjoner i sonderingen"},
+        "rotasjonHastighet": {
+          "description": "antall omdreininger av stangsystemet per tidsenhet ved penetrasjon av borstrengen"
+        },
+        "slagFrekvens": {
+          "description": "slagfrekvens ved anvendelse av slag på borstrengen i fjellkontrollmodus, angitt ved antall slag per tidsenhet"
+        },
+        "spyleMengde": {
+          "description": "volum spylevæske ved anvendelse av spyling gjennom borkronen i fjellkontrollmodus"
+        },
+        "spyleTrykk": {
+          "description": "trykk på spylevæske ved anvendelse av spyling gjennom borkronen i fjellkontrollmodus [MPa)"
+        }
+      },
+      "links": {"kombinasjonSondering": {"to": "kombinasjonsondering", "field": "kombinasjonsondering_fk"}}
+    },
+    "miljoundersokelse": {
+      "title": "MiljøUndersøkelse",
+      "description": "miljøundersøkelse",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "prøvetype": {
+          "description": "klassifisering av fysisk prøvemateriale, avhengig av type prøvetaking og jordart"
+        },
+        "densitetPrøvetaking": {"description": "vekt pr. volumenhet"},
+        "miljøtekniskUndersøkelse": {"description": "beskrivelse og resultater fra miljøteknisk undersøkelse"}
+      },
+      "links": {"tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}}
+    },
+    "naverprove": {
+      "title": "NaverPrøve",
+      "description": "geoteknisk prøvetaking for opptak av omrørte prøver",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "prøvetype": {
+          "description": "klassifisering av fysisk prøvemateriale, avhengig av type prøvetaking og jordart"
+        },
+        "densitetPrøvetaking": {"description": "vekt pr. volumenhet"},
+        "miljøtekniskUndersøkelse": {"description": "beskrivelse og resultater fra miljøteknisk undersøkelse"}
+      },
+      "links": {"tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}}
+    },
+    "overvakningdata": {
+      "title": "OvervåkningData",
+      "description": "data fra overvåkning av setningsmåling, grunnvannsstand, poretrykk, rystelser eller andre overvåkningsdata",
+      "properties": {
+        "akvifer": {"description": "grunnvannsmagasin"},
+        "måleTidspunkt": {"description": "tidspunkt for gjennomføring av målingen"},
+        "nedreAlarmNivå": {"description": "kriterium for alarmtilstand, nedre grense for måleverdi"},
+        "øvreAlarmNivå": {"description": "kriterium for alarmtilstand, øvre grense for måleverdi"},
+        "måleDato": {"description": "dato for utførelse av målingen"},
+        "observasjonMerknad": {
+          "description": "data fra overvåkning av setningsmåling, grunnvannsstand, poretrykk, rystelser eller andre overvåkningsdata"
+        }
+      },
+      "links": {"grunnvannMåling": {"to": "grunnvannmaling", "field": "grunnvannmaling_fk"}}
+    },
+    "platebelastning": {
+      "title": "Platebelastning",
+      "description": "undersøkelse for måling av in situ deformasjons- og konsolideringsegenskaper i friksjonsjordarter",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "insituTestStartTidspunkt": {"description": "tidspunkt for start av in situ prøvningen"},
+        "insituTestSluttTidspunkt": {"description": "tidspunkt for stopp av in situ prøvningen"},
+        "lasttrinnAntall": {"description": "antall belastningstrinn i en målesekvens"},
+        "arealPlate": {"description": "areal av skruplate for fordeling av tilleggslast"}
+      },
+      "links": {
+        "platebelastningObservasjon": {"to": "platebelastningdata", "inverseField": "platebelastning_fk"},
+        "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
+      }
+    },
+    "platebelastningdata": {
+      "title": "PlatebelastningData",
+      "description": "data fra måling av in situ deformasjons- og konsolideringsegenskaper i friksjonsjordarter.",
+      "properties": {
+        "tidFraStart": {"description": "tid fra start av prøvingen"},
+        "anvendtLast": {"description": "last overført til skruplate gjennom stangsystemet"},
+        "nedpressingHastighet": {"description": "nedpressingshastighet av skruplate ved gjennomføring av prøving"},
+        "deformasjon": {"description": "endring i form som følge av tilført kraft"}
+      },
+      "links": {"platebelastning": {"to": "platebelastning", "field": "platebelastning_fk"}}
+    },
+    "poretrykkdata": {
+      "title": "PoretrykkData",
+      "description": "data fra måling av poretrykk",
+      "properties": {
+        "avlesing0Kontroll": {"description": "nullavlesning for poretrykksmåler"},
+        "avlesingEtter0Kontroll": {"description": "kontrollverdi for nullavlesning etter utført måling"},
+        "avlesingFør0Kontroll": {"description": "kontrollverdi for nullavlesning før utført måling"},
+        "avstandManometerFilterspiss": {"description": "distanse mellom manometer (trykkmåler) på toppen av røret og filterspiss"},
+        "avstandToppSlangeTilVannstand": {"description": "distanse mellom topp måleslange til vannstand i slangen"},
+        "barometerTrykk": {"description": "trykkmåler for avlesning av lufttrykk (atmosfæretrykk)"},
+        "dybdeGrunnvannstand": {
+          "description": "dybde til grunnvannsnivå (vannstand i slangen), regnet fra terrengnivå eller annet angitt referansenivå"
+        },
+        "måleDato": {"description": "dato for utførelse av målingen"},
+        "måleTidspunkt": {"description": "tidspunkt for gjennomføring av målingen"},
+        "observasjonKode": {
+          "description": "observasjonskoder for markering av hendelser i poretrykksmålingen. Kodene er (0..*) tallkoder gitt i en tekststreng med mellomrom mellom hver kode hvis mer enn 1. Kodene er beskrevet i kodelisten GeotekniskBoreObservasjonskode."
+        },
+        "observasjonMerknad": {"description": "merknad til observasjoner i poretrykksmålingen"},
+        "poretrykk": {"description": "vanntrykket i porevannet i grunnen, med atmosfæretrykket som referanse"},
+        "trykkhøyde": {
+          "description": "stigehøyde (mm vannsøyle) i åpent vannstandsrør som følge av trykknivå i porevannet, gitt ved avstand mellom vannstand i slangen og filternivå"
+        }
+      },
+      "links": {"poretrykkMåling": {"to": "poretrykkmaling", "field": "poretrykkmaling_fk"}}
+    },
+    "poretrykkdatainsitu": {
+      "title": "PoretrykkDataInsitu",
+      "description": "data fra måling av trykktilstanden i porevannet, angitt som kraft pr. flateenhet og med atmosfæretrykket som referanse",
+      "properties": {
+        "boretDybde": {
+          "description": "boret dybde i forhold til terrengoverflaten eller annet angitt referansenivå"
+        },
+        "observasjonKode": {
+          "description": "observasjonskoder for markering av hendelser i poretrykksmålingen. Kodene er (0..*) tallkoder gitt i en tekststreng med mellomrom mellom hver kode hvis mer enn 1. Kodene er beskrevet i kodelisten GeotekniskBoreObservasjonskode."
+        },
+        "observasjonMerknad": {"description": "merknad til observasjoner i poretrykksmålingen"},
+        "poretrykk": {"description": "vanntrykket i porevannet i grunnen, med atmosfæretrykket som referanse"},
+        "boretLengde": {"description": "total lengde av borehullets forløp, tilsvarer dyp ved vertikal boring"},
+        "tyngde": {"description": "tyngde pr. volumenhet"}
+      },
+      "links": {"trykksondering": {"to": "trykksondering", "field": "trykksondering_fk"}}
+    },
+    "poretrykkmaling": {
+      "title": "PoretrykkMåling",
+      "description": "måling av poretrykkforhold i grunnen foretatt i løpet av en tidsperiode og / eller i flere dybder. poretrykk er trykket i porevannet angitt som kraft pr. flateenhet, og med atmosfæretrykket som referanse",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "insituTestStartTidspunkt": {"description": "tidspunkt for start av in situ prøvningen"},
+        "insituTestSluttTidspunkt": {"description": "tidspunkt for stopp av in situ prøvningen"},
+        "installasjonTidspunkt": {"description": "tidspunktet poretrykksmåleren ble installert"},
+        "filterLengde": {"description": "lengde på filter i poretrykksmåler"},
+        "koteSpiss": {"description": "kotenivå for spiss av poretrykksmåler"},
+        "filterType": {"description": "type filter i poretrykksmåler"},
+        "rørToppFilter": {"description": "høyde z-verdi ved filterets topp i forhold til vertikal referanse"},
+        "rørToppSlange": {"description": "høyde z-verdi ved slangens topp i forhold til vertikal referanse"},
+        "rørTopp": {"description": "høyde z-verdi ved rørets topp i forhold til vertikal referanse"},
+        "rørBunn": {"description": "høyde z-verdi ved rørets bunn i forhold til vertikal referanse"},
+        "målerspissNummer": {"description": "identifikasjon av poretrykksmåler/måleapparat"},
+        "målerKategori": {"description": "kategori poretrykksmåler (åpen, hydraulisk, elektrisk"},
+        "målerType": {"description": "type poretrykksmåler (fabrikat, produsent)"}
+      },
+      "links": {
+        "poretrykkObservasjon": {"to": "poretrykkdata", "inverseField": "poretrykkmaling_fk"},
+        "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
+      }
+    },
+    "ramprove": {
+      "title": "RamPrøve",
+      "description": "geoteknisk prøvetaking hvor en sylinder slås ned i fast lagrede masser",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "prøvetype": {
+          "description": "klassifisering av fysisk prøvemateriale, avhengig av type prøvetaking og jordart"
+        },
+        "densitetPrøvetaking": {"description": "vekt pr. volumenhet"},
+        "miljøtekniskUndersøkelse": {"description": "beskrivelse og resultater fra miljøteknisk undersøkelse"}
+      },
+      "links": {"tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}}
+    },
+    "sedimentprove": {
+      "title": "SedimentPrøve",
+      "description": "sedimentprøve",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "prøvetype": {
+          "description": "klassifisering av fysisk prøvemateriale, avhengig av type prøvetaking og jordart"
+        },
+        "densitetPrøvetaking": {"description": "vekt pr. volumenhet"},
+        "miljøtekniskUndersøkelse": {"description": "beskrivelse og resultater fra miljøteknisk undersøkelse"}
+      },
+      "links": {"tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}}
+    },
+    "skovlprove": {
+      "title": "SkovlPrøve",
+      "description": "geoteknisk prøvetaking for opptak av omrørte prøver",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "prøvetype": {
+          "description": "klassifisering av fysisk prøvemateriale, avhengig av type prøvetaking og jordart"
+        },
+        "densitetPrøvetaking": {"description": "vekt pr. volumenhet"},
+        "miljøtekniskUndersøkelse": {"description": "beskrivelse og resultater fra miljøteknisk undersøkelse"}
+      },
+      "links": {"tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}}
+    },
+    "statisksondering": {
+      "title": "StatiskSondering",
+      "description": "sonderingstype som brukes for å bestemme lagdeling i løsmasser og dybde til fast grunn, og utføres med en konstant nedpressingshastighet og rotasjonshatighet.",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "torvTykkelse": {"description": "tykkelse på torvlag i meter"},
+        "telenivå": {"description": "dybde for angivelse av telefront ved sondering i frosset jord"}
+      },
+      "links": {
+        "statiskSonderingObservasjon": {"to": "statisksonderingdata", "inverseField": "statisksondering_fk"},
+        "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
+      }
+    },
+    "statisksonderingdata": {
+      "title": "StatiskSonderingData",
+      "description": "innsamlede data for utførelse og registrering ved gjennomføring av statisk sondering",
+      "properties": {
+        "anvendtlast": {"description": "anvendt nedpressingskraft registrert på overflaten under sonderingen"},
+        "boretLengde": {
+          "description": "boret dybde i forhold til terrengoverflaten eller annet angitt referansenivå"
+        },
+        "halveOmdreininger": {"description": "antall halve omdreininger av stangsystemet, regnet fra forrige dybde"},
+        "medSlag": {"description": "markering av slag på borstrengen under sonderingen"},
+        "nedpressingTid": {"description": "tidsregistrering under nedpressing av stangsystemet, målt per meter"},
+        "nedsynkningHastighet": {"description": "nedpressing av stangsystemet per tidsenhet"},
+        "observasjonKode": {
+          "description": "observasjonskoder for markering av hendelser i sonderingen. Kodene er (0..*) tallkoder gitt i en tekststreng med mellomrom mellom hver kode hvis mer enn 1. Kodene er beskrevet i kodelisten GeotekniskBoreObservasjonskode."
+        },
+        "observasjonMerknad": {"description": "merknad til observasjoner i sonderingen"},
+        "rotasjonHastighet": {
+          "description": "antall omdreininger av stangsystemet per tidsenhet ved penetrasjon av borstrengen"
+        },
+        "slagFrekvens": {
+          "description": "slagfrekvens ved anvendelse av slag på borstrengen i fjellkontrollmodus, angitt ved antall slag per tidsenhet"
+        }
+      },
+      "links": {"statiskSondering": {"to": "statisksondering", "field": "statisksondering_fk"}}
+    },
+    "stempelprove": {
+      "title": "StempelPrøve",
+      "description": "geoteknisk prøvetaking hvor en sylinder slås ned i fast lagrede masser, og hvor sylinder holdes stengt inntil ønsket dybde",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "prøvetype": {
+          "description": "klassifisering av fysisk prøvemateriale, avhengig av type prøvetaking og jordart"
+        },
+        "densitetPrøvetaking": {"description": "vekt pr. volumenhet"},
+        "miljøtekniskUndersøkelse": {"description": "beskrivelse og resultater fra miljøteknisk undersøkelse"}
+      },
+      "links": {"tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}}
+    },
+    "trykksondering": {
+      "title": "Trykksondering",
+      "description": "penetrasjon av en trykksonde på enden av en serie med sylindriske trykksonderingsstenger ned i grunnen med konstant hastighet, brukes for å bestemme lagdeling og jordart i løsmasser, samt mekaniske egenskaper for jorden",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "insituTestStartTidspunkt": {"description": "tidspunkt for start av in situ prøvningen"},
+        "insituTestSluttTidspunkt": {"description": "tidspunkt for stopp av in situ prøvningen"},
+        "alpha": {
+          "description": "arealforhold for trykksonde for korreksjon av målt spissmotstand for poretrykkseffekter"
+        },
+        "cptKorreksjonsFaktor": {
+          "description": "øvrige faktorer for korreksjon av trykksonderingsdata, for eksempel korreksjon av målt sidefriksjon"
+        },
+        "filterType": {
+          "description": "type filter for måling av poretrykk (porøst filter, ferdigmettet, spaltefilter)"
+        },
+        "initiellSpissmotstand": {
+          "description": "referanseverdi for spissmotstand ved start av måling (eksempel ved start dissipasjonstest)"
+        },
+        "metningsMedium": {"description": "medium som benyttes for metting av målesystem for poretrykk"},
+        "nedpressingsKapasitet": {"description": "kapasitet for anvendt nedpressingsutstyr [kN]"},
+        "nedpressningsHastighet": {
+          "description": "nedpressingshastighet ved penetrasjon av trykksonderingsstenger (standard er 20 mm/s ± 5 mm/s)"
+        },
+        "nullpunktsKorreksjon": {"description": "korreksjon for registrert nullpunktsavvik før og etter sondering"},
+        "rørKappeKorreksjonsFaktor": {"description": "korreksjonsfaktor for bruk av friksjonsreduksjonsring"},
+        "sidefriksjonKorreksjon": {"description": "korreksjon av målt sidefriksjon på grunn av poretrykkseffekter"},
+        "sondeIdentifikasjon": {"description": "identifikasjon av trykksonde ved hjelp av ID-nummer"},
+        "sondeKalibreringDato": {"description": "dato for kalibrering av trykksonde, oppgis på kalibreringssertifikat"},
+        "sondeKvalitetKlasse": {
+          "description": "kvalitetsklasse for målenøyaktighet for en trykksonde ved gjennomføring av anbefalt prøvingsprosedyre"
+        },
+        "spissKorreksjonFaktor": {
+          "description": "korreksjonsfaktor for trykksonde ved korreksjon av målt spissmotstand for poretrykkseffekter"
+        },
+        "spissType": {"description": "type trykksonde, avhengig av størrelse og instrumentering"}
+      },
+      "links": {
+        "inSituPoretrykkObservasjon": {"to": "poretrykkdatainsitu", "inverseField": "trykksondering_fk"},
+        "trykksonderingObservasjon": {"to": "trykksonderingdata", "inverseField": "trykksondering_fk"},
+        "dissipasjonObservasjon": {"to": "dissipasjondata", "inverseField": "trykksondering_fk"},
+        "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
+      }
+    },
+    "trykksonderingdata": {
+      "title": "TrykksonderingData",
+      "description": "data fra utførelse av trykksondering (med poretrykksmåling) CPT(U)",
+      "properties": {
+        "anvendtLast": {"description": "anvendt last på overflaten for nedpressing av trykksonde med stenger"},
+        "boretDybde": {
+          "description": "boret dybde i forhold til terrengoverflaten eller annet angitt referansenivå"
+        },
+        "boretLengde": {"description": "lengde langs borehullets forløp, tilsvarer dyp ved vertikal boring"},
+        "friksjon": {
+          "description": "målt sidefriksjon ved nedpressing av trykksonde (friksjonskraft dividert med areal av friksjonshylse)"
+        },
+        "helning": {"description": "vinkelavvik mellom nedpressingsretning for trykksonde og vertikalaksen"},
+        "initieltPoretrykk": {"description": "initielt poretrykk ved start av dissipasjonstest i CPTU"},
+        "resistivitet": {
+          "description": "elektrisk motstand når den går gjennom et materiale, måles ved gjennomføring av RCPTU-forsøk. Måles i (ohm-meter)."
+        },
+        "korrigertFriksjon": {
+          "description": "korrigert sidefriksjon ved nedpressing av trykksonde (friksjonskraft dividert med areal av friksjonshylse, korrigert for poretrykkseffekter)"
+        },
+        "korrigertNedpressningsKraft": {"description": "korrigert last på overflaten for nedpressing av trykksonde med stenger"},
+        "nedpressingHastighet": {"description": "nedpressingsdistanse for trykksonde per tidsenhet (standard er 2 cm/sek)"},
+        "nedpressingsKraft": {"description": "anvendt last på overflaten for nedpressing av trykksonde med stenger"},
+        "nedpressingsTid": {
+          "description": "tid for nedpressing av sonden til ønsket eller annen angitt dybde, regnet fra forrige dybde"
+        },
+        "observasjonKode": {
+          "description": "observasjonskoder for markering av hendelser i trykksonderingen. Kodene er (0..*) tallkoder gitt i en tekststreng med mellomrom mellom hver kode hvis mer enn 1. Kodene er beskrevet i kodelisten GeotekniskBoreObservasjonskode."
+        },
+        "observasjonMerknad": {"description": "merknad til observasjoner i trykksonderingen"},
+        "poretrykk": {"description": "vanntrykket i porevannet i grunnen, med atmosfæretrykket som referanse"},
+        "skjærbølgeHastighet": {"description": "hastighet til s-bølge"},
+        "temperatur": {"description": "temperatur i jord og/eller luft ved gjennomføring av trykksonderingen"},
+        "nedpressingTrykk": {
+          "description": "målt spissmotstand ved nedpressing av trykksonde (spisskraft dividert med tverrsnittsareal av trykksonde)"
+        }
+      },
+      "links": {"trykksondering": {"to": "trykksondering", "field": "trykksondering_fk"}}
+    },
+    "vannprove": {
+      "title": "VannPrøve",
+      "description": "vannprøve",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "prøvetype": {
+          "description": "klassifisering av fysisk prøvemateriale, avhengig av type prøvetaking og jordart"
+        },
+        "densitetPrøvetaking": {"description": "vekt pr. volumenhet"},
+        "miljøtekniskUndersøkelse": {"description": "beskrivelse og resultater fra miljøteknisk undersøkelse"},
+        "vannPrøveType": {"description": "angir kilden til vannprøve"}
+      },
+      "links": {"tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}}
+    },
+    "vingeboring": {
+      "title": "Vingeboring",
+      "description": "undersøkelse for måling av in situ udrenert skjærfasthet for uforstyrret og omrørt materiale i kohesjonsjordarter",
+      "properties": {
+        "identifikasjon": {"description": "unik identifikasjon av et objekt"},
+        "fraBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "tilBorlengde": {"description": "lengde målt fra toppen av kurven/linja som beskriver borehullforløpet"},
+        "insituTestStartTidspunkt": {"description": "tidspunkt for start av in situ prøvningen"},
+        "insituTestSluttTidspunkt": {"description": "tidspunkt for stopp av in situ prøvningen"},
+        "vannstandIBorehull": {"description": "vannstand i borehull etter vingeboring i felt"},
+        "vingeDiameter": {"description": "diameter for vingekors"},
+        "vingeHøyde": {"description": "høyde for vingekors"},
+        "vingeIdentitet": {"description": "identifikasjon for anvendt vingeborutstyr"}
+      },
+      "links": {
+        "vingeboringObservasjon": {"to": "vingeboringdata", "inverseField": "vingeboring_fk"},
+        "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
+      }
+    },
+    "vingeboringdata": {
+      "title": "VingeboringData",
+      "description": "data fra utførelse og tolkning av vingeboring",
+      "properties": {
+        "boretDybde": {
+          "description": "boret dybde i forhold til terrengoverflaten eller annet angitt referansenivå"
+        },
+        "effektivDensitet": {"description": "densitet for jordlagene, redusert for oppdriftseffekter"},
+        "korrigertSkjærfasthet": {"description": "skjærfasthet korrigert for plastisitet og effektivt overlagringstrykk"},
+        "observasjonKode": {
+          "description": "observasjonskoder for markering av hendelser i vingeboringen. Kodene er (0..*) tallkoder gitt i en tekststreng med mellomrom mellom hver kode hvis mer enn 1. Kodene er beskrevet i kodelisten GeotekniskBoreObservasjonskode."
+        },
+        "observasjonMerknad": {"description": "merknad til observasjoner i vingeboringen"},
+        "omrørtSkjærfasthet": {"description": "skjærfasthet for en kohesjonsjordart med fullstendig omrørt struktur"},
+        "omrørtTorsjonMoment": {
+          "description": "målt vridningsmoment ved måling av vingeborrotasjon i en kohesjonsjordart med fullstendig omrørt struktur"
+        },
+        "sensitivitet": {
+          "description": "forholdet mellom uforstyrret og omrørt udrenert skjærfasthet for kohesjonsjord"
+        },
+        "uomrørtSkjærfasthet": {"description": "skjærfasthet for en kohesjonsjordart med uforstyrret, intakt struktur"},
+        "uomrørtTorsjonMoment": {
+          "description": "målt vridningsmoment ved måling av vingeborrotasjon i en kohesjonsjordart med uforstyrret, intakt struktur"
+        },
+        "boretLengde": {"description": "total lengde av borehullets forløp, tilsvarer dyp ved vertikal boring"},
+        "plastisitetIndeks": {
+          "description": "Numerisk forskjell mellom flyte- og plastisitetsgrense for finstoffholdige jordarter, angir utstrekningen på det plastiske området for jordarten i prosent vanninnhold"
+        }
+      },
+      "links": {"vingeboring": {"to": "vingeboring", "field": "vingeboring_fk"}}
     }
   }
 }

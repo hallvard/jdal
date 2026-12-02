@@ -79,6 +79,28 @@ final class Api {
     }
     if (collections.isEmpty()) throw new JdalException("No layer can be served");
     Links.resolve(dataset, options.links(), collections);
+    describe(options.descriptions());
+  }
+
+  /** Gives the collections their titles and descriptions; what does not exist is left out. */
+  private void describe(Map<String, CollectionDescription> descriptions) {
+    descriptions.forEach(
+        (id, description) -> {
+          Collection c = collections.get(id);
+          if (c == null) {
+            Diagnostics.warn("The description of " + id + " is left out: there is no such collection");
+            return;
+          }
+          Set<String> names = Schemas.propertyNames(c);
+          for (String name : description.properties().keySet()) {
+            if (!names.contains(name)) {
+              Diagnostics.warn(
+                  "The description of property " + name + " of " + id
+                      + " is left out: there is no such property");
+            }
+          }
+          c.description(description);
+        });
   }
 
   private boolean pairsIds(String layer) {
@@ -235,7 +257,7 @@ final class Api {
     JsonObject.Builder o =
         JsonObject.builder()
             .put("id", c.id())
-            .put("title", c.id())
+            .put("title", c.title())
             .put("itemType", "feature")
             .put(
                 "links",
@@ -245,6 +267,7 @@ final class Api {
                     link(url + "/queryables", QUERYABLES_REL, SCHEMA),
                     link(url + "/schema", SCHEMA_REL, SCHEMA)))
             .put("crs", Json.of(c.crsUris()));
+    if (c.description().description() != null) o.put("description", c.description().description());
     if (c.storageCrs() != null) o.put("storageCrs", c.storageCrs().uri());
     c.extent()
         .ifPresent(
@@ -266,7 +289,9 @@ final class Api {
   private static JsonObject queryables(Collection c, String base) {
     Map<String, Object> properties = new LinkedHashMap<>();
     for (FieldDefn field : c.queryables()) {
-      properties.put(field.name(), Schemas.property(field, field.name()));
+      Map<String, Object> schema = Schemas.property(field, field.name());
+      Schemas.describe(schema, c.description().property(field.name()));
+      properties.put(field.name(), schema);
     }
     for (Links.Link link : c.links()) {
       if (link.parameter()) {
@@ -284,7 +309,10 @@ final class Api {
     document.put("$schema", "https://json-schema.org/draft/2020-12/schema");
     document.put("$id", collectionUrl(c, base) + "/queryables");
     document.put("type", "object");
-    document.put("title", c.id());
+    document.put("title", c.title());
+    if (c.description().description() != null) {
+      document.put("description", c.description().description());
+    }
     document.put("properties", properties);
     document.put("additionalProperties", false);
     return (JsonObject) Json.of(document);

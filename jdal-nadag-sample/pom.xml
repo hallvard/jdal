@@ -12,5 +12,6 @@
   <dependencies>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-server-oapif</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-postgis</artifactId></dependency>
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-geoforge</artifactId><scope>test</scope></dependency>
   </dependencies>
 </project>
