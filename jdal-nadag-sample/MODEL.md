@@ -55,16 +55,18 @@ Line numbers refer to `dsl/examples/nadag` at `d413cb2`.
 
 | Where | Change | Because the database has |
 |---|---|---|
-| `nadag-abstrakte-featurtyper.geoforge:109`, `Geotekniskmetode.tilhørerGBU` | `$column="geotekniskborehullunders_fk"` | that column in all 25 method tables, not `tilhorergbu_fk` |
-| `nadag-datatyper.geoforge:164`, `GeotekniskPrøveseriedel.harData` | `$column="tilhorerproveseriedel_fk"` | not `geotekniskproveseriedel_fk` |
-| `nadag.geoforge:26`, `DeformasjonMåling.harOvervåkningObservasjon` | `$column="tilhorerdeformasjonmaling_fk"` | not `deformasjonmaling_fk` |
-| `nadag.geoforge:27`, `DeformasjonMåling.harSetningObservasjon` | `$column="tilhorerdeformasjonmaling_fk"` | not `deformasjonmaling_fk` |
-| `nadag.geoforge:328`, `KjerneBoring.harData` | `$column="tilhorerkjerneboring_fk"` | not `kjerneboring_fk` |
-| `nadag-abstrakte-featurtyper.geoforge:80`, `GeotekniskPrøvetaking.prøvemetode` | `$stored="false"`, or remove it | no column in the 14 sample tables |
+| `nadag-abstrakte-featurtyper.geoforge:109`, `Geotekniskmetode.tilhørerGBU` | `$distdb.column="geotekniskborehullunders_fk"` | that column in all 25 method tables, not `tilhorergbu_fk` |
+| `nadag-datatyper.geoforge:164`, `GeotekniskPrøveseriedel.harData` | `$distdb.column="tilhorerproveseriedel_fk"` | not `geotekniskproveseriedel_fk` |
+| `nadag.geoforge:26`, `DeformasjonMåling.harOvervåkningObservasjon` | `$distdb.column="tilhorerdeformasjonmaling_fk"` | not `deformasjonmaling_fk` |
+| `nadag.geoforge:27`, `DeformasjonMåling.harSetningObservasjon` | `$distdb.column="tilhorerdeformasjonmaling_fk"` | not `deformasjonmaling_fk` |
+| `nadag.geoforge:328`, `KjerneBoring.harData` | `$distdb.column="tilhorerkjerneboring_fk"` | not `kjerneboring_fk` |
+| `nadag-abstrakte-featurtyper.geoforge:80`, `GeotekniskPrøvetaking.prøvemetode` | `$distdb.column="false"`, or remove it | no column in the 14 sample tables |
 
-`$column` on a relation names the foreign key column the relation uses. A tag can follow the type:
+`$distdb.column` on a relation names the foreign key column the relation uses, and on any other
+property the column; `"false"` means there is none. A property without a column is not served by
+the API either. A tag can follow the type:
 
-    parent tilhørerGBU?: GeotekniskBorehullUnders $column="geotekniskborehullunders_fk"
+    parent tilhørerGBU?: GeotekniskBorehullUnders $distdb.column="geotekniskborehullunders_fk"
 
 ### Model errors
 
@@ -77,7 +79,7 @@ Line numbers refer to `dsl/examples/nadag` at `d413cb2`.
 ### Needed to match the current service
 
 The service has eight collections of observation data, which are datatypes in the model. Add
-`$collection="true"` to these properties:
+`$oapif.collection="true"` to these properties:
 
 | File and line | Property |
 |---|---|
@@ -94,11 +96,18 @@ The service leaves out 17 feature types that have tables: `blokkprove`, `dilatom
 `gassmaling`, `gassprove`, `geotekniskundersokelsegrense`, `graveprove`, `hydraulisktest`,
 `kanneprove`, `kjerneboring`, `naverprove`, `platebelastning`, `poretrykkmaling`, `ramprove`,
 `sedimentprove`, `skovlprove`, `stempelprove` and `vannprove`. They are served unless tagged
-`$collection="false"` on the type.
+`$oapif.collection="false"` on the type.
 
-### Tag syntax
+### Tags
 
-Write `$name="value"`. Do not use `-name`: the JSON writes it as `true`, like `+name`
+A tag's name starts with the consumer it is for. A translator reads only its own tags:
+
+| Prefix | For | Tags |
+|---|---|---|
+| `distdb` | the distribution database | `column` |
+| `oapif` | the API | `collection` |
+
+Write `$prefix.name="value"`. Do not use `-name`: the JSON writes it as `true`, like `+name`
 (`buildTags` in `packages/cli/src/builder.ts` ignores the sign).
 
 ## Other findings
