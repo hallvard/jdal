@@ -41,41 +41,30 @@ A `child` property of type T is paired with the `parent` property in T whose typ
 
 ## Result of the comparison
 
+Against `geoforge-dsl` commit `901f06f`, with the tags below applied:
+
 - Every table in the database follows from the model, and the model gives no other tables.
-- 26 of the 55 tables match column by column without any tag.
+  All 55 tables match column by column.
 - Flattened datatypes need no tags: `eksternIdentifikasjon.eksternId` is the column `eksternid`.
 - Each model type used by a column has one SQL type throughout, so a schema transformation can
   map types by a single table.
-- The columns of the other 29 tables differ for the reasons below.
+- `GeotekniskTolketPunkt.høyde` is required in the model, but the column is nullable.
 
-## Changes to the model
+## Tags used so far
 
-Line numbers refer to `dsl/examples/nadag` at `d413cb2`.
-
-### Needed to match the database
-
-| Where | Change | Because the database has |
+| Where | Tag | Because the database has |
 |---|---|---|
-| `nadag-abstrakte-featurtyper.geoforge:109`, `Geotekniskmetode.tilhørerGBU` | `$distdb.column="geotekniskborehullunders_fk"` | that column in all 25 method tables, not `tilhorergbu_fk` |
-| `nadag-datatyper.geoforge:164`, `GeotekniskPrøveseriedel.harData` | `$distdb.column="tilhorerproveseriedel_fk"` | not `geotekniskproveseriedel_fk` |
-| `nadag.geoforge:26`, `DeformasjonMåling.harOvervåkningObservasjon` | `$distdb.column="tilhorerdeformasjonmaling_fk"` | not `deformasjonmaling_fk` |
-| `nadag.geoforge:27`, `DeformasjonMåling.harSetningObservasjon` | `$distdb.column="tilhorerdeformasjonmaling_fk"` | not `deformasjonmaling_fk` |
-| `nadag.geoforge:328`, `KjerneBoring.harData` | `$distdb.column="tilhorerkjerneboring_fk"` | not `kjerneboring_fk` |
-| `nadag-abstrakte-featurtyper.geoforge:80`, `GeotekniskPrøvetaking.prøvemetode` | `$distdb.column="false"`, or remove it | no column in the 14 sample tables |
+| `Geotekniskmetode.tilhørerGBU` | `$distdb.column="geotekniskborehullunders_fk"` | that column in all 25 method tables, not `tilhorergbu_fk` |
+| `GeotekniskPrøveseriedel.harData` | `$distdb.column="tilhorerproveseriedel_fk"` | not `geotekniskproveseriedel_fk` |
+| `DeformasjonMåling.harOvervåkningObservasjon` and `harSetningObservasjon` | `$distdb.column="tilhorerdeformasjonmaling_fk"` | not `deformasjonmaling_fk` |
+| `KjerneBoring.harData` | `$distdb.column="tilhorerkjerneboring_fk"` | not `kjerneboring_fk` |
+| `GeotekniskPrøvetaking.prøvemetode` | `$distdb.column="false"` | no column in the 14 sample tables |
 
 `$distdb.column` on a relation names the foreign key column the relation uses, and on any other
-property the column; `"false"` means there is none. A property without a column is not served by
-the API either. A tag can follow the type:
+property the column; `"false"` (or `-distdb.column`) means there is none. A property without a
+column is not served by the API either. A tag can follow the type:
 
     parent tilhørerGBU?: GeotekniskBorehullUnders $distdb.column="geotekniskborehullunders_fk"
-
-### Model errors
-
-| Where | Change |
-|---|---|
-| `nadag.geoforge:154`, `GeotekniskFeltUnders.identifikasjon` | add `identity` |
-| `nadag.geoforge:233`, `GeotekniskTolketPunkt.identifikasjon` | add `identity` |
-| `nadag.geoforge:160`, `GeotekniskFeltUnders.eksternidentifikasjon` | probably `eksternIdentifikasjon`, as elsewhere |
 
 ### Differences from the current service
 
@@ -103,12 +92,10 @@ A tag's name starts with the consumer it is for. A translator reads only its own
 | `distdb` | the distribution database | `column` |
 | `oapif` | the API | `collection` |
 
-Write `$prefix.name="value"`. Do not use `-name`: the JSON writes it as `true`, like `+name`
-(`buildTags` in `packages/cli/src/builder.ts` ignores the sign).
+Write `$prefix.name="value"`, `+prefix.name` (the JSON has `true`) or `-prefix.name` (`false`).
 
 ## Other findings
 
-- `GeotekniskTolketPunkt.høyde` is required in the model, but the column is nullable.
 - Two types are named `Densitet` (a builtin, and a lab feature type). The translator must use
   qualified names.
 - Links to abstract types (`harObservasjon`, `metode`) lead to many collections. jdal links have
