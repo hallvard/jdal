@@ -231,18 +231,6 @@ without looking whether anything is there. Names are those the API serves (after
 columns of a `through` table are the table's. A link to a collection or table that is not there is
 left out with a warning; an unknown field is an error. `/download` has no links.
 
-#### From a GeoForge model
-
-`jdal geoforge TEMPLATE [--model FILE] [-o FILE]` writes such a configuration, `collections`, links
-and mapping included, from a compiled GeoForge model (`.geoforge.json`) of the database. The template
-is a configuration with one source that says where the database is but not what is in it, plus
-`model` (relative to the template) and optionally `include` and `exclude`, which say which types of the
-model the service is made from: each has `root-types` (the feature types that become collections) and
-`types` (all types the service may use: objects, link targets, data tables), as patterns of qualified
-names (`*` within a package, `**` across packages), e.g. `"include": {"root-types": "no.ngu.nadag.**"}`,
-`"exclude": {"types": "no.ngu.nadag.lab.**"}`.
-`jdal-nadag-sample` has an example; `MODEL.md` there has the rules.
-
 ### In your own web application
 
 `FeatureApi` is the service without a web server: `new FeatureApi(() -> Jdal.open(url), options)`

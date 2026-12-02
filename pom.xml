@@ -35,7 +35,6 @@
     <module>jdal-driver-postgis</module>
     <module>jdal-utils</module>
     <module>jdal-mapping</module>
-    <module>jdal-geoforge</module>
     <module>jdal-server-oapif</module>
     <module>jdal-server-oapif-jaxrs</module>
     <module>jdal-cli</module>
@@ -82,7 +81,6 @@
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-ops</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-utils</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-mapping</artifactId><version>${project.version}</version></dependency>
-      <dependency><groupId>dev.jdal</groupId><artifactId>jdal-geoforge</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-server-oapif</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-server-oapif-jaxrs</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>jakarta.ws.rs</groupId><artifactId>jakarta.ws.rs-api</artifactId><version>${jakarta.ws.rs.version}</version></dependency>

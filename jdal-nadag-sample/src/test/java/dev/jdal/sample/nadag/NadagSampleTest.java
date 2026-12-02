@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.jdal.core.Dataset;
 import dev.jdal.core.Jdal;
-import dev.jdal.geoforge.GeoForge;
 import dev.jdal.server.oapif.ApiConfig;
 import dev.jdal.server.oapif.ApiRequest;
 import dev.jdal.server.oapif.ApiResponse;
@@ -23,32 +22,13 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 /**
- * The service of {@code nadag.json}. It is generated from the GeoForge model, which is expected in
- * {@code ../../geoforge-dsl} (or where the system property {@code geoforge.model} says); without
- * it, the first test is skipped.
- *
- * <p>The second test runs {@code nadag.json} against the tables of the distribution database,
- * created without rows from {@code nadag-distribusjonsdb.sql}, with a few rows of its own. It needs
- * {@code JDAL_TEST_PG} with {@code user} and {@code password}, creates the schema {@code
- * grunnundersokelser}, fails if it exists, and drops it afterwards.
+ * Runs {@code nadag.json}, which is generated from the GeoForge model of NADAG (see the README),
+ * against the tables of the distribution database, created without rows from {@code
+ * nadag-distribusjonsdb.sql}, with a few rows of its own. It needs {@code JDAL_TEST_PG} with {@code
+ * user} and {@code password}, creates the schema {@code grunnundersokelser}, fails if it exists, and
+ * drops it afterwards.
  */
 class NadagSampleTest {
-
-  private static final Path TEMPLATE = Path.of("nadag.template.json");
-
-  @Test
-  void theConfigurationIsWhatTheModelGives() throws IOException {
-    Path model =
-        Path.of(
-            System.getProperty(
-                "geoforge.model", "../../geoforge-dsl/dsl/examples/nadag/nadag.geoforge.json"));
-    Assumptions.assumeTrue(Files.exists(model), "the NADAG model is not there");
-    String generated = GeoForge.translate(TEMPLATE, model).config();
-    assertEquals(
-        Files.readString(Path.of("nadag.json"), StandardCharsets.UTF_8),
-        generated,
-        "nadag.json is not what `jdal geoforge nadag.template.json -o nadag.json` writes");
-  }
 
   @Test
   void servesTheCollectionsAndTheirLinks() throws IOException {

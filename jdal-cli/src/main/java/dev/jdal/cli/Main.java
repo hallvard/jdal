@@ -25,7 +25,6 @@ public final class Main {
               InfoCommand.class,
               ConvertCommand.class,
               ServeCommand.class,
-              GeoForgeCommand.class,
               DriversCommand.class,
               SkillCommand.class)
           .prompt("jdal> ")

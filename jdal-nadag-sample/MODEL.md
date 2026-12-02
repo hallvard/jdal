@@ -1,19 +1,20 @@
 # From the GeoForge model to the database and the API
 
-The rules that the translator (`jdal geoforge`, module `jdal-geoforge`) follows, and what they give
+The rules that the generators in `geoforge-dsl/java-gen` (`db-schema-generator`, `jdal-config-generator`) follow, and what they give
 when applied to the NADAG model and compared with `nadag-distribusjonsdb.sql`. The rules are
-generic; the tags and findings are about NADAG. `Binder` in the module is where the rules are.
+generic; the tags and findings are about NADAG. `DbSchemaGenerator` and `JdalConfigGenerator` are where the rules are.
 
 ## Input
 
-The translator reads the `.geoforge.json` of a root model and of the files its references name
+The generators read the `.geoforge.json` of a root model and of the files its references name
 (`sourceFile`). The JSON files must be regenerated and committed together with changes to the
 `.geoforge` files. A type has the tags of its package, unless it sets them itself.
 
 The NADAG model refers to the lab model, whose tables are not in the distribution database.
-`nadag.template.json` limits the types with patterns on qualified names: `include.root-types` is
-`no.ngu.nadag.**` (the types that become collections) and `exclude.types` is `no.ngu.nadag.lab.**`
-(types the service does not use at all, so there are no links to them either). `*` matches within
+The options next to the model limit the types with patterns on qualified names: `exclude.types` in
+`db-options.json` is `no.ngu.nadag.lab.**` (types that have no tables, so there are no links to them
+either), and `include.root-types` in `jdal-options.json` is `no.ngu.nadag.**` (the types that become
+collections). `*` matches within
 a package, `**` across packages. A tag `-oapif.collection` on a type or package works as well.
 
 ## Database rules
@@ -96,7 +97,7 @@ or on the property whose datatype has the table.
 
 ### Tags
 
-A tag's name starts with the consumer it is for. A translator reads only its own tags:
+A tag's name starts with the consumer it is for. A generator reads only its own tags:
 
 | Prefix | For | Tags |
 |---|---|---|
@@ -107,7 +108,7 @@ Write `$prefix.name="value"`, `+prefix.name` (the JSON has `true`) or `-prefix.n
 
 ## Other findings
 
-- Two types are named `Densitet` (a builtin, and a lab feature type). The translator must use
+- Two types are named `Densitet` (a builtin, and a lab feature type). The generators must use
   qualified names.
 - Links to abstract types (`harObservasjon`, `metode`) lead to many collections. jdal links have
   one target, so these are left out for now.

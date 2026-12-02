@@ -5,7 +5,7 @@ to grow into a replacement for
 <https://geo.ngu.no/api/features/grunnundersokelser_utvidet/collections>.
 
 The configuration, `nadag.json`, is **generated** from the GeoForge model of NADAG, which is the
-original (see `MODEL.md` for the rules). Do not edit it; change the model, or `nadag.template.json`.
+original (see `MODEL.md` for the rules). Do not edit it; change the model or its options.
 
 ## Run
 
@@ -30,25 +30,30 @@ A read only database user is enough.
 
 ## Generate the configuration
 
-The model is expected next to this repository, in `../../geoforge-dsl` (pull it first; it is edited
-elsewhere). After a change to the model, to the template or to the translator:
+The generator is `jdal-config-generator` in `geoforge-dsl`, expected next to this repository (pull
+it first; the model is edited elsewhere). In VS Code with the GeoForge extension, **Generate... >
+jdal configuration** on `nadag.geoforge` writes `generated-sources/nadag.jdal.json` next to the
+model. To write this sample's file, from `geoforge-dsl/java-gen`:
 
-    ../bin/jdal geoforge nadag.template.json -o nadag.json
+    mvn -q package -DskipTests -pl model,db-schema-generator,jdal-config-generator
+    java -cp 'jdal-config-generator/target/*:jdal-config-generator/target/libs/*' \
+        no.geoforge.jdalconfig.JdalConfigGeneratorMain ../dsl/examples/nadag/nadag.geoforge.json \
+        --output ../../jdal/jdal-nadag-sample/nadag.json
 
-`--model FILE` names another compiled model (`.geoforge.json`). What the model asks for but the
-configuration leaves out is printed as `NOTE:` lines. `NadagSampleTest` fails when `nadag.json` is
-not what the model gives.
+What the model cannot say is next to the model: `db-options.json` (how it maps to the database) and
+`jdal-options.json` (title, CRS, limits, the source and the types to serve). What the model asks for
+but the configuration leaves out is printed as `NOTE:` lines. A test of the generator fails when
+`nadag.json` is not what the model gives.
 
 ## Content
 
 | File | Content |
 |---|---|
-| `nadag.template.json` | What the model cannot say: the database, the CRS, limits, and the collections to serve |
 | `nadag.json` | The configuration of the service, generated |
 | `MODEL.md` | The rules that the translation follows, and the tags the model uses |
 | `indexes.sql` | Spatial indexes the database should have |
 | `nadag-distribusjonsdb.sql` | The schema of the database (a dump, no rows) |
-| `NadagSampleTest` | Checks `nadag.json` against the model, and runs it against the tables of the dump; needs `JDAL_TEST_PG` |
+| `NadagSampleTest` | Runs `nadag.json` against the tables of the dump; needs `JDAL_TEST_PG` |
 
 ## Served
 
