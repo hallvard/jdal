@@ -31,6 +31,7 @@ A `child` property of type T is paired with the `parent` property in T whose typ
 | Model | API |
 |---|---|
 | Concrete feature type | A collection, with the table's name as id |
+| Datatype with its own table | A collection, with the table's name as id |
 | `identity` property, or `objid` | Feature id |
 | Property name | Property name (`boreNr`, not `borenr`) |
 | Property of a datatype | A nested object |
@@ -76,27 +77,22 @@ the API either. A tag can follow the type:
 | `nadag.geoforge:233`, `GeotekniskTolketPunkt.identifikasjon` | add `identity` |
 | `nadag.geoforge:160`, `GeotekniskFeltUnders.eksternidentifikasjon` | probably `eksternIdentifikasjon`, as elsewhere |
 
-### Needed to match the current service
+### Differences from the current service
 
-The service has eight collections of observation data, which are datatypes in the model. Add
-`$oapif.collection="true"` to these properties:
+Nothing needs a tag to match the service, because every concrete feature type and every datatype
+with its own table is a collection by default. The service leaves out some of them, so the API
+will have more collections than the service:
 
-| File and line | Property |
-|---|---|
-| `nadag-datatyper.geoforge:164` | `GeotekniskPrøveseriedel.harData` |
-| `nadag.geoforge:45` | `DynamiskSondering.dynamiskSonderingObservasjon` |
-| `nadag.geoforge:305` | `GrunnvannMåling.grunnvannObservasjon` |
-| `nadag.geoforge:345` | `KombinasjonSondering.kombinasjonSonderingObservasjon` |
-| `nadag.geoforge:408` | `StatiskSondering.statiskSonderingObservasjon` |
-| `nadag.geoforge:451` | `Trykksondering.inSituPoretrykkObservasjon` |
-| `nadag.geoforge:452` | `Trykksondering.trykksonderingObservasjon` |
-| `nadag.geoforge:472` | `Vingeboring.vingeboringObservasjon` |
+- 17 feature types: `blokkprove`, `dilatometertest`, `gassmaling`, `gassprove`,
+  `geotekniskundersokelsegrense`, `graveprove`, `hydraulisktest`, `kanneprove`, `kjerneboring`,
+  `naverprove`, `platebelastning`, `poretrykkmaling`, `ramprove`, `sedimentprove`, `skovlprove`,
+  `stempelprove` and `vannprove`;
+- 10 of the 18 observation data tables: `deformasjonmaledata`, `deformasjonovervakningdata`,
+  `dilatometertestdata`, `dissipasjondata`, `gassdata`, `hydrauliskedata`, `kjerneboringdata`,
+  `overvakningdata`, `platebelastningdata` and `poretrykkdata`.
 
-The service leaves out 17 feature types that have tables: `blokkprove`, `dilatometertest`,
-`gassmaling`, `gassprove`, `geotekniskundersokelsegrense`, `graveprove`, `hydraulisktest`,
-`kanneprove`, `kjerneboring`, `naverprove`, `platebelastning`, `poretrykkmaling`, `ramprove`,
-`sedimentprove`, `skovlprove`, `stempelprove` and `vannprove`. They are served unless tagged
-`$oapif.collection="false"` on the type.
+A collection is turned off by `$oapif.collection="false"` (later `-oapif.collection`) on the type,
+or on the property whose datatype has the table.
 
 ### Tags
 
