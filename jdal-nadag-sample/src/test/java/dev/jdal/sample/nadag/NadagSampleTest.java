@@ -99,6 +99,18 @@ class NadagSampleTest {
         String data = get(api, "/collections/statisksonderingdata/items", "statisksondering_fk=sounding-1");
         assertTrue(data.contains("\"boretLengde\":3.5"), data);
         assertTrue(data.contains("/collections/statisksondering/items/sounding-1"), data);
+
+        // the whole structure at once: every kind of method is asked, and its data
+        String all =
+            get(api, "/download", "collections=geotekniskunders&expand=**&f=geojson");
+        for (String id : List.of("area-1", "hole-1", "survey-1", "sounding-1")) {
+          assertTrue(all.contains("\"id\":\"" + id + "\""), all);
+        }
+        assertTrue(all.contains("\"metode\":[{\"collection\":\"statisksondering\""), all);
+        assertTrue(all.contains("\"boretLengde\":3.5"), all);
+        String methods =
+            get(api, "/download", "collections=geotekniskborehullunders&expand=metode.*&f=geojson");
+        assertTrue(methods.contains("\"statiskSonderingObservasjon\":[{"), methods);
       }
     } finally {
       settings.keySet().forEach(System::clearProperty);

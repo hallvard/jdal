@@ -113,7 +113,8 @@ No CQL2 `filter`, comparisons other than equality, or HTML. Other parameters giv
 | `--title TEXT`, `--oo KEY=VALUE` | service title, open option for the source |
 
 Downloads (not part of OGC API): `/download` gives the features of several collections within an
-area as one GeoPackage. Features that cross the boundary are included whole.
+area as one GeoPackage, or as GeoJSON with `f=geojson`. Features that cross the boundary are included
+whole.
 
 ```
 curl -o data.gpkg "http://127.0.0.1:8080/download?collections=roads,buildings&bbox=10,59,11,60"
@@ -125,10 +126,34 @@ curl -o data.gpkg -H "Content-Type: application/json" http://127.0.0.1:8080/down
 
 `bbox` and `area` (GeoJSON Polygon or MultiPolygon) are longitude/latitude unless `bbox-crs` or
 `area-crs` says otherwise; `crs` reprojects the copy, which otherwise keeps each layer's CRS. Without
-`collections` all are taken (with an area: those with geometry), without an area everything. At most
+`collections` all are taken (with an area: those with geometry), without an area everything. GeoJSON is
+one feature collection, each feature with a member `collection`, in CRS84 unless `crs` is given. At most
 `--download-limit` features (default 100000, 0 turns downloads off; Java:
 `ServerOptions.withDownloadLimit`). `--mapping` applies: hidden fields are not in the file, and
-objects are flattened to `property_member`.
+objects are flattened to `property_member` in a GeoPackage.
+
+`expand` takes the related features along, following the links of the configuration (see below),
+so that a whole structure comes in one request. It is a list of paths of link names, separated by
+dots; at most 8 links in a path:
+
+```
+curl -o data.gpkg  "http://127.0.0.1:8080/download?collections=areas&expand=holes.surveys,documents"
+curl -o data.geojson "http://127.0.0.1:8080/download?collections=areas&expand=holes.surveys&f=geojson"
+```
+
+A name is followed from every feature reached that has such a link, so `methods.data` takes the
+`data` of each kind of method that has it. `*` stands for all child links (`"child": true`), as in
+`methods.*`; `**`, only at the end of a path, for all child links all the way down, so `expand=**`
+takes the whole structure. `**` is refused if child links lead in a circle.
+
+(in a POST body: `"expand": ["holes.surveys", "documents"], "f": "geojson"`). The area restricts the
+chosen collections only; related features come wherever they are. In GeoPackage each feature is
+written once, in the table of its collection, with the tables of pairs that links went through. In
+GeoJSON the related features are nested in the property named after the link: an array, or for a
+link by a `field` one feature or `null`; a feature that several lead to is repeated. Links that are
+not expanded stay `{"title", "href"}`. A structure is never cut: if it does not fit the download
+limit (which counts every occurrence in GeoJSON), the request fails. `expand` is for `/download`,
+not for `items`.
 
 Performance: PostGIS and GeoPackage preselect rows in the database for bbox (PostGIS) and
 property filters (see "Attribute filters in databases"); file formats are read and filtered per
@@ -215,7 +240,9 @@ property is named as items give it: a field, an embedded object, the geometry or
 embedded objects have no descriptions yet. A description of a collection or property that is not
 there is left out with a warning.
 
-**Links.** The property name is the key. Each link has `to` (the other collection) and one of:
+**Links.** The property name is the key. Each link has `to` (the other collection), optionally
+`"child": true` (what it leads to is part of the feature; the wildcards of `expand` follow these) and
+one of:
 
 - `field`: a field here holds the other feature's id. The link is `holes/items/{value}`, and is left
   out when the field is empty.
@@ -225,11 +252,17 @@ there is left out with a warning.
   must declare through the same table. The table must be among the sources' `layers`; it is not
   served. This kind needs an id field (a text key, or `id` in a mapping).
 
+With `inverseField`, `to` can be a list of collections that all have the field, such as the kinds of
+an abstract type: `"methods": {"to": ["soundings", "samples"], "inverseField": "borehole"}`.
+Expanding it asks each of them and gives their features in one list, each with its `collection`.
+Items and schemas do not have such a link.
+
 Items give a link as a property, `"holes": {"title": "holes", "href": "..."}`; `title` in the
 definition replaces the title, and `description` describes the property. Links to many are given
 without looking whether anything is there. Names are those the API serves (after mappings); the
 columns of a `through` table are the table's. A link to a collection or table that is not there is
-left out with a warning; an unknown field is an error. `/download` has no links.
+left out with a warning; an unknown field is an error. A `/download` as GeoPackage has no links (see
+`expand` for related features).
 
 ### In your own web application
 

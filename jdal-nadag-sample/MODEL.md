@@ -46,7 +46,8 @@ A `child` property of type T is paired with the `parent` property in T whose typ
 | Property name | Property name (`boreNr`, not `borenr`) |
 | Property of a datatype | A nested object |
 | First geometry property | The collection's geometry; the others are left out |
-| `child` and `parent` properties | Links with the properties' names |
+| `child` and `parent` properties | Links with the properties' names; those of `child` are marked as such |
+| `child` property of a datatype | The same as without `child`: a table of data |
 | Description | Description of collection or property (text before `<engelsk>`) |
 | Type name | Title of the collection |
 | Datatype with its own table | Links both ways: from the owner by the property's name, back by the owner type's name |
@@ -110,5 +111,5 @@ Write `$prefix.name="value"`, `+prefix.name` (the JSON has `true`) or `-prefix.n
 
 - Two types are named `Densitet` (a builtin, and a lab feature type). The generators must use
   qualified names.
-- Links to abstract types (`harObservasjon`, `metode`) lead to many collections. jdal links have
-  one target, so these are left out for now.
+- A `child` relation to an abstract type (`metode`) is one link to all its kinds. Items do not have
+  it; `expand` of a download does. Other relations to several collections are left out.

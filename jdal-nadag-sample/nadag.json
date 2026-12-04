@@ -1197,8 +1197,12 @@
         }
       },
       "links": {
-        "harOvervåkningObservasjon": {"to": "deformasjonovervakningdata", "inverseField": "tilhorerdeformasjonmaling_fk"},
-        "harSetningObservasjon": {"to": "deformasjonmaledata", "inverseField": "tilhorerdeformasjonmaling_fk"},
+        "harOvervåkningObservasjon": {
+          "to": "deformasjonovervakningdata",
+          "inverseField": "tilhorerdeformasjonmaling_fk",
+          "child": true
+        },
+        "harSetningObservasjon": {"to": "deformasjonmaledata", "inverseField": "tilhorerdeformasjonmaling_fk", "child": true},
         "tilhørerGB": {"to": "geotekniskborehull", "field": "tilhorergb_fk"}
       }
     },
@@ -1229,7 +1233,7 @@
         "dilatometerModulus": {"description": "dilatometer modulus (enhetsløs)"}
       },
       "links": {
-        "dilatometerObservasjon": {"to": "dilatometertestdata", "inverseField": "dilatometertest_fk"},
+        "dilatometerObservasjon": {"to": "dilatometertestdata", "inverseField": "dilatometertest_fk", "child": true},
         "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
       }
     },
@@ -1301,7 +1305,7 @@
         "antPrøveuttakForstyrretMatr": {"description": "antall prøver av fysisk prøvemateriale som er tatt opp under sonderingen"}
       },
       "links": {
-        "dynamiskSonderingObservasjon": {"to": "dynamisksonderingdata", "inverseField": "dynamisksondering_fk"},
+        "dynamiskSonderingObservasjon": {"to": "dynamisksonderingdata", "inverseField": "dynamisksondering_fk", "child": true},
         "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
       }
     },
@@ -1357,7 +1361,7 @@
         "byggNummer": {"description": "nummer som identifiserer bygg"}
       },
       "links": {
-        "gassObservasjon": {"to": "gassdata", "inverseField": "gassmaling_fk"},
+        "gassObservasjon": {"to": "gassdata", "inverseField": "gassmaling_fk", "child": true},
         "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
       }
     },
@@ -1417,10 +1421,10 @@
         "maksBoretLengde": {"description": "Lengste boret lengde for borehullsundersøkelsene i dette borhullet"}
       },
       "links": {
-        "harUndersøkelse": {"to": "geotekniskborehullunders", "inverseField": "underspkt_fk"},
-        "harTolkning": {"to": "geoteknisktolketpunkt", "inverseField": "tilhorergb_fk"},
-        "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorergb_fk"},
-        "harObservasjon": {"to": "deformasjonmaling", "inverseField": "tilhorergb_fk"},
+        "harUndersøkelse": {"to": "geotekniskborehullunders", "inverseField": "underspkt_fk", "child": true},
+        "harTolkning": {"to": "geoteknisktolketpunkt", "inverseField": "tilhorergb_fk", "child": true},
+        "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorergb_fk", "child": true},
+        "harObservasjon": {"to": "deformasjonmaling", "inverseField": "tilhorergb_fk", "child": true},
         "undersOmr": {
           "to": "geotekniskunders",
           "through": {"table": "undersomr_underspkt", "from": "underspkt_fk", "to": "undersomr_fk"}
@@ -1486,7 +1490,38 @@
         "forboretStartLengde": {"description": "startlengde for hvor forboring startet i en borhullundersøkelse"}
       },
       "links": {
-        "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorergbu_fk"},
+        "metode": {
+          "to": [
+            "blokkprove",
+            "dilatometertest",
+            "dynamisksondering",
+            "gassmaling",
+            "gassprove",
+            "geotekniskproveserie",
+            "graveprove",
+            "grunnvannmaling",
+            "hydraulisktest",
+            "kanneprove",
+            "kjerneboring",
+            "kjerneprove",
+            "kombinasjonsondering",
+            "miljoundersokelse",
+            "naverprove",
+            "platebelastning",
+            "poretrykkmaling",
+            "ramprove",
+            "sedimentprove",
+            "skovlprove",
+            "statisksondering",
+            "stempelprove",
+            "trykksondering",
+            "vannprove",
+            "vingeboring"
+          ],
+          "inverseField": "geotekniskborehullunders_fk",
+          "child": true
+        },
+        "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorergbu_fk", "child": true},
         "undersPkt": {"to": "geotekniskborehull", "field": "underspkt_fk"}
       }
     },
@@ -1533,7 +1568,7 @@
         "feltundersNr": {"description": "Nummer på feltundersøkelse benyttet i den geotekniske undersøkelsen"}
       },
       "links": {
-        "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorerfeltunders_fk"},
+        "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorerfeltunders_fk", "child": true},
         "tilhørerGU": {"to": "geotekniskunders", "field": "tilhorergu_fk"}
       }
     },
@@ -1558,7 +1593,7 @@
       },
       "links": {
         "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"},
-        "harPrøveseriedel": {"to": "geotekniskproveseriedel", "inverseField": "tilhorerproveserie_fk"}
+        "harPrøveseriedel": {"to": "geotekniskproveseriedel", "inverseField": "tilhorerproveserie_fk", "child": true}
       }
     },
     "geotekniskproveseriedel": {
@@ -1572,7 +1607,11 @@
         "prøveseriedelId": {"description": "Primærnøkkel for relasjon"}
       },
       "links": {
-        "harData": {"to": "geotekniskproveseriedeldata", "inverseField": "tilhorerproveseriedel_fk"},
+        "harData": {
+          "to": "geotekniskproveseriedeldata",
+          "inverseField": "tilhorerproveseriedel_fk",
+          "child": true
+        },
         "tilhørerPrøveserie": {"to": "geotekniskproveserie", "field": "tilhorerproveserie_fk"}
       }
     },
@@ -1664,7 +1703,7 @@
         "beskrivelse": {"description": "kort tilleggsinformasjon om punktet for tolkning/er"}
       },
       "links": {
-        "harTolketLag": {"to": "geoteknisktolketlag", "inverseField": "tilhorertolketpunkt_fk"},
+        "harTolketLag": {"to": "geoteknisktolketlag", "inverseField": "tilhorertolketpunkt_fk", "child": true},
         "tilhørerGU": {"to": "geotekniskunders", "field": "tilhorergu_fk"},
         "tilhørerGB": {"to": "geotekniskborehull", "field": "tilhorergb_fk"}
       }
@@ -1703,11 +1742,12 @@
       "links": {
         "undersPkt": {
           "to": "geotekniskborehull",
-          "through": {"table": "undersomr_underspkt", "from": "undersomr_fk", "to": "underspkt_fk"}
+          "through": {"table": "undersomr_underspkt", "from": "undersomr_fk", "to": "underspkt_fk"},
+          "child": true
         },
-        "feltUnders": {"to": "geotekniskfeltunders", "inverseField": "tilhorergu_fk"},
-        "harTolkning": {"to": "geoteknisktolketpunkt", "inverseField": "tilhorergu_fk"},
-        "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorergu_fk"}
+        "feltUnders": {"to": "geotekniskfeltunders", "inverseField": "tilhorergu_fk", "child": true},
+        "harTolkning": {"to": "geoteknisktolketpunkt", "inverseField": "tilhorergu_fk", "child": true},
+        "harDokument": {"to": "geotekniskdokument", "inverseField": "tilhorergu_fk", "child": true}
       }
     },
     "geotekniskundersokelsegrense": {
@@ -1771,8 +1811,8 @@
         "rørType": {"description": "type målerør for utførelse av hydraulisk måling"}
       },
       "links": {
-        "grunnvannObservasjon": {"to": "grunnvanndata", "inverseField": "grunnvannmaling_fk"},
-        "overvåkningObervasjon": {"to": "overvakningdata", "inverseField": "grunnvannmaling_fk"},
+        "grunnvannObservasjon": {"to": "grunnvanndata", "inverseField": "grunnvannmaling_fk", "child": true},
+        "overvåkningObservasjon": {"to": "overvakningdata", "inverseField": "grunnvannmaling_fk", "child": true},
         "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
       }
     },
@@ -1802,7 +1842,7 @@
         "rørType": {"description": "type målerør for utførelse av hydraulisk måling"}
       },
       "links": {
-        "hydrauliskObservasjon": {"to": "hydrauliskedata", "inverseField": "hydraulisktest_fk"},
+        "hydrauliskObservasjon": {"to": "hydrauliskedata", "inverseField": "hydraulisktest_fk", "child": true},
         "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
       }
     },
@@ -1836,7 +1876,7 @@
         "boretLengdeTilBerg": {"description": "dybde til bergoverflaten som ikke er målt men basert på tolkning"}
       },
       "links": {
-        "harData": {"to": "kjerneboringdata", "inverseField": "tilhorerkjerneboring_fk"},
+        "harData": {"to": "kjerneboringdata", "inverseField": "tilhorerkjerneboring_fk", "child": true},
         "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
       }
     },
@@ -1901,7 +1941,7 @@
         "maksLast": {"description": "maksimal nedpressingskraft registrert på overflaten"}
       },
       "links": {
-        "kombinasjonSonderingObservasjon": {"to": "kombinasjonsonderingdata", "inverseField": "kombinasjonsondering_fk"},
+        "kombinasjonSonderingObservasjon": {"to": "kombinasjonsonderingdata", "inverseField": "kombinasjonsondering_fk", "child": true},
         "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
       }
     },
@@ -1998,7 +2038,7 @@
         "arealPlate": {"description": "areal av skruplate for fordeling av tilleggslast"}
       },
       "links": {
-        "platebelastningObservasjon": {"to": "platebelastningdata", "inverseField": "platebelastning_fk"},
+        "platebelastningObservasjon": {"to": "platebelastningdata", "inverseField": "platebelastning_fk", "child": true},
         "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
       }
     },
@@ -2078,7 +2118,7 @@
         "målerType": {"description": "type poretrykksmåler (fabrikat, produsent)"}
       },
       "links": {
-        "poretrykkObservasjon": {"to": "poretrykkdata", "inverseField": "poretrykkmaling_fk"},
+        "poretrykkObservasjon": {"to": "poretrykkdata", "inverseField": "poretrykkmaling_fk", "child": true},
         "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
       }
     },
@@ -2138,7 +2178,7 @@
         "telenivå": {"description": "dybde for angivelse av telefront ved sondering i frosset jord"}
       },
       "links": {
-        "statiskSonderingObservasjon": {"to": "statisksonderingdata", "inverseField": "statisksondering_fk"},
+        "statiskSonderingObservasjon": {"to": "statisksonderingdata", "inverseField": "statisksondering_fk", "child": true},
         "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
       }
     },
@@ -2222,9 +2262,9 @@
         "spissType": {"description": "type trykksonde, avhengig av størrelse og instrumentering"}
       },
       "links": {
-        "inSituPoretrykkObservasjon": {"to": "poretrykkdatainsitu", "inverseField": "trykksondering_fk"},
-        "trykksonderingObservasjon": {"to": "trykksonderingdata", "inverseField": "trykksondering_fk"},
-        "dissipasjonObservasjon": {"to": "dissipasjondata", "inverseField": "trykksondering_fk"},
+        "inSituPoretrykkObservasjon": {"to": "poretrykkdatainsitu", "inverseField": "trykksondering_fk", "child": true},
+        "trykksonderingObservasjon": {"to": "trykksonderingdata", "inverseField": "trykksondering_fk", "child": true},
+        "dissipasjonObservasjon": {"to": "dissipasjondata", "inverseField": "trykksondering_fk", "child": true},
         "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
       }
     },
@@ -2298,7 +2338,7 @@
         "vingeIdentitet": {"description": "identifikasjon for anvendt vingeborutstyr"}
       },
       "links": {
-        "vingeboringObservasjon": {"to": "vingeboringdata", "inverseField": "vingeboring_fk"},
+        "vingeboringObservasjon": {"to": "vingeboringdata", "inverseField": "vingeboring_fk", "child": true},
         "tilhørerGBU": {"to": "geotekniskborehullunders", "field": "geotekniskborehullunders_fk"}
       }
     },

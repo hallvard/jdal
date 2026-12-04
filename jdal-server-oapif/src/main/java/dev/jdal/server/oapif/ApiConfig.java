@@ -3,6 +3,7 @@ package dev.jdal.server.oapif;
 import dev.jdal.core.JdalException;
 import dev.jdal.json.Json;
 import dev.jdal.json.JsonArray;
+import dev.jdal.json.JsonBoolean;
 import dev.jdal.json.JsonException;
 import dev.jdal.json.JsonNumber;
 import dev.jdal.json.JsonObject;
@@ -42,7 +43,9 @@ import java.util.Set;
  *             "links": {"holes": {"to": "holes", "description": "The holes of the area",
  *                                 "through": {"table": "pairs", "from": "area", "to": "hole"}},
  *                       "documents": {"to": "documents", "inverseField": "area"}}},
- *   "surveys": {"links": {"hole": {"to": "holes", "field": "hole"}}}}
+ *   "surveys": {"links": {"hole": {"to": "holes", "field": "hole"}}},
+ *   "boreholes": {"links": {"methods": {"to": ["soundings", "samples"], "inverseField": "borehole",
+ *                                     "child": true}}}}
  * </pre>
  *
  * The same file serves locally ({@code jdal serve --config}) and in an application:
@@ -193,7 +196,7 @@ public record ApiConfig(Sources sources, ServerOptions options) {
 
   private static LinkDefinition link(JsonValue value, String where) {
     JsonObject o = object(value, where);
-    known(o, where, "to", "field", "inverseField", "through", "title", "description");
+    known(o, where, "to", "field", "inverseField", "through", "title", "description", "child");
     LinkDefinition.Through through = null;
     if (o.has("through")) {
       String at = where + ", through";
@@ -207,14 +210,28 @@ public record ApiConfig(Sources sources, ServerOptions options) {
     }
     try {
       return new LinkDefinition(
-          text(o.get("to"), where + ", to"),
+          targets(o.get("to"), where + ", to"),
           o.has("field") ? text(o.get("field"), where + ", field") : null,
           o.has("inverseField") ? text(o.get("inverseField"), where + ", inverseField") : null,
           through,
-          o.has("title") ? text(o.get("title"), where + ", title") : null);
+          o.has("title") ? text(o.get("title"), where + ", title") : null,
+          o.has("child") && bool(o.get("child"), where + ", child"));
     } catch (IllegalArgumentException e) {
       throw error(where + ": " + e.getMessage());
     }
+  }
+
+  /** A collection id, or a list of them. */
+  private static List<String> targets(JsonValue value, String name) {
+    if (!(value instanceof JsonArray a)) return List.of(text(value, name));
+    var out = new ArrayList<String>();
+    a.forEach(v -> out.add(text(v, name)));
+    return out;
+  }
+
+  private static boolean bool(JsonValue value, String name) {
+    if (value instanceof JsonBoolean b) return b.value();
+    throw error(name + " must be true or false");
   }
 
   private static JsonObject object(JsonValue value, String where) {

@@ -28,6 +28,20 @@ A read only database user is enough.
     http://localhost:8080/collections/geotekniskborehullunders/items?underspkt_fk=<borehole lokalid>
     http://localhost:8080/download?collections=geotekniskborehull&bbox=10.39,63.42,10.41,63.43
 
+With `expand` a download takes the related features along, nested in GeoJSON (`f=geojson`) or as
+tables in GeoPackage:
+
+    http://localhost:8080/download?collections=geotekniskborehull&bbox=10.39,63.42,10.41,63.43&expand=harUndersøkelse.harDokument&f=geojson
+
+`metode` of an investigation leads to all 25 kinds of methods (soundings, samples, ...), and is only
+for `expand`. `harUndersøkelse.metode` gives the methods, `harUndersøkelse.metode.*` their data too,
+and `**` everything below what is chosen:
+
+    http://localhost:8080/download?collections=geotekniskborehull&bbox=10.400,63.420,10.402,63.421&expand=**&f=geojson
+
+The data are large: a single sounding can have a thousand rows, so the download limit allows only a
+small area with data.
+
 ## Generate the configuration
 
 The generator is `jdal-config-generator` in `geoforge-dsl`, expected next to this repository (pull

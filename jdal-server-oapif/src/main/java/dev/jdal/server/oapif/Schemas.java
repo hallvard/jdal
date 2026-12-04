@@ -74,6 +74,7 @@ final class Schemas {
     }
 
     for (Links.Link link : c.links()) {
+      if (link.several()) continue; // not a property of items
       Map<String, Object> schema =
           ordered(
               "title", link.name(),

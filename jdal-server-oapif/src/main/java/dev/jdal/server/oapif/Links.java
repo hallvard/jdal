@@ -21,9 +21,20 @@ final class Links {
   private Links() {}
 
   /**
+   * @param targets the collections that it leads to, at least one
    * @param table the layer that pairs ids, for a link through one, else null
    */
-  record Link(String name, LinkDefinition definition, Collection target, Layer table) {
+  record Link(String name, LinkDefinition definition, List<Collection> targets, Layer table) {
+
+    /** Whether it is defined to lead to more than one collection, so that items cannot give it. */
+    boolean several() {
+      return definition.to().size() > 1;
+    }
+
+    /** The collection that a link leads to which is not {@link #several}. */
+    Collection target() {
+      return targets.getFirst();
+    }
 
     /** Whether items of the declaring collection take a parameter named after this link. */
     boolean parameter() {
@@ -86,11 +97,21 @@ final class Links {
       String name,
       LinkDefinition link) {
     String where = "link " + name + " of " + c.id();
-    Collection target = collections.get(link.to());
-    if (target == null) {
-      Diagnostics.warn("The " + where + " is left out: there is no collection " + link.to());
+    var targets = new ArrayList<Collection>();
+    var missing = new ArrayList<String>();
+    for (String to : link.to()) {
+      Collection found = collections.get(to);
+      if (found != null) targets.add(found);
+      else missing.add(to);
+    }
+    if (targets.isEmpty()) {
+      Diagnostics.warn("The " + where + " is left out: there is no collection " + missing.getFirst());
       return null;
     }
+    for (String to : missing) {
+      Diagnostics.warn("The " + where + " does not lead to " + to + ": there is no such collection");
+    }
+    Collection target = targets.getFirst();
     FeatureType type = c.layer().type();
     if (type.fieldIndex(name).isPresent()
         || type.objects().stream().anyMatch(o -> o.name().equalsIgnoreCase(name))
@@ -99,14 +120,16 @@ final class Links {
     }
     if (link.field() != null) {
       require(type, link.field(), where);
-      return new Link(name, link, target, null);
+      return new Link(name, link, List.copyOf(targets), null);
     }
     if (link.inverseField() != null) {
-      if (target.queryable(link.inverseField()).isEmpty()) {
-        throw error(
-            where + ": " + target.id() + " has no field '" + link.inverseField() + "' to ask for");
+      for (Collection each : targets) {
+        if (each.queryable(link.inverseField()).isEmpty()) {
+          throw error(
+              where + ": " + each.id() + " has no field '" + link.inverseField() + "' to ask for");
+        }
       }
-      return new Link(name, link, target, null);
+      return new Link(name, link, List.copyOf(targets), null);
     }
     LinkDefinition.Through through = link.through();
     Layer table =
@@ -132,7 +155,7 @@ final class Links {
             .anyMatch(
                 other ->
                     other.through() != null
-                        && other.to().equals(c.id())
+                        && other.to().contains(c.id())
                         && other.through().table().equalsIgnoreCase(through.table())
                         && other.through().from().equalsIgnoreCase(through.to())
                         && other.through().to().equalsIgnoreCase(through.from()));
@@ -148,7 +171,7 @@ final class Links {
               + " to "
               + through.from());
     }
-    return new Link(name, link, target, table);
+    return new Link(name, link, List.copyOf(targets), table);
   }
 
   /** The name that the link back has in the target, which is the parameter that follows a link. */

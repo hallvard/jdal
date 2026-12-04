@@ -61,6 +61,23 @@ public final class Translate {
   }
 
   private static long copyLayer(Layer source, Dataset dst, TranslateOptions o, boolean single) {
+    try (Stream<Feature> s = source.features(o.query())) {
+      return copy(source, s, dst, o, single);
+    }
+  }
+
+  /**
+   * Copies these features of {@code source} into a new layer of {@code dst}, as a translation does
+   * with those that it selects: of the options, those about the output and the CRS apply, not those
+   * that select.
+   */
+  public static long copy(
+      Layer source, Stream<Feature> features, Dataset dst, TranslateOptions options) {
+    return copy(source, features, dst, options, true);
+  }
+
+  private static long copy(
+      Layer source, Stream<Feature> features, Dataset dst, TranslateOptions o, boolean single) {
     FeatureType st = source.type();
     List<GeomFieldDefn> geomFields = new ArrayList<>();
     List<CoordinateTransformation> transforms = new ArrayList<>();
@@ -88,18 +105,16 @@ public final class Translate {
 
     Layer out = dst.createLayer(dt, o.layerOptions());
     long n = 0;
-    try (Stream<Feature> s = source.features(o.query())) {
-      for (var it = s.iterator(); it.hasNext(); ) {
-        Feature f = it.next();
-        List<Geometry> gs = new ArrayList<>(f.geometries().size());
-        for (int i = 0; i < f.geometries().size(); i++) {
-          Geometry g = f.geometry(i);
-          CoordinateTransformation t = transforms.get(i);
-          gs.add(g == null ? null : t == null ? g : t.transform(g));
-        }
-        out.insert(new Feature(out.type(), f.fid(), f.values(), gs));
-        n++;
+    for (var it = features.iterator(); it.hasNext(); ) {
+      Feature f = it.next();
+      List<Geometry> gs = new ArrayList<>(f.geometries().size());
+      for (int i = 0; i < f.geometries().size(); i++) {
+        Geometry g = f.geometry(i);
+        CoordinateTransformation t = transforms.get(i);
+        gs.add(g == null ? null : t == null ? g : t.transform(g));
       }
+      out.insert(new Feature(out.type(), f.fid(), f.values(), gs));
+      n++;
     }
     out.sync();
     return n;

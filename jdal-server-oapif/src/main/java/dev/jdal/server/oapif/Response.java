@@ -17,8 +17,8 @@ record Response(int status, String contentType, JsonObject body, String crs, Pat
     this(status, contentType, body, crs, null);
   }
 
-  static Response file(String contentType, Path file) {
-    return new Response(200, contentType, null, null, file);
+  static Response file(String contentType, Path file, String crs) {
+    return new Response(200, contentType, null, crs, file);
   }
 
   static Response json(JsonObject body) {

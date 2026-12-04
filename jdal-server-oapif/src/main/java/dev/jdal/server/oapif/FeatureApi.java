@@ -11,7 +11,7 @@ import java.util.concurrent.Semaphore;
 import java.util.function.Supplier;
 
 /**
- * A read only OGC API - Features service (and downloads of an area as GeoPackage) over the layers of
+ * A read only OGC API - Features service (and downloads of an area as GeoPackage or GeoJSON) over the layers of
  * a dataset, without a web server: whatever receives HTTP requests hands them to {@link #handle} and
  * sends back the response. {@link FeatureServer} does so with the JDK's server; the module {@code
  * jdal-server-oapif-jaxrs} does it in a Jakarta REST application.
@@ -100,7 +100,8 @@ public final class FeatureApi implements AutoCloseable {
     try {
       if (method.equals("POST")) {
         String text = body(request); // read before a dataset is taken
-        r = pool.use(api -> api.download(text));
+        String base = base(request);
+        r = pool.use(api -> api.download(text, base));
       } else {
         String resource = path, base = base(request);
         r = pool.use(api -> api.handle(resource, request.query(), base));

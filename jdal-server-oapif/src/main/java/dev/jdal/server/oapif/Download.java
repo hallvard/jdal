@@ -3,6 +3,8 @@ package dev.jdal.server.oapif;
 import dev.jdal.core.Dataset;
 import dev.jdal.core.Driver;
 import dev.jdal.core.Jdal;
+import dev.jdal.core.Layer;
+import dev.jdal.core.Query;
 import dev.jdal.core.SpatialFilter;
 import dev.jdal.core.SpatialOp;
 import dev.jdal.driver.geojson.GeoJson;
@@ -12,7 +14,9 @@ import dev.jdal.geom.Envelope;
 import dev.jdal.geom.Geometry;
 import dev.jdal.geom.MultiPolygon;
 import dev.jdal.geom.Polygon;
+import dev.jdal.json.Json;
 import dev.jdal.json.JsonArray;
+import dev.jdal.json.JsonNull;
 import dev.jdal.json.JsonNumber;
 import dev.jdal.json.JsonObject;
 import dev.jdal.json.JsonString;
@@ -23,27 +27,50 @@ import dev.jdal.srs.TransformException;
 import dev.jdal.utils.Translate;
 import dev.jdal.utils.TranslateOptions;
 import java.io.IOException;
+import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /**
- * The features of several collections within an area, as one GeoPackage. Not part of OGC API -
- * Features.
+ * The features of several collections within an area, as one GeoPackage or GeoJSON document, with
+ * the features related to them if asked for. Not part of OGC API - Features.
  *
  * @param collections what to take, in this order
  * @param area polygon in {@code areaSrs}, longitude or easting first, or null for everything
  * @param areaSrs CRS of {@code area}
- * @param target CRS of the copy, or null to keep each collection's
+ * @param target CRS of the copy, or null to keep each collection's (GeoPackage) or CRS84 (GeoJSON)
+ * @param expand the links to follow from the features of each collection
  */
 record Download(
-    List<Collection> collections, Geometry area, SpatialReference areaSrs, SpatialReference target) {
+    List<Collection> collections,
+    Geometry area,
+    SpatialReference areaSrs,
+    Crs target,
+    Format format,
+    Map<Collection, Map<String, Expansion.Branch>> expand) {
 
   static final String MEDIA_TYPE = "application/geopackage+sqlite3";
+
+  /** The formats, by the value of {@code f}. */
+  enum Format {
+    GPKG(MEDIA_TYPE, "gpkg"),
+    GEOJSON(Response.GEOJSON, "geojson");
+
+    final String mediaType;
+    final String name;
+
+    Format(String mediaType, String name) {
+      this.mediaType = mediaType;
+      this.name = name;
+    }
+  }
 
   private static final int MAX_VERTICES = 10_000;
 
@@ -54,18 +81,20 @@ record Download(
   private static final double MAX_PROJECTED_AREA = 20;
 
   private static final Set<String> MEMBERS =
-      Set.of("collections", "bbox", "bbox-crs", "area", "area-crs", "crs");
+      Set.of("collections", "bbox", "bbox-crs", "area", "area-crs", "crs", "expand", "f");
 
   private static final String CRS84 = Crs.CRS84.uri();
   private static final String EPSG = "http://www.opengis.net/def/crs/EPSG/0/";
 
-  /** From the query parameters of a GET request: collections, bbox, bbox-crs and crs. */
+  /**
+   * From the query parameters of a GET request: collections, bbox, bbox-crs, crs, expand and f.
+   */
   static Download of(Map<String, String> parameters, Map<String, Collection> served) {
     var body = JsonObject.builder();
     parameters.forEach(
         (name, value) -> {
           switch (name) {
-            case "collections" ->
+            case "collections", "expand" ->
                 body.put(
                     name,
                     new JsonArray(
@@ -81,8 +110,7 @@ record Download(
               }
               body.put(name, new JsonArray(numbers));
             }
-            case "bbox-crs", "crs" -> body.put(name, JsonString.of(value));
-            case "f" -> {}
+            case "bbox-crs", "crs", "f" -> body.put(name, JsonString.of(value));
             default -> throw ApiException.badParameter("Unknown parameter: " + name);
           }
         });
@@ -126,8 +154,26 @@ record Download(
       boolean restricted = area != null;
       served.values().stream().filter(c -> !restricted || c.hasGeometry()).forEach(chosen::add);
     }
-    SpatialReference target = body.has("crs") ? srs(text(body, "crs", CRS84)) : null;
-    return new Download(chosen, area, areaSrs, target);
+    Crs target = null;
+    if (body.has("crs")) {
+      String uri = text(body, "crs", CRS84);
+      SpatialReference srs = srs(uri);
+      target = new Crs(uri, srs, swap(uri, srs));
+    }
+    Format format =
+        switch (text(body, "f", Format.GPKG.name)) {
+          case "gpkg" -> Format.GPKG;
+          case "geojson", "json" -> Format.GEOJSON;
+          default -> throw ApiException.badParameter("Unsupported format: " + text(body, "f", ""));
+        };
+    List<String> paths = new ArrayList<>();
+    if (body.has("expand")) {
+      if (!(body.get("expand") instanceof JsonArray a) || a.size() == 0) {
+        throw ApiException.badParameter("expand must be a list of paths of links");
+      }
+      for (JsonValue v : a) paths.add(v.asString(""));
+    }
+    return new Download(chosen, area, areaSrs, target, format, Expansion.trees(paths, chosen));
   }
 
   private static String text(JsonObject body, String name, String fallback) {
@@ -206,29 +252,28 @@ record Download(
   }
 
   /**
-   * Writes the GeoPackage in a directory of its own.
+   * Writes the file in a directory of its own.
    *
-   * @param limit the most features it may hold
+   * @param limit the most features it may hold; in GeoJSON a feature counts each time it occurs
+   * @param base the URL that links in GeoJSON start with
    * @return the file; the caller removes it and its directory
    */
-  Path write(Dataset source, ServerOptions options, long limit) {
+  Path write(Dataset source, ServerOptions options, long limit, String base) {
     Driver gpkg =
-        Jdal.driver("GPKG")
-            .orElseThrow(() -> ApiException.notFound("This server has no GeoPackage driver"));
+        format == Format.GPKG
+            ? Jdal.driver("GPKG")
+                .orElseThrow(() -> ApiException.notFound("This server has no GeoPackage driver"))
+            : null;
     Path file = null;
     boolean done = false;
     try {
-      file = Files.createTempDirectory("jdal-download-").resolve("download.gpkg");
-      long left = limit;
-      try (Dataset out = gpkg.create(file.toString(), Map.of())) {
-        for (Collection c : collections) {
-          // one more than may be taken shows that there is too much
-          long copied = Translate.translate(source, out, translation(c, options, left + 1));
-          if (copied > left) {
-            throw ApiException.badParameter(
-                "More than " + limit + " features: choose a smaller area or fewer collections");
-          }
-          left -= copied;
+      file = Files.createTempDirectory("jdal-download-").resolve("download." + format.name);
+      if (format == Format.GEOJSON) {
+        writeGeoJson(file, options, limit, base);
+      } else {
+        try (Dataset out = gpkg.create(file.toString(), Map.of())) {
+          if (expand.isEmpty()) copy(source, out, options, limit);
+          else copyExpanded(out, options, limit);
         }
       }
       done = true;
@@ -242,6 +287,125 @@ record Download(
     }
   }
 
+  /** The chosen collections, copied as they are read. */
+  private void copy(Dataset source, Dataset out, ServerOptions options, long limit)
+      throws TransformException {
+    long left = limit;
+    for (Collection c : collections) {
+      // one more than may be taken shows that there is too much
+      Restriction r = restriction(c);
+      TranslateOptions o =
+          translation(c, options).withLayers(List.of(c.layer().name())).withLimit(left + 1);
+      if (r.spatial() != null) o = o.withSpatialFilter(r.spatial());
+      if (r.where() != null) o = o.withWhere(r.where());
+      long copied = Translate.translate(source, out, o);
+      if (copied > left) throw tooMany(limit);
+      left -= copied;
+    }
+  }
+
+  /** The chosen collections and what their features lead to, each feature once. */
+  private void copyExpanded(Dataset out, ServerOptions options, long limit)
+      throws TransformException {
+    var gathered = new Expansion(limit, () -> tooMany(limit));
+    collections.forEach(gathered::declare);
+    expand.values().forEach(gathered::declare);
+    for (Collection c : collections) {
+      List<Expansion.Node> roots = roots(c, gathered, limit);
+      gathered.expand(roots, expand.getOrDefault(c, Map.of()));
+    }
+    for (var e : gathered.features().entrySet()) {
+      Collection c = e.getKey();
+      Stream<Feature> features = e.getValue().values().stream();
+      // such fids may only number the rows of one answer: the copy numbers them anew
+      if (c.layer().idField().isPresent()) features = features.map(f -> f.withFid(Feature.NO_FID));
+      Translate.copy(c.layer(), features, out, translation(c, options));
+    }
+    for (Layer table : gathered.tables()) {
+      Translate.copy(
+          table,
+          gathered.pairs(table).stream().map(f -> f.withFid(Feature.NO_FID)),
+          out,
+          TranslateOptions.defaults());
+    }
+  }
+
+  /** The features of a chosen collection that are in the area. */
+  private List<Expansion.Node> roots(Collection c, Expansion gathered, long limit)
+      throws TransformException {
+    Restriction r = restriction(c);
+    Query query = new Query(null, r.where(), -1, null, r.spatial());
+    try (Stream<Feature> s = c.layer().features(query)) {
+      return s.map(f -> gathered.add(c, f)).toList();
+    }
+  }
+
+  /**
+   * One feature collection; each feature says which collection it is of, and expanded links have
+   * the related features in their properties.
+   */
+  private void writeGeoJson(Path file, ServerOptions options, long limit, String base)
+      throws IOException, TransformException {
+    Crs crs = target != null ? target : Crs.CRS84;
+    var gathered = new Expansion(limit, () -> tooMany(limit));
+    long[] written = {0};
+    long returned = 0;
+    try (Writer out = Files.newBufferedWriter(file)) {
+      out.write("{\"type\":\"FeatureCollection\",\"features\":[");
+      for (Collection c : collections) {
+        Map<String, Expansion.Branch> tree = expand.getOrDefault(c, Map.of());
+        List<Expansion.Node> roots = roots(c, gathered, limit);
+        gathered.expand(roots, tree);
+        for (Expansion.Node root : roots) {
+          if (returned++ > 0) out.write(",");
+          Json.writeTo(encode(root, tree, crs, base, written, limit), out);
+        }
+      }
+      out.write("],\"numberReturned\":" + returned + "}");
+    }
+  }
+
+  private JsonObject encode(
+      Expansion.Node node,
+      Map<String, Expansion.Branch> tree,
+      Crs crs,
+      String base,
+      long[] written,
+      long limit) {
+    if (++written[0] > limit) throw tooMany(limit);
+    var members = new LinkedHashMap<String, JsonValue>();
+    members.put("collection", JsonString.of(node.collection.id()));
+    members.putAll(Api.encode(node.collection, node.feature, crs, base).members());
+    if (!tree.isEmpty()) {
+      var properties = new LinkedHashMap<String, JsonValue>();
+      if (members.get("properties") instanceof JsonObject o) properties.putAll(o.members());
+      tree.forEach(
+          (name, branch) -> {
+            List<JsonValue> related = new ArrayList<>();
+            for (Expansion.Node other : node.related.getOrDefault(name, List.of())) {
+              related.add(
+                  encode(other, branch.from(other.collection), crs, base, written, limit));
+            }
+            // a link by a field here leads to one feature, the other kinds to many
+            properties.put(
+                name,
+                branch.link().definition().field() == null
+                    ? new JsonArray(related)
+                    : related.isEmpty() ? JsonNull.INSTANCE : related.getFirst());
+          });
+      members.put("properties", new JsonObject(properties));
+    }
+    return new JsonObject(members);
+  }
+
+  private ApiException tooMany(long limit) {
+    return ApiException.badParameter(
+        "More than "
+            + limit
+            + " features: choose a smaller area or fewer collections"
+            + (expand.isEmpty() ? "" : ", or expand less"));
+  }
+
   static void delete(Path file) {
     if (file == null) return;
     try {
@@ -253,16 +417,23 @@ record Download(
     }
   }
 
-  private TranslateOptions translation(Collection c, ServerOptions options, long limit) {
-    TranslateOptions o =
-        TranslateOptions.defaults().withLayers(List.of(c.layer().name())).withLimit(limit);
+  /** How the features of a collection are copied. */
+  private TranslateOptions translation(Collection c, ServerOptions options) {
+    TranslateOptions o = TranslateOptions.defaults();
     if (options.sourceSrs() != null) o = o.withSourceSrs(options.sourceSrs());
     if (target != null && c.hasGeometry()) {
-      o = o.withTargetSrs(target);
+      o = o.withTargetSrs(target.srs());
       if (c.layer().type().srs() == null) o = o.withSourceSrs(c.srs());
     }
-    if (area == null) return o;
-    if (c.srs().isSame(areaSrs)) return o.withSpatialFilter(intersects(area));
+    return o;
+  }
+
+  /** Which features of a collection are in the area; null where nothing restricts. */
+  private record Restriction(SpatialFilter spatial, Predicate<Feature> where) {}
+
+  private Restriction restriction(Collection c) throws TransformException {
+    if (area == null) return new Restriction(null, null);
+    if (c.srs().isSame(areaSrs)) return new Restriction(intersects(area), null);
     Envelope degrees =
         CoordinateTransformation.between(areaSrs, SpatialReference.WGS84)
             .transform(densify(area))
@@ -270,7 +441,7 @@ record Download(
     if (degrees.width() <= MAX_PROJECTED_AREA && degrees.height() <= MAX_PROJECTED_AREA) {
       Geometry there =
           CoordinateTransformation.between(areaSrs, c.srs()).transform(densify(area));
-      return o.withSpatialFilter(intersects(there));
+      return new Restriction(intersects(there), null);
     }
     // a large area can turn into nonsense in a projected CRS: bring the features to the area
     CoordinateTransformation back = CoordinateTransformation.between(c.srs(), areaSrs);
@@ -284,7 +455,7 @@ record Download(
             return false; // outside the area's CRS, so not in the area
           }
         };
-    return o.withWhere(inside);
+    return new Restriction(null, inside);
   }
 
   private static SpatialFilter intersects(Geometry g) {

@@ -20,6 +20,7 @@ import dev.jdal.srs.TransformException;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -140,16 +141,17 @@ final class Api {
       if (!s.isEmpty()) path.add(decode(s.replace("+", "%2B")));
     }
     Map<String, String> params = parameters(rawQuery);
-    String f = params.get("f");
-    if (f != null && !f.equals("json") && !f.equals("geojson")) {
-      throw ApiException.badParameter("Unsupported format: " + f);
-    }
     boolean features =
         path.size() >= 3 && path.getFirst().equals("collections") && path.get(2).equals("items");
     // the items and download resources know which parameters they take
     boolean download = path.size() == 1 && path.getFirst().equals("download") && downloads();
+    // a download has formats of its own
+    String f = params.get("f");
+    if (!download && f != null && !f.equals("json") && !f.equals("geojson")) {
+      throw ApiException.badParameter("Unsupported format: " + f);
+    }
     if (!features && !download) allow(params, Set.of("f"));
-    if (download) return download(Download.of(params, collections));
+    if (download) return download(Download.of(params, collections), base);
 
     if (path.isEmpty()) return landingPage(base);
     switch (path.getFirst()) {
@@ -185,7 +187,7 @@ final class Api {
   }
 
   /** A download described by the body of a POST request. */
-  Response download(String body) {
+  Response download(String body, String base) {
     if (!downloads()) throw ApiException.notFound("No such resource");
     JsonValue json;
     try {
@@ -196,16 +198,20 @@ final class Api {
     if (!(json instanceof JsonObject o)) {
       throw ApiException.badParameter("The request body must be a JSON object");
     }
-    return download(Download.of(o, collections));
+    return download(Download.of(o, collections), base);
   }
 
   private boolean downloads() {
     return options.downloadLimit() > 0 && dev.jdal.core.Jdal.driver("GPKG").isPresent();
   }
 
-  private Response download(Download download) {
-    return Response.file(
-        Download.MEDIA_TYPE, download.write(dataset, options, options.downloadLimit()));
+  private Response download(Download download, String base) {
+    Path file = download.write(dataset, options, options.downloadLimit(), base);
+    String crs = null;
+    if (download.format() == Download.Format.GEOJSON) {
+      crs = download.target() != null ? download.target().uri() : Crs.CRS84.uri();
+    }
+    return Response.file(download.format().mediaType, file, crs);
   }
 
   // ------------------------------------------------------------------ metadata
@@ -352,7 +358,7 @@ final class Api {
 
   private Map<String, Object> downloadOperations() {
     String summary =
-        "Features within an area as a GeoPackage, at most " + options.downloadLimit();
+        "Features within an area as a GeoPackage or GeoJSON, at most " + options.downloadLimit();
     Map<String, Object> responses =
         Map.of(
             "200",
@@ -362,11 +368,14 @@ final class Api {
                 "content",
                 Map.of(
                     Download.MEDIA_TYPE,
-                    Map.of("schema", Map.of("type", "string", "format", "binary")))));
+                    Map.of("schema", Map.of("type", "string", "format", "binary")),
+                    Response.GEOJSON,
+                    Map.of("schema", Map.of("type", "object")))));
     Map<String, Object> uri = Map.of("type", "string", "format", "uri");
     Map<String, Object> names = Map.of("type", "array", "items", Map.of("type", "string"));
     Map<String, Object> box =
         Map.of("type", "array", "minItems", 4, "maxItems", 4, "items", Map.of("type", "number"));
+    Map<String, Object> format = Map.of("type", "string", "enum", List.of("gpkg", "geojson"));
     Map<String, Object> body =
         Map.of(
             "type",
@@ -380,7 +389,9 @@ final class Api {
                 "bbox-crs", uri,
                 "area", Map.of("type", "object", "description", "GeoJSON (Multi)Polygon"),
                 "area-crs", uri,
-                "crs", uri));
+                "crs", uri,
+                "expand", names,
+                "f", format));
     return Map.of(
         "get",
         Map.of(
@@ -391,7 +402,9 @@ final class Api {
                 query("collections", names),
                 query("bbox", box),
                 query("bbox-crs", uri),
-                query("crs", uri)),
+                query("crs", uri),
+                query("expand", names),
+                query("f", format)),
             "responses",
             responses),
         "post",
@@ -561,7 +574,8 @@ final class Api {
         .orElseThrow(() -> ApiException.badParameter("Unsupported " + name + ": " + uri));
   }
 
-  private static JsonObject encode(Collection c, Feature f, Crs crs, String base) {
+  /** A feature as items give it, with its links. */
+  static JsonObject encode(Collection c, Feature f, Crs crs, String base) {
     Geometry g;
     try {
       g = c.geometry(f, crs);
@@ -594,6 +608,7 @@ final class Api {
     var properties = new LinkedHashMap<String, JsonValue>();
     if (members.get("properties") instanceof JsonObject o) properties.putAll(o.members());
     for (Links.Link link : c.links()) {
+      if (link.several()) continue; // one href cannot give it
       LinkDefinition definition = link.definition();
       Object value =
           definition.field() == null
