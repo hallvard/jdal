@@ -31,7 +31,7 @@ import java.util.Set;
  * </pre>
  *
  * Only {@code sources} is required. The other members are {@code title}, {@code baseUrl}, {@code
- * crs}, {@code downloadLimit}, {@code connections}, {@code concurrentDownloads} and {@code
+ * crs}, {@code downloadLimit}, {@code connections}, {@code concurrentDownloads}, {@code areaSimplification} and {@code
  * collections}, as in {@link ServerOptions}. What is about a collection is given under its id: a
  * title and description, descriptions of its properties ({@link CollectionDescription}), and its
  * links to other collections ({@link LinkDefinition}):
@@ -68,6 +68,7 @@ public record ApiConfig(Sources sources, ServerOptions options) {
           "downloadLimit",
           "connections",
           "concurrentDownloads",
+          "areaSimplification",
           "collections");
 
   /**
@@ -122,6 +123,12 @@ public record ApiConfig(Sources sources, ServerOptions options) {
                 unlimited
                     ? ServerOptions.UNLIMITED
                     : number(o, "downloadLimit", Long.MAX_VALUE));
+      }
+      if (o.has("areaSimplification")) {
+        if (!(o.get("areaSimplification") instanceof JsonNumber n)) {
+          throw error("areaSimplification must be a number, not negative");
+        }
+        options = options.withAreaSimplification(Double.parseDouble(n.text()));
       }
       if (o.has("connections")) {
         options =

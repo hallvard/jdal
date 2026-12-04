@@ -133,6 +133,15 @@ refuses one of more than N features (default and -1: no limit; 0 turns downloads
 `ServerOptions.withDownloadLimit`). `--mapping` applies: hidden fields are not in the file, and
 objects are flattened to `property_member` in a GeoPackage.
 
+A detailed area, such as a county boundary, can be simplified for the query: `--area-simplification N`
+(config `areaSimplification`, Java `withAreaSimplification`) asks the store with an outer hull of the
+area, which covers all of it, and tests each feature it returns against the area itself. The result is
+therefore the same; only the query changes. Below 1, N is the fraction of the vertices to keep (0.2);
+above 1, the number of vertices to aim at (500), which leaves smaller areas as they are. 0, 1 or no
+setting sends the area as it is. An area that is not a valid polygon is never simplified. PostGIS
+gains little from it (a few hundred ms per table for a county of 10,000 vertices), so leave it unset
+unless the store struggles. The limit of 10,000 vertices in `area` applies in any case.
+
 `expand` takes the related features along, following the links of the configuration (see below),
 so that a whole structure comes in one request. It is a list of paths of link names, separated by
 dots; at most 8 links in a path:
@@ -197,7 +206,7 @@ one dataset is yours and requests take turns reading it.
 - Relative file names start from the configuration file's directory.
 - Two layers with the same name are an error: rename one with a mapping.
 - Besides `sources`: `title`, `crs`, `baseUrl`, `downloadLimit`, `connections`,
-  `concurrentDownloads` and `collections` (below). `--title`, `--crs`, `--base-url`, `--download-limit` and `--connections`
+  `concurrentDownloads`, `areaSimplification` and `collections` (below). `--title`, `--crs`, `--base-url`, `--download-limit`, `--area-simplification` and `--connections`
   win over the file; `--port`, `--host` and `--cors` are only on the command line. `SRC`, `--oo`,
   `--mapping` and `--a_srs` cannot be combined with `--config`.
 - `/download` covers these layers, in one file.

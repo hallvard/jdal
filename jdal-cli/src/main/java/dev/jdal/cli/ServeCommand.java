@@ -63,6 +63,13 @@ public class ServeCommand implements Command<CommandInvocation> {
   Long downloadLimit;
 
   @Option(
+      name = "area-simplification",
+      description =
+          "Simplify the area of a download for the query: below 1 the fraction of vertices kept,"
+              + " above 1 the number aimed at (default, 0 and 1: not)")
+  Double areaSimplification;
+
+  @Option(
       name = "connections",
       description = "Datasets (database connections) open at once (default 8)")
   Integer connections;
@@ -128,6 +135,13 @@ public class ServeCommand implements Command<CommandInvocation> {
         return CommandResult.FAILURE;
       }
       options = options.withDownloadLimit(downloadLimit);
+    }
+    if (areaSimplification != null) {
+      if (!(areaSimplification >= 0) || areaSimplification.isInfinite()) {
+        invocation.printErr("ERROR: --area-simplification cannot be negative");
+        return CommandResult.FAILURE;
+      }
+      options = options.withAreaSimplification(areaSimplification);
     }
     if (connections != null) {
       if (connections < 1) {

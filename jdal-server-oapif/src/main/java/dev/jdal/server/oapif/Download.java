@@ -21,6 +21,7 @@ import dev.jdal.json.JsonNumber;
 import dev.jdal.json.JsonObject;
 import dev.jdal.json.JsonString;
 import dev.jdal.json.JsonValue;
+import dev.jdal.ops.Hulls;
 import dev.jdal.srs.CoordinateTransformation;
 import dev.jdal.srs.SpatialReference;
 import dev.jdal.srs.TransformException;
@@ -280,7 +281,7 @@ record Download(
     try {
       file = Files.createTempDirectory("jdal-download-").resolve("download." + format.name);
       if (format == Format.GEOJSON) {
-        writeGeoJson(file, most, base);
+        writeGeoJson(file, most, base, options.areaSimplification());
       } else {
         try (Dataset out = gpkg.create(file.toString(), Map.of())) {
           if (expand.isEmpty()) copy(source, out, options, most);
@@ -303,7 +304,7 @@ record Download(
       throws TransformException {
     long left = limit;
     for (Collection c : collections) {
-      Restriction r = restriction(c);
+      Restriction r = restriction(c, options.areaSimplification());
       TranslateOptions o = translation(c, options).withLayers(List.of(c.layer().name()));
       // one more than may be taken shows that there is too much
       if (left < Long.MAX_VALUE) o = o.withLimit(left + 1);
@@ -324,6 +325,7 @@ record Download(
       var expansion = new Expansion(gathered);
       batches(
           c,
+          options.areaSimplification(),
           tree.isEmpty(),
           batch -> {
             long before = gathered.count;
@@ -428,8 +430,9 @@ record Download(
    * Gives the features of a chosen collection that are in the area in batches, whose size follows how
    * much they lead to.
    */
-  private void batches(Collection c, boolean single, Batch each) throws TransformException {
-    Restriction r = restriction(c);
+  private void batches(Collection c, double simplification, boolean single, Batch each)
+      throws TransformException {
+    Restriction r = restriction(c, simplification);
     Query query = new Query(null, r.where(), -1, null, r.spatial());
     int size = single ? 1 : FIRST_BATCH;
     try (Stream<Feature> s = c.layer().features(query)) {
@@ -455,7 +458,7 @@ record Download(
    * One feature collection; each feature says which collection it is of, and expanded links have
    * the related features in their properties.
    */
-  private void writeGeoJson(Path file, long limit, String base)
+  private void writeGeoJson(Path file, long limit, String base, double simplification)
       throws IOException, TransformException {
     Crs crs = target != null ? target : Crs.CRS84;
     long[] written = {0};
@@ -466,6 +469,7 @@ record Download(
         Map<String, Expansion.Branch> tree = expand.getOrDefault(c, Map.of());
         batches(
             c,
+            simplification,
             tree.isEmpty(),
             batch -> {
               long before = written[0];
@@ -571,9 +575,12 @@ record Download(
   /** Which features of a collection are in the area; null where nothing restricts. */
   private record Restriction(SpatialFilter spatial, Predicate<Feature> where) {}
 
-  private Restriction restriction(Collection c) throws TransformException {
+  /**
+   * @param simplification see {@link Hulls#outer}
+   */
+  private Restriction restriction(Collection c, double simplification) throws TransformException {
     if (area == null) return new Restriction(null, null);
-    if (c.srs().isSame(areaSrs)) return new Restriction(intersects(area), null);
+    if (c.srs().isSame(areaSrs)) return pushed(area, simplification);
     Envelope degrees =
         CoordinateTransformation.between(areaSrs, SpatialReference.WGS84)
             .transform(densify(area))
@@ -581,7 +588,7 @@ record Download(
     if (degrees.width() <= MAX_PROJECTED_AREA && degrees.height() <= MAX_PROJECTED_AREA) {
       Geometry there =
           CoordinateTransformation.between(areaSrs, c.srs()).transform(densify(area));
-      return new Restriction(intersects(there), null);
+      return pushed(there, simplification);
     }
     // a large area can turn into nonsense in a projected CRS: bring the features to the area
     CoordinateTransformation back = CoordinateTransformation.between(c.srs(), areaSrs);
@@ -596,6 +603,17 @@ record Download(
           }
         };
     return new Restriction(null, inside);
+  }
+
+  /**
+   * The store filters with the area, which is in its CRS, or with a simpler hull of it; what the
+   * hull takes too much is then removed here, so that the result is the same.
+   */
+  private static Restriction pushed(Geometry area, double simplification) {
+    SpatialFilter exact = intersects(area);
+    Geometry hull = Hulls.outer(area, simplification);
+    if (hull == area) return new Restriction(exact, null);
+    return new Restriction(intersects(hull), f -> exact.test(f.geometry()));
   }
 
   private static SpatialFilter intersects(Geometry g) {

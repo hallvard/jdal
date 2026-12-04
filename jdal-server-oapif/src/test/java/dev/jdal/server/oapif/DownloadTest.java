@@ -181,6 +181,42 @@ class DownloadTest {
   }
 
   @Test
+  void aSimplifiedAreaTakesTheSameFeatures() throws Exception {
+    // a notch from below leaves out the points at 9 and 10, which a hull of the area takes in
+    String area =
+        "\"area\": {\"type\": \"Polygon\", \"coordinates\": [[[6.5, 59.9], [8.5, 59.9],"
+            + " [8.5, 60.2], [10.5, 60.2], [10.5, 59.9], [12.5, 59.9], [12.5, 60.5], [6.5, 60.5],"
+            + " [6.5, 59.9]]]}";
+    List<Object> outsideTheNotch = List.of(7, 8, 11, 12);
+    for (double simplification : new double[] {0, 1, 0.1, 4, 1000}) {
+      server.close();
+      server =
+          FeatureServer.start(
+              data,
+              ServerOptions.defaults().withPort(0).withAreaSimplification(simplification));
+      // in the CRS of the area, and in another
+      assertEquals(
+          Map.of("e4326", outsideTheNotch, "e25833", outsideTheNotch),
+          contents(post("{\"collections\": [\"e4326\", \"e25833\"], " + area + "}")),
+          "simplification " + simplification);
+      var json =
+          post("{\"collections\": [\"e25833\"], \"f\": \"geojson\", " + area + "}");
+      assertEquals(
+          outsideTheNotch.size(),
+          new String(json.body(), StandardCharsets.UTF_8).split("\"x\":", -1).length - 1);
+    }
+    // the features that only the hull takes do not count against the limit
+    server.close();
+    server =
+        FeatureServer.start(
+            data,
+            ServerOptions.defaults().withPort(0).withAreaSimplification(0.1).withDownloadLimit(4));
+    assertEquals(
+        Map.of("e4326", outsideTheNotch),
+        contents(post("{\"collections\": [\"e4326\"], " + area + "}")));
+  }
+
+  @Test
   void methodsAndPreflight() throws Exception {
     URI download = server.uri().resolve("download");
     var head =

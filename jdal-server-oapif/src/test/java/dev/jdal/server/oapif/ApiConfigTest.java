@@ -115,13 +115,15 @@ class ApiConfigTest {
         config(
                 """
                 {"sources": [{"location": "stations.gpkg"}], "baseUrl": "https://example.org/api",
-                 "downloadLimit": 0, "connections": 3, "concurrentDownloads": 1}
+                 "downloadLimit": 0, "connections": 3, "concurrentDownloads": 1,
+                 "areaSimplification": 0.2}
                 """)
             .options();
     assertEquals("https://example.org/api", options.baseUrl());
     assertEquals(0, options.downloadLimit());
     assertEquals(3, options.connections());
     assertEquals(1, options.concurrentDownloads());
+    assertEquals(0.2, options.areaSimplification());
   }
 
   @Test
@@ -136,6 +138,7 @@ class ApiConfigTest {
             "{\"sources\": [{\"location\": \"a\"}], \"titel\": \"x\"}", "unknown member 'titel'",
             "{\"sources\": [{\"location\": \"a\"}], \"connections\": 0}", "At least one",
             "{\"sources\": [{\"location\": \"a\"}], \"downloadLimit\": 1.5}", "whole number",
+            "{\"sources\": [{\"location\": \"a\"}], \"areaSimplification\": -1}", "not negative",
             "{\"sources\": [{\"location\": \"a\"}], \"crs\": [\"nope\"]}", "unknown crs nope");
     mistakes.forEach(
         (json, message) -> {
