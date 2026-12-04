@@ -42,6 +42,30 @@ and `**` everything below what is chosen:
 The data are large: a single sounding can have a thousand rows. The sample sets no download limit,
 and about 1 km by 1 km in Trondheim, with the data of the methods, was over 100,000 features.
 
+## Boundaries of kommuner and fylker
+
+A download can name an area, `area-name=kommune:5001` or `area-name=fylke:Trøndelag`, when the
+configuration lists the boundaries under `areas`. `Boundaries.java` fetches all of them from
+Kartverket's API (about half a minute) into `grenser.gpkg`, in EPSG:25833 as the data, with the
+layers `kommune` and `fylke`. In this directory, after `mvn -q install -DskipTests` in the root:
+
+    jbang Boundaries.java
+
+Run it again when boundaries or numbers have changed. The file is not kept in git. `nadag.json` does
+not have `areas` yet, as the generator does not write it: add this to a copy of the file in this
+directory (`*.local.json` is ignored by git) and serve that:
+
+```json
+"areas": {
+  "kommune": {"location": "grenser.gpkg", "layer": "kommune",
+              "id": "kommunenummer", "names": ["kommunenavn", "kommunenavnNorsk"]},
+  "fylke":   {"location": "grenser.gpkg", "layer": "fylke",
+              "id": "fylkesnummer", "names": ["fylkesnavn"]}
+}
+```
+
+    http://localhost:8080/download?collections=geotekniskborehull&area-name=kommune:Trondheim
+
 ## Generate the configuration
 
 The generator is `jdal-config-generator` in `geoforge-dsl`, expected next to this repository (pull
@@ -65,6 +89,7 @@ but the configuration leaves out is printed as `NOTE:` lines. A test of the gene
 |---|---|
 | `nadag.json` | The configuration of the service, generated |
 | `MODEL.md` | The rules that the translation follows, and the tags the model uses |
+| `Boundaries.java` | Writes `grenser.gpkg`, the boundaries of kommuner and fylker |
 | `indexes.sql` | Spatial indexes the database should have |
 | `nadag-distribusjonsdb.sql` | The schema of the database (a dump, no rows) |
 | `NadagSampleTest` | Runs `nadag.json` against the tables of the dump; needs `JDAL_TEST_PG` |
