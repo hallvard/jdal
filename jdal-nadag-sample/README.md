@@ -23,10 +23,22 @@ The `.env` file is read from the current directory, so start the server from her
 
 A read only database user is enough.
 
+The configuration names boundaries of kommuner and fylker, which the server reads from
+`grenser.gpkg` and **does not start without**. Before the first run, fetch them from Kartverket's
+API (about half a minute; the file is not kept in git). From the root of the checkout, after the
+build:
+
+    mvn -q process-classes -Pboundaries -pl jdal-nadag-sample
+
+This does nothing if the file is there. To fetch it again after boundaries or numbers have changed,
+run `jbang Boundaries.java` in this directory, or delete the file first.
+
     http://localhost:8080/collections
     http://localhost:8080/collections/geotekniskborehull/items?bbox=10.39,63.42,10.41,63.43
     http://localhost:8080/collections/geotekniskborehullunders/items?underspkt_fk=<borehole lokalid>
     http://localhost:8080/download?collections=geotekniskborehull&bbox=10.39,63.42,10.41,63.43
+    http://localhost:8080/download?collections=geotekniskborehull&area-name=kommune:Trondheim
+    http://localhost:8080/download?collections=geotekniskborehull&area-name=fylke:Trøndelag
 
 With `expand` a download takes the related features along, nested in GeoJSON (`f=geojson`) or as
 tables in GeoPackage:
@@ -42,30 +54,6 @@ and `**` everything below what is chosen:
 The data are large: a single sounding can have a thousand rows. The sample sets no download limit,
 and about 1 km by 1 km in Trondheim, with the data of the methods, was over 100,000 features.
 
-## Boundaries of kommuner and fylker
-
-A download can name an area, `area-name=kommune:5001` or `area-name=fylke:Trøndelag`, when the
-configuration lists the boundaries under `areas`. `Boundaries.java` fetches all of them from
-Kartverket's API (about half a minute) into `grenser.gpkg`, in EPSG:25833 as the data, with the
-layers `kommune` and `fylke`. In this directory, after `mvn -q install -DskipTests` in the root:
-
-    jbang Boundaries.java
-
-Run it again when boundaries or numbers have changed. The file is not kept in git. `nadag.json` does
-not have `areas` yet, as the generator does not write it: add this to a copy of the file in this
-directory (`*.local.json` is ignored by git) and serve that:
-
-```json
-"areas": {
-  "kommune": {"location": "grenser.gpkg", "layer": "kommune",
-              "id": "kommunenummer", "names": ["kommunenavn", "kommunenavnNorsk"]},
-  "fylke":   {"location": "grenser.gpkg", "layer": "fylke",
-              "id": "fylkesnummer", "names": ["fylkesnavn"]}
-}
-```
-
-    http://localhost:8080/download?collections=geotekniskborehull&area-name=kommune:Trondheim
-
 ## Generate the configuration
 
 The generator is `jdal-config-generator` in `geoforge-dsl`, expected next to this repository (pull
@@ -79,7 +67,7 @@ model. To write this sample's file, from `geoforge-dsl/java-gen`:
         --output ../../jdal/jdal-nadag-sample/nadag.json
 
 What the model cannot say is next to the model: `db-options.json` (how it maps to the database) and
-`jdal-options.json` (title, CRS, limits, the source and the types to serve). What the model asks for
+`jdal-options.json` (title, CRS, limits, the areas, the source and the types to serve). What the model asks for
 but the configuration leaves out is printed as `NOTE:` lines. A test of the generator fails when
 `nadag.json` is not what the model gives.
 

@@ -38,7 +38,8 @@ import java.util.Map;
  *
  * <pre>
  * mvn -q install -DskipTests                           # once, in the root
- * jbang Boundaries.java [FILE [EPSG]]                  # default: grenser.gpkg 25833
+ * jbang Boundaries.java [--if-missing] [FILE [EPSG]]   # default: grenser.gpkg 25833
+ * mvn -q process-classes -Pboundaries -pl jdal-nadag-sample    # the same, from the root, if missing
  * </pre>
  *
  * Run it again after boundaries or numbers have changed; the file is replaced when all of it has been
@@ -51,9 +52,15 @@ public class Boundaries {
   /** A kind of area: its layer, the resource that lists it, and the fields that the list gives. */
   private record Kind(String layer, String resource, String id, List<String> names) {}
 
-  public static void main(String[] args) throws Exception {
-    Path file = Path.of(args.length > 0 ? args[0] : "grenser.gpkg").toAbsolutePath();
-    int epsg = args.length > 1 ? Integer.parseInt(args[1]) : 25833;
+  public static void main(String[] arguments) throws Exception {
+    var args = new ArrayList<>(List.of(arguments));
+    boolean ifMissing = args.remove("--if-missing");
+    Path file = Path.of(args.isEmpty() ? "grenser.gpkg" : args.get(0)).toAbsolutePath();
+    int epsg = args.size() > 1 ? Integer.parseInt(args.get(1)) : 25833;
+    if (ifMissing && Files.exists(file)) {
+      System.out.println(file + " is there already");
+      return;
+    }
     Path directory = Files.createTempDirectory(file.getParent(), ".boundaries-");
     Path partial = directory.resolve("boundaries.gpkg");
     try {

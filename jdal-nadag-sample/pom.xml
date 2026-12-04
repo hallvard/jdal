@@ -12,5 +12,41 @@
   <dependencies>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-server-oapif</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-postgis</artifactId></dependency>
+    <!-- for Boundaries.java -->
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-http</artifactId></dependency>
   </dependencies>
+  <profiles>
+    <!-- Fetches grenser.gpkg from Kartverket's API if it is missing. Not part of a normal build,
+         which must not depend on the network: mvn -q process-classes -Pboundaries -pl jdal-nadag-sample -->
+    <profile>
+      <id>boundaries</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>exec-maven-plugin</artifactId>
+            <version>3.5.1</version>
+            <executions>
+              <execution>
+                <id>boundaries</id>
+                <phase>process-classes</phase>
+                <goals><goal>exec</goal></goals>
+                <configuration>
+                  <executable>${java.home}/bin/java</executable>
+                  <workingDirectory>${project.basedir}</workingDirectory>
+                  <arguments>
+                    <argument>--enable-native-access=ALL-UNNAMED</argument>
+                    <argument>-classpath</argument>
+                    <classpath/>
+                    <argument>Boundaries.java</argument>
+                    <argument>--if-missing</argument>
+                  </arguments>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

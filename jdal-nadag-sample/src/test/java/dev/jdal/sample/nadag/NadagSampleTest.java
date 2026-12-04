@@ -4,10 +4,19 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import dev.jdal.core.Dataset;
 import dev.jdal.core.Jdal;
+import dev.jdal.core.Layer;
+import dev.jdal.feature.Feature;
+import dev.jdal.feature.FeatureType;
+import dev.jdal.feature.FieldDefn;
+import dev.jdal.feature.FieldType;
+import dev.jdal.geom.CoordinateSequence;
+import dev.jdal.geom.GeometryType;
+import dev.jdal.geom.Polygon;
 import dev.jdal.server.oapif.ApiConfig;
 import dev.jdal.server.oapif.ApiRequest;
 import dev.jdal.server.oapif.ApiResponse;
 import dev.jdal.server.oapif.FeatureApi;
+import dev.jdal.srs.SpatialReference;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -20,6 +29,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Runs {@code nadag.json}, which is generated from the GeoForge model of NADAG (see the README),
@@ -29,6 +39,46 @@ import org.junit.jupiter.api.Test;
  * drops it afterwards.
  */
 class NadagSampleTest {
+
+  @TempDir Path dir;
+
+  /**
+   * A copy of {@code nadag.json} with boundaries of its own: the ones it names are fetched by {@code
+   * Boundaries.java} and not in git. Kommune 5001 is the whole of UTM 33, and 1515 is far from it.
+   */
+  private Path configuration() throws IOException {
+    SpatialReference utm = SpatialReference.fromEpsg(25833);
+    try (Dataset ds = Jdal.create("GPKG", dir.resolve("grenser.gpkg").toString(), Map.of())) {
+      for (String kind : List.of("kommune", "fylke")) {
+        var fields = new ArrayList<FieldDefn>();
+        fields.add(FieldDefn.of(kind + (kind.equals("fylke") ? "snummer" : "nummer"), FieldType.STRING));
+        List<String> names =
+            kind.equals("fylke")
+                ? List.of("fylkesnavn")
+                : List.of("kommunenavn", "kommunenavnNorsk");
+        names.forEach(n -> fields.add(FieldDefn.of(n, FieldType.STRING)));
+        Layer layer =
+            ds.createLayer(FeatureType.of(kind, GeometryType.POLYGON, utm, fields), Map.of());
+        if (kind.equals("kommune")) {
+          boundary(layer, "5001", "Overalt", -1_000_000, 2_000_000);
+          boundary(layer, "1515", "Borte", 3_000_000, 4_000_000);
+        }
+      }
+    }
+    return Files.copy(Path.of("nadag.json"), dir.resolve("nadag.json"));
+  }
+
+  private static void boundary(Layer layer, String number, String name, double min, double max) {
+    layer.insert(
+        Feature.builder(layer.type())
+            .set("kommunenummer", number)
+            .set("kommunenavn", name)
+            .geometry(
+                Polygon.of(
+                    CoordinateSequence.xy(
+                        min, 0, max, 0, max, 9_000_000, min, 9_000_000, min, 0)))
+            .build());
+  }
 
   @Test
   void servesTheCollectionsAndTheirLinks() throws IOException {
@@ -46,7 +96,7 @@ class NadagSampleTest {
       for (String create : tables()) sql(conn, create);
       rows(conn);
       settings.forEach(System::setProperty);
-      try (FeatureApi api = ApiConfig.read("nadag.json").open()) {
+      try (FeatureApi api = ApiConfig.read(configuration().toString()).open()) {
         assertEquals(53, api.collections().size());
         assertTrue(api.collections().contains("statisksonderingdata"));
 
@@ -111,6 +161,14 @@ class NadagSampleTest {
         String methods =
             get(api, "/download", "collections=geotekniskborehullunders&expand=metode.*&f=geojson");
         assertTrue(methods.contains("\"statiskSonderingObservasjon\":[{"), methods);
+
+        // restricted to a named area
+        String inside =
+            get(api, "/download", "collections=geotekniskborehull&area-name=kommune:Overalt&f=geojson");
+        assertTrue(inside.contains("\"id\":\"hole-1\""), inside);
+        String outside =
+            get(api, "/download", "collections=geotekniskborehull&area-name=kommune:1515&f=geojson");
+        assertTrue(outside.contains("\"numberReturned\":0"), outside);
 
         // more than the database gives at a time, with other queries while they are being read
         sql(

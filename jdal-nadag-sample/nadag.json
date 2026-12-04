@@ -2,6 +2,15 @@
   "title": "NADAG (jdal)",
   "crs": ["EPSG:25833"],
   "connections": 2,
+  "areas": {
+    "kommune": {
+      "location": "grenser.gpkg",
+      "layer": "kommune",
+      "id": "kommunenummer",
+      "names": ["kommunenavn", "kommunenavnNorsk"]
+    },
+    "fylke": {"location": "grenser.gpkg", "layer": "fylke", "id": "fylkesnummer", "names": ["fylkesnavn"]}
+  },
   "sources": [
     {
       "location": "${nadag.distribution.db.url}",
