@@ -202,7 +202,7 @@ final class Api {
   }
 
   private boolean downloads() {
-    return options.downloadLimit() > 0 && dev.jdal.core.Jdal.driver("GPKG").isPresent();
+    return options.downloadLimit() != 0 && dev.jdal.core.Jdal.driver("GPKG").isPresent();
   }
 
   private Response download(Download download, String base) {
@@ -357,8 +357,10 @@ final class Api {
   }
 
   private Map<String, Object> downloadOperations() {
+    long limit = options.downloadLimit();
     String summary =
-        "Features within an area as a GeoPackage or GeoJSON, at most " + options.downloadLimit();
+        "Features within an area as a GeoPackage or GeoJSON"
+            + (limit == ServerOptions.UNLIMITED ? "" : ", at most " + limit);
     Map<String, Object> responses =
         Map.of(
             "200",

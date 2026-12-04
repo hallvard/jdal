@@ -5,14 +5,16 @@ import dev.jdal.core.Query;
 import dev.jdal.core.ValueFilter;
 import dev.jdal.feature.Feature;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -20,8 +22,9 @@ import java.util.stream.Stream;
  * {@code expand} parameter, such as {@code holes.surveys}. Related features are read level by level,
  * for all parents together, so the number of queries follows the paths, not the number of features.
  *
- * <p>An instance gathers the features of one request and holds at most a given number of them. It
- * knows nothing of the formats that they are written in.
+ * <p>An instance expands one batch of the features that the paths start from, so that what is held
+ * in memory follows the size of a batch, not of a download. It knows nothing of the formats that the
+ * features are written in.
  */
 final class Expansion {
 
@@ -50,25 +53,40 @@ final class Expansion {
     final Feature feature;
     final Map<String, List<Node>> related = new LinkedHashMap<>();
 
-    private Node(Collection collection, Feature feature) {
+    Node(Collection collection, Feature feature) {
       this.collection = collection;
       this.feature = feature;
     }
   }
 
-  private final long limit;
-  private final Supplier<RuntimeException> tooMany;
-  private final Map<Collection, Map<Object, Feature>> features = new LinkedHashMap<>();
-  private final Map<Layer, Set<Feature>> pairs = new IdentityHashMap<>();
-  private final List<Layer> tables = new ArrayList<>(); // the order of the pairs
-  private long count;
+  /** What hears of the features found, and chooses which to follow links from. */
+  interface Listener {
+    /** A feature that links have led to; once for each place in the tree and batch. */
+    void found(Node node);
 
-  /**
-   * @param tooMany the exception for more features than may be gathered
-   */
-  Expansion(long limit, Supplier<RuntimeException> tooMany) {
-    this.limit = limit;
-    this.tooMany = tooMany;
+    /** A row of a table of pairs that a link has gone through. */
+    default void paired(Layer table, Feature row) {}
+
+    /** Whether to follow further from this node, which the branch has led to. */
+    default boolean follow(Branch branch, Node node) {
+      return true;
+    }
+
+    /** The most rows of tables of pairs that one query may give. */
+    default long mostPairs() {
+      return Long.MAX_VALUE;
+    }
+
+    /** The exception for more than that. */
+    default RuntimeException tooMany() {
+      return new IllegalStateException("Too many pairs");
+    }
+  }
+
+  private final Listener listener;
+
+  Expansion(Listener listener) {
+    this.listener = listener;
   }
 
   /** A collection that a path has led to, and what is followed from there. */
@@ -188,49 +206,52 @@ final class Expansion {
         });
   }
 
-  /** Makes room for the features of a collection, in the order of the first calls. */
-  void declare(Collection c) {
-    features.computeIfAbsent(c, k -> new LinkedHashMap<>());
+  /**
+   * What tells apart what has been remembered: the value of the id field. Without one the whole
+   * feature, as some stores number the rows of each answer anew, so that the fid alone does not.
+   */
+  static Object identity(Collection c, Feature f) {
+    return c.layer().idField().isPresent() && id(c, f) != null ? id(c, f) : f;
   }
 
-  /** Declares the collections and pair tables that a tree leads to, also if nothing is found. */
-  void declare(Map<String, Branch> tree) {
-    for (Branch branch : tree.values()) {
-      branch.link().targets().forEach(this::declare);
-      if (branch.link().table() != null) pairsOf(branch.link().table());
-      branch.then().values().forEach(this::declare);
+  /** What has been seen, by some key of its own for each thing remembered. */
+  static final class Seen {
+    private final Map<Object, Set<Object>> sets = new IdentityHashMap<>();
+
+    /** Whether this is the first time. */
+    boolean add(Object of, Object value) {
+      return sets.computeIfAbsent(of, k -> new HashSet<>()).add(value);
     }
   }
 
-  /** Takes a feature in; a feature that is there already is not counted again. */
-  Node add(Collection c, Feature f) {
-    var all = features.computeIfAbsent(c, k -> new LinkedHashMap<>());
-    if (all.putIfAbsent(identity(c, f), f) == null && ++count > limit) throw tooMany.get();
-    return new Node(c, f);
-  }
-
-  /** What has been gathered, each feature once. */
-  Map<Collection, Map<Object, Feature>> features() {
-    return features;
-  }
-
-  /** The tables of pairs that links went through. */
-  List<Layer> tables() {
-    return tables;
-  }
-
-  /** The rows of such a table that pair gathered features. */
-  Set<Feature> pairs(Layer table) {
-    return pairs.get(table);
-  }
-
-  private Set<Feature> pairsOf(Layer table) {
-    return pairs.computeIfAbsent(
-        table,
-        t -> {
-          tables.add(t);
-          return new LinkedHashSet<>();
+  /**
+   * The collections and tables that can give the same feature or row more than once, when each
+   * feature is followed from once at each place of the trees: those with several places, and the
+   * collections that a field or a table of pairs leads to, which many features may share.
+   */
+  static Set<Object> repeating(List<Collection> roots, Map<Collection, Map<String, Branch>> trees) {
+    var places = new IdentityHashMap<Object, Integer>();
+    for (Collection c : roots) {
+      places.merge(c, 1, Integer::sum);
+      count(trees.getOrDefault(c, Map.of()), places);
+    }
+    var out = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+    places.forEach(
+        (what, n) -> {
+          if (n > 1) out.add(what);
         });
+    return out;
+  }
+
+  private static void count(Map<String, Branch> tree, Map<Object, Integer> places) {
+    for (Branch branch : tree.values()) {
+      if (branch.link().table() != null) places.merge(branch.link().table(), 1, Integer::sum);
+      int n = branch.link().definition().inverseField() != null ? 1 : 2;
+      for (Collection target : branch.link().targets()) {
+        places.merge(target, n, Integer::sum);
+        count(branch.from(target), places);
+      }
+    }
   }
 
   /** Fills in what is related to these features of one collection, as the tree says. */
@@ -243,7 +264,9 @@ final class Expansion {
             // a feature that several parents lead to is one node, and expanded once
             var found = new LinkedHashMap<Object, Node>();
             follow(parents, name, branch.link(), target, found);
-            expand(new ArrayList<>(found.values()), branch.from(target));
+            Map<String, Branch> then = branch.from(target);
+            if (then.isEmpty()) continue;
+            expand(found.values().stream().filter(n -> listener.follow(branch, n)).toList(), then);
           }
         });
   }
@@ -315,16 +338,15 @@ final class Expansion {
         row -> {
           if (row.get(from) == null || row.get(to) == null) return;
           // pairs of features that are not there would otherwise have no bound
-          if (rows.size() >= 4 * limit) throw tooMany.get();
+          if (rows.size() >= listener.mostPairs()) throw listener.tooMany();
           rows.add(row);
           others.add(row.get(to).toString());
         });
     Map<String, Node> targets = byId(link.target(), others, found);
-    Set<Feature> used = pairsOf(table);
     for (Feature row : rows) {
       Node node = targets.get(row.get(to).toString());
       if (node == null) continue;
-      used.add(row);
+      listener.paired(table, row);
       related.computeIfAbsent(row.get(from).toString(), k -> new ArrayList<>()).add(node);
     }
   }
@@ -357,7 +379,13 @@ final class Expansion {
   }
 
   private Node node(Collection c, Feature f, Map<Object, Node> found) {
-    return found.computeIfAbsent(identity(c, f), k -> add(c, f));
+    return found.computeIfAbsent(
+        identity(c, f),
+        k -> {
+          var node = new Node(c, f);
+          listener.found(node);
+          return node;
+        });
   }
 
   /** The rows whose {@code field} has one of the values. */
@@ -386,11 +414,4 @@ final class Expansion {
     return f.hasFid() ? Long.toString(f.fid()) : null;
   }
 
-  /**
-   * What tells features apart: the value of the id field. Without one the whole feature, as some
-   * stores number the rows of each answer anew, so that the fid alone does not.
-   */
-  private static Object identity(Collection c, Feature f) {
-    return c.layer().idField().isPresent() && id(c, f) != null ? id(c, f) : f;
-  }
 }

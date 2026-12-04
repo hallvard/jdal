@@ -115,7 +115,13 @@ public record ApiConfig(Sources sources, ServerOptions options) {
       if (o.has("baseUrl")) options = options.withBaseUrl(text(o.get("baseUrl"), "baseUrl"));
       if (o.has("crs")) options = options.withCrs(crs(o.get("crs")));
       if (o.has("downloadLimit")) {
-        options = options.withDownloadLimit(number(o, "downloadLimit", Long.MAX_VALUE));
+        boolean unlimited =
+            o.get("downloadLimit") instanceof JsonNumber n && n.text().equals("-1");
+        options =
+            options.withDownloadLimit(
+                unlimited
+                    ? ServerOptions.UNLIMITED
+                    : number(o, "downloadLimit", Long.MAX_VALUE));
       }
       if (o.has("connections")) {
         options =

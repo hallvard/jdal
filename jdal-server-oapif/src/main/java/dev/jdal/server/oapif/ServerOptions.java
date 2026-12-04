@@ -19,7 +19,8 @@ import java.util.Objects;
  * @param layers names of the layers to serve; empty for all
  * @param title title of the service
  * @param crs EPSG reference systems offered in addition to the standard ones and the data's own
- * @param downloadLimit the most features in one download as GeoPackage; 0 for no downloads
+ * @param downloadLimit the most features in one download, {@link #UNLIMITED} (the default) for any
+ *     number, or 0 for no downloads
  * @param connections the most datasets open at once, and so requests reading at once, when the API
  *     opens them itself
  * @param concurrentDownloads the most downloads being written at once
@@ -42,12 +43,15 @@ public record ServerOptions(
     Map<String, Map<String, LinkDefinition>> links,
     Map<String, CollectionDescription> descriptions) {
 
-  public static final long DEFAULT_DOWNLOAD_LIMIT = 100_000;
+  /** A {@link #downloadLimit} that does not limit. */
+  public static final long UNLIMITED = -1;
   public static final int DEFAULT_CONNECTIONS = 8;
   public static final int DEFAULT_CONCURRENT_DOWNLOADS = 2;
 
   public ServerOptions {
-    if (downloadLimit < 0) throw new IllegalArgumentException("Negative download limit");
+    if (downloadLimit < UNLIMITED) {
+      throw new IllegalArgumentException("Negative download limit");
+    }
     if (connections < 1 || concurrentDownloads < 1) {
       throw new IllegalArgumentException("At least one connection and one download are needed");
     }
@@ -74,7 +78,7 @@ public record ServerOptions(
         List.of(),
         "jdal features",
         List.of(),
-        DEFAULT_DOWNLOAD_LIMIT,
+        UNLIMITED,
         DEFAULT_CONNECTIONS,
         DEFAULT_CONCURRENT_DOWNLOADS,
         Map.of(),

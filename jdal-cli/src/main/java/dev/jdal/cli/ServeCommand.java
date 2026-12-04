@@ -59,7 +59,7 @@ public class ServeCommand implements Command<CommandInvocation> {
 
   @Option(
       name = "download-limit",
-      description = "Most features in a GeoPackage download (default 100000; 0: no downloads)")
+      description = "Most features in a download (default and -1: any number; 0: no downloads)")
   Long downloadLimit;
 
   @Option(
@@ -123,8 +123,8 @@ public class ServeCommand implements Command<CommandInvocation> {
     if (host != null) options = options.withHost(host);
     if (title != null) options = options.withTitle(title);
     if (downloadLimit != null) {
-      if (downloadLimit < 0) {
-        invocation.printErr("ERROR: --download-limit cannot be negative");
+      if (downloadLimit < ServerOptions.UNLIMITED) {
+        invocation.printErr("ERROR: --download-limit cannot be below -1");
         return CommandResult.FAILURE;
       }
       options = options.withDownloadLimit(downloadLimit);

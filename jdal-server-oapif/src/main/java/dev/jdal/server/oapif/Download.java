@@ -31,7 +31,9 @@ import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -251,10 +253,18 @@ record Download(
     return swap ? g.swapXY() : g;
   }
 
+  /** The first and the most features that expansion starts from at once, and what it aims at. */
+  private static final int FIRST_BATCH = 20;
+
+  private static final int MAX_BATCH = 500;
+  private static final int BATCH_FEATURES = 5_000;
+
   /**
-   * Writes the file in a directory of its own.
+   * Writes the file in a directory of its own. The features are read and written as they go, so that
+   * memory does not grow with the download.
    *
-   * @param limit the most features it may hold; in GeoJSON a feature counts each time it occurs
+   * @param limit the most features it may hold, or -1 for any number; in GeoJSON a feature counts
+   *     each time it occurs
    * @param base the URL that links in GeoJSON start with
    * @return the file; the caller removes it and its directory
    */
@@ -264,16 +274,17 @@ record Download(
             ? Jdal.driver("GPKG")
                 .orElseThrow(() -> ApiException.notFound("This server has no GeoPackage driver"))
             : null;
+    long most = limit < 0 ? Long.MAX_VALUE : limit;
     Path file = null;
     boolean done = false;
     try {
       file = Files.createTempDirectory("jdal-download-").resolve("download." + format.name);
       if (format == Format.GEOJSON) {
-        writeGeoJson(file, options, limit, base);
+        writeGeoJson(file, most, base);
       } else {
         try (Dataset out = gpkg.create(file.toString(), Map.of())) {
-          if (expand.isEmpty()) copy(source, out, options, limit);
-          else copyExpanded(out, options, limit);
+          if (expand.isEmpty()) copy(source, out, options, most);
+          else copyExpanded(out, options, most);
         }
       }
       done = true;
@@ -292,51 +303,151 @@ record Download(
       throws TransformException {
     long left = limit;
     for (Collection c : collections) {
-      // one more than may be taken shows that there is too much
       Restriction r = restriction(c);
-      TranslateOptions o =
-          translation(c, options).withLayers(List.of(c.layer().name())).withLimit(left + 1);
+      TranslateOptions o = translation(c, options).withLayers(List.of(c.layer().name()));
+      // one more than may be taken shows that there is too much
+      if (left < Long.MAX_VALUE) o = o.withLimit(left + 1);
       if (r.spatial() != null) o = o.withSpatialFilter(r.spatial());
       if (r.where() != null) o = o.withWhere(r.where());
       long copied = Translate.translate(source, out, o);
       if (copied > left) throw tooMany(limit);
-      left -= copied;
+      if (left < Long.MAX_VALUE) left -= copied;
     }
   }
 
   /** The chosen collections and what their features lead to, each feature once. */
   private void copyExpanded(Dataset out, ServerOptions options, long limit)
       throws TransformException {
-    var gathered = new Expansion(limit, () -> tooMany(limit));
-    collections.forEach(gathered::declare);
-    expand.values().forEach(gathered::declare);
+    var gathered = new GeoPackage(out, options, limit);
     for (Collection c : collections) {
-      List<Expansion.Node> roots = roots(c, gathered, limit);
-      gathered.expand(roots, expand.getOrDefault(c, Map.of()));
+      Map<String, Expansion.Branch> tree = expand.getOrDefault(c, Map.of());
+      var expansion = new Expansion(gathered);
+      batches(
+          c,
+          tree.isEmpty(),
+          batch -> {
+            long before = gathered.count;
+            List<Expansion.Node> roots = batch.stream().map(f -> new Expansion.Node(c, f)).toList();
+            roots.forEach(gathered::found);
+            expansion.expand(roots, tree);
+            return gathered.count - before;
+          });
     }
-    for (var e : gathered.features().entrySet()) {
-      Collection c = e.getKey();
-      Stream<Feature> features = e.getValue().values().stream();
+    gathered.finish();
+  }
+
+  /**
+   * The layers of a GeoPackage while features are written to them. A feature is written once: what
+   * can come again is remembered, which is only what has several places in the trees. A link by a
+   * field or a table can lead to a feature once more, and is then not followed from it again.
+   */
+  private final class GeoPackage implements Expansion.Listener {
+    private final Set<Object> repeating = Expansion.repeating(collections, expand);
+    private final Map<Object, Translate.LayerCopy> layers = new IdentityHashMap<>();
+    private final Expansion.Seen written = new Expansion.Seen();
+    private final Expansion.Seen followed = new Expansion.Seen();
+    private final long limit;
+    long count;
+
+    GeoPackage(Dataset out, ServerOptions options, long limit) {
+      this.limit = limit;
+      // all of them from the start, so that also the empty ones are there, in this order
+      var all = new LinkedHashSet<>(collections);
+      var tables = new LinkedHashSet<Layer>();
+      expand.values().forEach(tree -> reached(tree, all, tables));
+      for (Collection c : all) {
+        layers.put(c, Translate.into(c.layer(), out, translation(c, options)));
+      }
+      for (Layer table : tables) {
+        layers.put(table, Translate.into(table, out, TranslateOptions.defaults()));
+      }
+    }
+
+    private void reached(
+        Map<String, Expansion.Branch> tree, Set<Collection> all, Set<Layer> tables) {
+      for (Expansion.Branch branch : tree.values()) {
+        all.addAll(branch.link().targets());
+        if (branch.link().table() != null) tables.add(branch.link().table());
+        branch.then().values().forEach(then -> reached(then, all, tables));
+      }
+    }
+
+    @Override
+    public void found(Expansion.Node node) {
+      Collection c = node.collection;
+      if (repeating.contains(c) && !written.add(c, Expansion.identity(c, node.feature))) return;
+      if (++count > limit) throw tooMany();
+      Feature f = node.feature;
       // such fids may only number the rows of one answer: the copy numbers them anew
-      if (c.layer().idField().isPresent()) features = features.map(f -> f.withFid(Feature.NO_FID));
-      Translate.copy(c.layer(), features, out, translation(c, options));
+      if (c.layer().idField().isPresent()) f = f.withFid(Feature.NO_FID);
+      write(layers.get(c), f);
     }
-    for (Layer table : gathered.tables()) {
-      Translate.copy(
-          table,
-          gathered.pairs(table).stream().map(f -> f.withFid(Feature.NO_FID)),
-          out,
-          TranslateOptions.defaults());
+
+    @Override
+    public void paired(Layer table, Feature row) {
+      if (repeating.contains(table) && !written.add(table, row)) return;
+      write(layers.get(table), row.withFid(Feature.NO_FID));
+    }
+
+    private void write(Translate.LayerCopy layer, Feature f) {
+      try {
+        layer.write(f);
+      } catch (TransformException e) {
+        throw ApiException.badParameter("The area or the features cannot be transformed");
+      }
+    }
+
+    @Override
+    public boolean follow(Expansion.Branch branch, Expansion.Node node) {
+      // by a field there, a feature has one parent, which comes once
+      return branch.link().definition().inverseField() != null
+          || followed.add(branch, Expansion.identity(node.collection, node.feature));
+    }
+
+    @Override
+    public long mostPairs() {
+      return limit > Long.MAX_VALUE / 4 ? Long.MAX_VALUE : 4 * limit;
+    }
+
+    @Override
+    public RuntimeException tooMany() {
+      return Download.this.tooMany(limit);
+    }
+
+    void finish() {
+      layers.values().forEach(Translate.LayerCopy::finish);
     }
   }
 
-  /** The features of a chosen collection that are in the area. */
-  private List<Expansion.Node> roots(Collection c, Expansion gathered, long limit)
-      throws TransformException {
+  /** Expands and writes a batch of features; returns how many features that was. */
+  private interface Batch {
+    long write(List<Feature> roots) throws TransformException, IOException;
+  }
+
+  /**
+   * Gives the features of a chosen collection that are in the area in batches, whose size follows how
+   * much they lead to.
+   */
+  private void batches(Collection c, boolean single, Batch each) throws TransformException {
     Restriction r = restriction(c);
     Query query = new Query(null, r.where(), -1, null, r.spatial());
+    int size = single ? 1 : FIRST_BATCH;
     try (Stream<Feature> s = c.layer().features(query)) {
-      return s.map(f -> gathered.add(c, f)).toList();
+      var features = s.iterator();
+      var batch = new ArrayList<Feature>();
+      while (features.hasNext()) {
+        batch.add(features.next());
+        if (batch.size() < size && features.hasNext()) continue;
+        long written = each.write(batch);
+        if (!single) {
+          long fitting = BATCH_FEATURES * (long) batch.size() / Math.max(1, written);
+          // grow step by step: what comes next may lead to much more
+          size = (int) Math.max(1, Math.min(fitting, Math.min(2L * size, MAX_BATCH)));
+        }
+        batch.clear();
+      }
+    } catch (IOException e) {
+      throw new java.io.UncheckedIOException(e);
     }
   }
 
@@ -344,25 +455,54 @@ record Download(
    * One feature collection; each feature says which collection it is of, and expanded links have
    * the related features in their properties.
    */
-  private void writeGeoJson(Path file, ServerOptions options, long limit, String base)
+  private void writeGeoJson(Path file, long limit, String base)
       throws IOException, TransformException {
     Crs crs = target != null ? target : Crs.CRS84;
-    var gathered = new Expansion(limit, () -> tooMany(limit));
     long[] written = {0};
-    long returned = 0;
+    long[] returned = {0};
     try (Writer out = Files.newBufferedWriter(file)) {
       out.write("{\"type\":\"FeatureCollection\",\"features\":[");
       for (Collection c : collections) {
         Map<String, Expansion.Branch> tree = expand.getOrDefault(c, Map.of());
-        List<Expansion.Node> roots = roots(c, gathered, limit);
-        gathered.expand(roots, tree);
-        for (Expansion.Node root : roots) {
-          if (returned++ > 0) out.write(",");
-          Json.writeTo(encode(root, tree, crs, base, written, limit), out);
-        }
+        batches(
+            c,
+            tree.isEmpty(),
+            batch -> {
+              long before = written[0];
+              List<Expansion.Node> roots =
+                  batch.stream().map(f -> new Expansion.Node(c, f)).toList();
+              new Expansion(bounded(limit - before, limit)).expand(roots, tree);
+              for (Expansion.Node root : roots) {
+                if (returned[0]++ > 0) out.write(",");
+                Json.writeTo(encode(root, tree, crs, base, written, limit), out);
+              }
+              return written[0] - before;
+            });
       }
-      out.write("],\"numberReturned\":" + returned + "}");
+      out.write("],\"numberReturned\":" + returned[0] + "}");
     }
+  }
+
+  /** Stops an expansion that finds more than there is room for, before all of it is read. */
+  private Expansion.Listener bounded(long room, long limit) {
+    return new Expansion.Listener() {
+      private long count;
+
+      @Override
+      public void found(Expansion.Node node) {
+        if (++count > room) throw Download.this.tooMany(limit);
+      }
+
+      @Override
+      public long mostPairs() {
+        return limit > Long.MAX_VALUE / 4 ? Long.MAX_VALUE : 4 * limit;
+      }
+
+      @Override
+      public RuntimeException tooMany() {
+        return Download.this.tooMany(limit);
+      }
+    };
   }
 
   private JsonObject encode(

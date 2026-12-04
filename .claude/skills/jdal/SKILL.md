@@ -127,8 +127,9 @@ curl -o data.gpkg -H "Content-Type: application/json" http://127.0.0.1:8080/down
 `bbox` and `area` (GeoJSON Polygon or MultiPolygon) are longitude/latitude unless `bbox-crs` or
 `area-crs` says otherwise; `crs` reprojects the copy, which otherwise keeps each layer's CRS. Without
 `collections` all are taken (with an area: those with geometry), without an area everything. GeoJSON is
-one feature collection, each feature with a member `collection`, in CRS84 unless `crs` is given. At most
-`--download-limit` features (default 100000, 0 turns downloads off; Java:
+one feature collection, each feature with a member `collection`, in CRS84 unless `crs` is given. A
+download is written to a file as the features are read, so any size can be taken; `--download-limit N`
+refuses one of more than N features (default and -1: no limit; 0 turns downloads off; Java:
 `ServerOptions.withDownloadLimit`). `--mapping` applies: hidden fields are not in the file, and
 objects are flattened to `property_member` in a GeoPackage.
 
@@ -151,8 +152,9 @@ chosen collections only; related features come wherever they are. In GeoPackage 
 written once, in the table of its collection, with the tables of pairs that links went through. In
 GeoJSON the related features are nested in the property named after the link: an array, or for a
 link by a `field` one feature or `null`; a feature that several lead to is repeated. Links that are
-not expanded stay `{"title", "href"}`. A structure is never cut: if it does not fit the download
-limit (which counts every occurrence in GeoJSON), the request fails. `expand` is for `/download`,
+not expanded stay `{"title", "href"}`. A structure is never cut: with a download limit (which counts
+every occurrence in GeoJSON), a download that does not fit fails. The chosen features are expanded in
+batches, so memory follows what a batch leads to, not the whole download. `expand` is for `/download`,
 not for `items`.
 
 Performance: PostGIS and GeoPackage preselect rows in the database for bbox (PostGIS) and

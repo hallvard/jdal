@@ -91,7 +91,7 @@ public final class FeatureApi implements AutoCloseable {
     }
     Response r;
     // a download keeps a dataset for long: leave some for other requests
-    boolean limited = download && options.downloadLimit() > 0;
+    boolean limited = download && options.downloadLimit() != 0;
     if (limited && !downloads.tryAcquire()) {
       return new ApiResponse(
           Response.error(503, "ServiceUnavailable", "Too many downloads at the moment"),

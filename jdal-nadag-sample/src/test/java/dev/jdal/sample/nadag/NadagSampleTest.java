@@ -111,6 +111,22 @@ class NadagSampleTest {
         String methods =
             get(api, "/download", "collections=geotekniskborehullunders&expand=metode.*&f=geojson");
         assertTrue(methods.contains("\"statiskSonderingObservasjon\":[{"), methods);
+
+        // more than the database gives at a time, with other queries while they are being read
+        sql(
+            conn,
+            "INSERT INTO grunnundersokelser.statisksondering (lokalid, navnerom)"
+                + " SELECT 'many-' || i, 'ns' FROM generate_series(1, 2500) i",
+            "INSERT INTO grunnundersokelser.statisksonderingdata (objid, boretlengde,"
+                + " statisksondering_fk) SELECT 1 + i, 1, 'many-' || i"
+                + " FROM generate_series(1, 2500) i");
+        String many =
+            get(
+                api,
+                "/download",
+                "collections=statisksondering&expand=statiskSonderingObservasjon&f=geojson");
+        assertTrue(many.contains("\"numberReturned\":2501"), "numberReturned");
+        assertEquals(2501, many.split("\"collection\":\"statisksonderingdata\"").length - 1);
       }
     } finally {
       settings.keySet().forEach(System::clearProperty);

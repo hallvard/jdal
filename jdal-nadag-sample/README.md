@@ -39,8 +39,8 @@ and `**` everything below what is chosen:
 
     http://localhost:8080/download?collections=geotekniskborehull&bbox=10.400,63.420,10.402,63.421&expand=**&f=geojson
 
-The data are large: a single sounding can have a thousand rows, so the download limit allows only a
-small area with data.
+The data are large: a single sounding can have a thousand rows. The sample sets no download limit,
+and about 1 km by 1 km in Trondheim, with the data of the methods, was over 100,000 features.
 
 ## Generate the configuration
 

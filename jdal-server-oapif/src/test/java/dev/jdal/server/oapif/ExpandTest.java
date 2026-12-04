@@ -508,4 +508,97 @@ class ExpandTest {
       refused(api, "collections=boreholes&expand=**", "** goes round, from soundings back to boreholes");
     }
   }
+
+  /**
+   * Many areas that share three holes, so that what they lead to comes again in later batches, by a
+   * table of pairs, by a field and as a chosen collection.
+   */
+  @Test
+  void whatManyBatchesLeadToIsWrittenOnce() throws IOException {
+    Path file = dir.resolve("shared.gpkg");
+    try (Dataset ds = Jdal.create("GPKG", file.toString(), Map.of())) {
+      var areas = new ArrayList<List<String>>();
+      var pairs = new ArrayList<List<String>>();
+      var visits = new ArrayList<List<String>>();
+      for (int i = 0; i < 130; i++) {
+        areas.add(row("a" + i));
+        for (int h = 0; h < 3; h++) pairs.add(row("a" + i, "h" + h));
+        visits.add(row("v" + i, "h" + i % 3));
+      }
+      List<List<String>> surveys = new ArrayList<>();
+      for (int h = 0; h < 3; h++) surveys.add(row("s" + h, "h" + h));
+      write(ds, "areas", null, List.of("code"), all(areas));
+      write(ds, "holes", null, List.of("code"), row("h0"), row("h1"), row("h2"));
+      write(ds, "pairs", null, List.of("area", "hole"), all(pairs));
+      write(ds, "surveys", null, List.of("code", "hole"), all(surveys));
+      write(ds, "visits", null, List.of("code", "hole"), all(visits));
+    }
+    String config =
+        """
+        {"sources": [{"location": "shared.gpkg", "mapping": {"layers": {
+           "areas": {"id": "code"}, "holes": {"id": "code"}, "surveys": {"id": "code"},
+           "visits": {"id": "code"}}}}],
+         "collections": {
+           "areas": {"links": {"holes": {"to": "holes",
+               "through": {"table": "pairs", "from": "area", "to": "hole"}}}},
+           "holes": {"links": {
+               "areas": {"to": "areas",
+                         "through": {"table": "pairs", "from": "hole", "to": "area"}},
+               "surveys": {"to": "surveys", "inverseField": "hole"}}},
+           "visits": {"links": {"at": {"to": "holes", "field": "hole"}}}}}
+        """;
+    try (FeatureApi api = open(config)) {
+      // by pairs, with the holes in one place only
+      var got =
+          tables(send(api, "GET", "/download?collections=areas&expand=holes.surveys", null));
+      assertEquals(130, got.get("areas").size());
+      assertEquals(List.of("h0", "h1", "h2"), got.get("holes"));
+      assertEquals(3, got.get("surveys").size());
+      assertEquals(390, got.get("pairs").size());
+      // by a field
+      got = tables(send(api, "GET", "/download?collections=visits&expand=at.surveys", null));
+      assertEquals(130, got.get("visits").size());
+      assertEquals(List.of("h0", "h1", "h2"), got.get("holes"));
+      assertEquals(3, got.get("surveys").size());
+      // chosen too, reached before and after, and the pairs gone through from both ends
+      got =
+          tables(
+              send(
+                  api,
+                  "GET",
+                  "/download?collections=visits,holes,areas&expand=at.surveys,surveys,holes.areas",
+                  null));
+      assertEquals(130, got.get("areas").size());
+      assertEquals(List.of("h0", "h1", "h2"), got.get("holes"));
+      assertEquals(3, got.get("surveys").size());
+      assertEquals(390, got.get("pairs").size());
+      // in GeoJSON each structure is whole, whatever batch it is in
+      JsonValue visits =
+          geojson(api, "/download?f=geojson&collections=visits&expand=at.surveys").get("features");
+      assertEquals(130, ((JsonArray) visits).size());
+      for (JsonValue visit : (JsonArray) visits) {
+        assertEquals(1, ((JsonArray) at(visit, "properties", "at", "properties", "surveys")).size());
+      }
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  private static List<String>[] all(List<List<String>> rows) {
+    return rows.toArray(List[]::new);
+  }
+
+  @Test
+  void aDownloadNeedNotHaveALimit() throws IOException {
+    String url = "/download?collections=areas&expand=holes.surveys";
+    for (String config :
+        List.of(CONFIG.replace("5000", "-1"), CONFIG.replace("\"downloadLimit\": 5000,", ""))) {
+      try (FeatureApi api = open(config)) {
+        assertEquals(List.of("h1", "h2"), tables(send(api, "GET", url, null)).get("holes"));
+        geojson(api, url + "&f=geojson");
+        assertEquals(200, send(api, "GET", "/download?collections=areas", null).status());
+        String openapi = send(api, "GET", "/api", null).text();
+        assertFalse(openapi.contains("at most"), openapi);
+      }
+    }
+  }
 }

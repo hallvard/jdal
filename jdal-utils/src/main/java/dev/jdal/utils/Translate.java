@@ -76,8 +76,54 @@ public final class Translate {
     return copy(source, features, dst, options, true);
   }
 
+  /**
+   * As {@link #copy(Layer, Stream, Dataset, TranslateOptions)}, for features that come one by one:
+   * the new layer is made at once, to be written to and then finished.
+   */
+  public static LayerCopy into(Layer source, Dataset dst, TranslateOptions options) {
+    return into(source, dst, options, true);
+  }
+
+  /** A layer that is being copied to; see {@link #into}. */
+  public static final class LayerCopy {
+    private final Layer out;
+    private final List<CoordinateTransformation> transforms;
+
+    private LayerCopy(Layer out, List<CoordinateTransformation> transforms) {
+      this.out = out;
+      this.transforms = transforms;
+    }
+
+    /** Writes a feature of the source. */
+    public void write(Feature f) throws dev.jdal.srs.TransformException {
+      List<Geometry> gs = new ArrayList<>(f.geometries().size());
+      for (int i = 0; i < f.geometries().size(); i++) {
+        Geometry g = f.geometry(i);
+        CoordinateTransformation t = transforms.get(i);
+        gs.add(g == null ? null : t == null ? g : t.transform(g));
+      }
+      out.insert(new Feature(out.type(), f.fid(), f.values(), gs));
+    }
+
+    /** Called once, after the last feature. */
+    public void finish() {
+      out.sync();
+    }
+  }
+
   private static long copy(
       Layer source, Stream<Feature> features, Dataset dst, TranslateOptions o, boolean single) {
+    LayerCopy copy = into(source, dst, o, single);
+    long n = 0;
+    for (var it = features.iterator(); it.hasNext(); ) {
+      copy.write(it.next());
+      n++;
+    }
+    copy.finish();
+    return n;
+  }
+
+  private static LayerCopy into(Layer source, Dataset dst, TranslateOptions o, boolean single) {
     FeatureType st = source.type();
     List<GeomFieldDefn> geomFields = new ArrayList<>();
     List<CoordinateTransformation> transforms = new ArrayList<>();
@@ -103,20 +149,6 @@ public final class Translate {
       }
     }
 
-    Layer out = dst.createLayer(dt, o.layerOptions());
-    long n = 0;
-    for (var it = features.iterator(); it.hasNext(); ) {
-      Feature f = it.next();
-      List<Geometry> gs = new ArrayList<>(f.geometries().size());
-      for (int i = 0; i < f.geometries().size(); i++) {
-        Geometry g = f.geometry(i);
-        CoordinateTransformation t = transforms.get(i);
-        gs.add(g == null ? null : t == null ? g : t.transform(g));
-      }
-      out.insert(new Feature(out.type(), f.fid(), f.values(), gs));
-      n++;
-    }
-    out.sync();
-    return n;
+    return new LayerCopy(dst.createLayer(dt, o.layerOptions()), transforms);
   }
 }
