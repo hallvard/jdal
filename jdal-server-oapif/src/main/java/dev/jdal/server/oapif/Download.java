@@ -21,7 +21,7 @@ import dev.jdal.json.JsonNumber;
 import dev.jdal.json.JsonObject;
 import dev.jdal.json.JsonString;
 import dev.jdal.json.JsonValue;
-import dev.jdal.ops.Hulls;
+import dev.jdal.ops.Polygons;
 import dev.jdal.srs.CoordinateTransformation;
 import dev.jdal.srs.SpatialReference;
 import dev.jdal.srs.TransformException;
@@ -84,20 +84,23 @@ record Download(
   private static final double MAX_PROJECTED_AREA = 20;
 
   private static final Set<String> MEMBERS =
-      Set.of("collections", "bbox", "bbox-crs", "area", "area-crs", "crs", "expand", "f");
+      Set.of(
+          "collections", "bbox", "bbox-crs", "area", "area-crs", "area-name", "crs", "expand", "f");
 
   private static final String CRS84 = Crs.CRS84.uri();
   private static final String EPSG = "http://www.opengis.net/def/crs/EPSG/0/";
 
   /**
-   * From the query parameters of a GET request: collections, bbox, bbox-crs, crs, expand and f.
+   * From the query parameters of a GET request: collections, bbox, bbox-crs, area-name, crs, expand
+   * and f.
    */
-  static Download of(Map<String, String> parameters, Map<String, Collection> served) {
+  static Download of(
+      Map<String, String> parameters, Map<String, Collection> served, Areas areas) {
     var body = JsonObject.builder();
     parameters.forEach(
         (name, value) -> {
           switch (name) {
-            case "collections", "expand" ->
+            case "collections", "expand", "area-name" ->
                 body.put(
                     name,
                     new JsonArray(
@@ -117,16 +120,16 @@ record Download(
             default -> throw ApiException.badParameter("Unknown parameter: " + name);
           }
         });
-    return of(body.build(), served);
+    return of(body.build(), served, areas);
   }
 
   /** From the JSON body of a POST request. */
-  static Download of(JsonObject body, Map<String, Collection> served) {
+  static Download of(JsonObject body, Map<String, Collection> served, Areas areas) {
     for (String member : body.members().keySet()) {
       if (!MEMBERS.contains(member)) throw ApiException.badParameter("Unknown member: " + member);
     }
-    if (body.has("bbox") && body.has("area")) {
-      throw ApiException.badParameter("Give bbox or area, not both");
+    if (Stream.of("bbox", "area", "area-name").filter(body::has).count() > 1) {
+      throw ApiException.badParameter("Give only one of bbox, area and area-name");
     }
     Geometry area = null;
     SpatialReference areaSrs = null;
@@ -138,6 +141,10 @@ record Download(
       String crs = text(body, "area-crs", CRS84);
       areaSrs = srs(crs);
       area = polygon(body.get("area"), swap(crs, areaSrs));
+    } else if (body.has("area-name")) {
+      Areas.Area named = areas.find(areaNames(body.get("area-name")));
+      area = named.geometry();
+      areaSrs = named.srs();
     }
     List<Collection> chosen = new ArrayList<>();
     if (body.has("collections")) {
@@ -196,6 +203,16 @@ record Download(
       }
     }
     throw ApiException.badParameter("Unsupported CRS: " + uri);
+  }
+
+  private static List<String> areaNames(JsonValue value) {
+    var out = new ArrayList<String>();
+    if (value instanceof JsonString s) out.add(s.value());
+    else if (value instanceof JsonArray a) a.forEach(v -> out.add(v.asString("")));
+    if (out.isEmpty()) {
+      throw ApiException.badParameter("area-name must be a name such as type:name, or a list");
+    }
+    return out;
   }
 
   /** Whether coordinates in this CRS are given northing (latitude) first. */
@@ -576,7 +593,7 @@ record Download(
   private record Restriction(SpatialFilter spatial, Predicate<Feature> where) {}
 
   /**
-   * @param simplification see {@link Hulls#outer}
+   * @param simplification see {@link Polygons#outerHull}
    */
   private Restriction restriction(Collection c, double simplification) throws TransformException {
     if (area == null) return new Restriction(null, null);
@@ -611,7 +628,7 @@ record Download(
    */
   private static Restriction pushed(Geometry area, double simplification) {
     SpatialFilter exact = intersects(area);
-    Geometry hull = Hulls.outer(area, simplification);
+    Geometry hull = Polygons.outerHull(area, simplification);
     if (hull == area) return new Restriction(exact, null);
     return new Restriction(intersects(hull), f -> exact.test(f.geometry()));
   }

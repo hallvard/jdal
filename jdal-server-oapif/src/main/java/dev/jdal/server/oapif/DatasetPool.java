@@ -35,6 +35,7 @@ final class DatasetPool implements AutoCloseable {
   private final Deque<Entry> idle = new ConcurrentLinkedDeque<>();
   private final Map<String, Optional<Envelope>> extents = new ConcurrentHashMap<>();
   private final ServerOptions options;
+  private final Areas areas;
   private final List<String> collections;
   private volatile boolean closed;
 
@@ -43,10 +44,11 @@ final class DatasetPool implements AutoCloseable {
     this.datasets = datasets;
     this.owned = owned;
     this.permits = new Semaphore(size, true);
+    this.areas = new Areas(options.areas());
     Dataset first = datasets.get();
     Api api;
     try {
-      api = new Api(first, options, extents);
+      api = new Api(first, options, extents, areas);
     } catch (RuntimeException e) {
       if (owned) close(first);
       throw e;
@@ -131,7 +133,7 @@ final class DatasetPool implements AutoCloseable {
       Dataset opened = dataset;
       Api[] api = new Api[1];
       // warnings about layers were given when the first one was opened
-      Diagnostics.capture(() -> api[0] = new Api(opened, options, extents));
+      Diagnostics.capture(() -> api[0] = new Api(opened, options, extents, areas));
       return new Entry(dataset, api[0]);
     } catch (RuntimeException e) {
       if (dataset != null && owned) close(dataset);

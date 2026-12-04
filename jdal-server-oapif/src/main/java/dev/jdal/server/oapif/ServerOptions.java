@@ -28,8 +28,10 @@ import java.util.Objects;
  *     that items give the link in
  * @param descriptions titles and descriptions of collections and their properties, by collection
  * @param areaSimplification how much the polygon of a download is simplified before the store is
- *     asked, see {@link dev.jdal.ops.Hulls#outer}: below 1 the fraction of vertices to keep, above 1
+ *     asked, see {@link dev.jdal.ops.Polygons#outerHull}: below 1 the fraction of vertices to keep, above 1
  *     the number to aim at, 0 (the default) or 1 not at all. What is downloaded does not depend on it
+ * @param areas the kinds of areas that a download can name instead of giving a polygon, by the word
+ *     that {@code area-name} starts with
  */
 public record ServerOptions(
     String host,
@@ -45,7 +47,8 @@ public record ServerOptions(
     int concurrentDownloads,
     Map<String, Map<String, LinkDefinition>> links,
     Map<String, CollectionDescription> descriptions,
-    double areaSimplification) {
+    double areaSimplification,
+    Map<String, AreaDefinition> areas) {
 
   /** A {@link #downloadLimit} that does not limit. */
   public static final long UNLIMITED = -1;
@@ -69,6 +72,12 @@ public record ServerOptions(
     links.forEach((k, v) -> copy.put(k, Collections.unmodifiableMap(new LinkedHashMap<>(v))));
     links = Collections.unmodifiableMap(copy);
     descriptions = Collections.unmodifiableMap(new LinkedHashMap<>(descriptions));
+    areas = Collections.unmodifiableMap(new LinkedHashMap<>(areas));
+    for (String type : areas.keySet()) {
+      if (type.isBlank() || type.contains(":") || type.contains(",")) {
+        throw new IllegalArgumentException("A kind of area needs a name without : and ,: " + type);
+      }
+    }
     crs = List.copyOf(crs);
     for (SpatialReference s : crs) {
       if (s.epsg() <= 0) throw new IllegalArgumentException("A served CRS needs an EPSG code: " + s);
@@ -90,7 +99,8 @@ public record ServerOptions(
         DEFAULT_CONCURRENT_DOWNLOADS,
         Map.of(),
         Map.of(),
-        0);
+        0,
+        Map.of());
   }
 
   public ServerOptions withHost(String value) {
@@ -105,7 +115,7 @@ public record ServerOptions(
         crs,
         downloadLimit,
         connections,
-        concurrentDownloads, links, descriptions, areaSimplification);
+        concurrentDownloads, links, descriptions, areaSimplification, areas);
   }
 
   public ServerOptions withPort(int value) {
@@ -120,7 +130,7 @@ public record ServerOptions(
         crs,
         downloadLimit,
         connections,
-        concurrentDownloads, links, descriptions, areaSimplification);
+        concurrentDownloads, links, descriptions, areaSimplification, areas);
   }
 
   public ServerOptions withBaseUrl(String value) {
@@ -135,7 +145,7 @@ public record ServerOptions(
         crs,
         downloadLimit,
         connections,
-        concurrentDownloads, links, descriptions, areaSimplification);
+        concurrentDownloads, links, descriptions, areaSimplification, areas);
   }
 
   public ServerOptions withCors(boolean value) {
@@ -150,7 +160,7 @@ public record ServerOptions(
         crs,
         downloadLimit,
         connections,
-        concurrentDownloads, links, descriptions, areaSimplification);
+        concurrentDownloads, links, descriptions, areaSimplification, areas);
   }
 
   public ServerOptions withSourceSrs(SpatialReference value) {
@@ -165,7 +175,7 @@ public record ServerOptions(
         crs,
         downloadLimit,
         connections,
-        concurrentDownloads, links, descriptions, areaSimplification);
+        concurrentDownloads, links, descriptions, areaSimplification, areas);
   }
 
   public ServerOptions withLayers(List<String> value) {
@@ -180,7 +190,7 @@ public record ServerOptions(
         crs,
         downloadLimit,
         connections,
-        concurrentDownloads, links, descriptions, areaSimplification);
+        concurrentDownloads, links, descriptions, areaSimplification, areas);
   }
 
   public ServerOptions withTitle(String value) {
@@ -195,7 +205,7 @@ public record ServerOptions(
         crs,
         downloadLimit,
         connections,
-        concurrentDownloads, links, descriptions, areaSimplification);
+        concurrentDownloads, links, descriptions, areaSimplification, areas);
   }
 
   public ServerOptions withCrs(List<SpatialReference> value) {
@@ -210,7 +220,7 @@ public record ServerOptions(
         value,
         downloadLimit,
         connections,
-        concurrentDownloads, links, descriptions, areaSimplification);
+        concurrentDownloads, links, descriptions, areaSimplification, areas);
   }
 
   public ServerOptions withDownloadLimit(long value) {
@@ -225,18 +235,18 @@ public record ServerOptions(
         crs,
         value,
         connections,
-        concurrentDownloads, links, descriptions, areaSimplification);
+        concurrentDownloads, links, descriptions, areaSimplification, areas);
   }
 
   public ServerOptions withConnections(int value) {
     return new ServerOptions(
         host, port, baseUrl, cors, sourceSrs, layers, title, crs, downloadLimit, value,
-        concurrentDownloads, links, descriptions, areaSimplification);
+        concurrentDownloads, links, descriptions, areaSimplification, areas);
   }
 
   public ServerOptions withConcurrentDownloads(int value) {
     return new ServerOptions(
-        host, port, baseUrl, cors, sourceSrs, layers, title, crs, downloadLimit, connections, value, links, descriptions, areaSimplification);
+        host, port, baseUrl, cors, sourceSrs, layers, title, crs, downloadLimit, connections, value, links, descriptions, areaSimplification, areas);
   }
 
   public ServerOptions withLinks(Map<String, Map<String, LinkDefinition>> value) {
@@ -252,7 +262,7 @@ public record ServerOptions(
         downloadLimit,
         connections,
         concurrentDownloads,
-        value, descriptions, areaSimplification);
+        value, descriptions, areaSimplification, areas);
   }
 
   public ServerOptions withDescriptions(Map<String, CollectionDescription> value) {
@@ -269,7 +279,7 @@ public record ServerOptions(
         connections,
         concurrentDownloads,
         links,
-        value, areaSimplification);
+        value, areaSimplification, areas);
   }
 
   public ServerOptions withAreaSimplification(double value) {
@@ -287,6 +297,26 @@ public record ServerOptions(
         concurrentDownloads,
         links,
         descriptions,
+        value,
+        areas);
+  }
+
+  public ServerOptions withAreas(Map<String, AreaDefinition> value) {
+    return new ServerOptions(
+        host,
+        port,
+        baseUrl,
+        cors,
+        sourceSrs,
+        layers,
+        title,
+        crs,
+        downloadLimit,
+        connections,
+        concurrentDownloads,
+        links,
+        descriptions,
+        areaSimplification,
         value);
   }
 }

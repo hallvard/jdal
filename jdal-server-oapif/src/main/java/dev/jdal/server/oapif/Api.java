@@ -54,13 +54,19 @@ final class Api {
 
   private final Dataset dataset;
   private final ServerOptions options;
+  private final Areas areas;
   private final Map<String, Collection> collections = new LinkedHashMap<>();
   private final Map<String, Optional<Envelope>> extents;
 
   /**
    * @param extents the collections' extents, shared between those who read the same data
    */
-  Api(Dataset dataset, ServerOptions options, Map<String, Optional<Envelope>> extents) {
+  Api(
+      Dataset dataset,
+      ServerOptions options,
+      Map<String, Optional<Envelope>> extents,
+      Areas areas) {
+    this.areas = areas;
     this.extents = extents;
     this.dataset = dataset;
     this.options = options;
@@ -151,7 +157,7 @@ final class Api {
       throw ApiException.badParameter("Unsupported format: " + f);
     }
     if (!features && !download) allow(params, Set.of("f"));
-    if (download) return download(Download.of(params, collections), base);
+    if (download) return download(Download.of(params, collections, areas), base);
 
     if (path.isEmpty()) return landingPage(base);
     switch (path.getFirst()) {
@@ -198,7 +204,7 @@ final class Api {
     if (!(json instanceof JsonObject o)) {
       throw ApiException.badParameter("The request body must be a JSON object");
     }
-    return download(Download.of(o, collections), base);
+    return download(Download.of(o, collections, areas), base);
   }
 
   private boolean downloads() {
@@ -378,35 +384,40 @@ final class Api {
     Map<String, Object> box =
         Map.of("type", "array", "minItems", 4, "maxItems", 4, "items", Map.of("type", "number"));
     Map<String, Object> format = Map.of("type", "string", "enum", List.of("gpkg", "geojson"));
+    var properties = new LinkedHashMap<String, Object>();
+    properties.put("collections", names);
+    properties.put("bbox", box);
+    properties.put("bbox-crs", uri);
+    properties.put("area", Map.of("type", "object", "description", "GeoJSON (Multi)Polygon"));
+    properties.put("area-crs", uri);
+    properties.put("crs", uri);
+    properties.put("expand", names);
+    properties.put("f", format);
+    var parameters = new ArrayList<Object>();
+    parameters.add(query("collections", names));
+    parameters.add(query("bbox", box));
+    parameters.add(query("bbox-crs", uri));
+    parameters.add(query("crs", uri));
+    parameters.add(query("expand", names));
+    parameters.add(query("f", format));
+    if (!options.areas().isEmpty()) {
+      Map<String, Object> areaNames = new LinkedHashMap<>(names);
+      areaNames.put(
+          "description",
+          "Instead of bbox or area: areas as type:number or type:name, where type is "
+              + String.join(" or ", options.areas().keySet()));
+      properties.put("area-name", areaNames);
+      parameters.add(query("area-name", areaNames));
+    }
     Map<String, Object> body =
-        Map.of(
-            "type",
-            "object",
-            "additionalProperties",
-            false,
-            "properties",
-            Map.of(
-                "collections", names,
-                "bbox", box,
-                "bbox-crs", uri,
-                "area", Map.of("type", "object", "description", "GeoJSON (Multi)Polygon"),
-                "area-crs", uri,
-                "crs", uri,
-                "expand", names,
-                "f", format));
+        Map.of("type", "object", "additionalProperties", false, "properties", properties);
     return Map.of(
         "get",
         Map.of(
             "summary",
             summary,
             "parameters",
-            List.of(
-                query("collections", names),
-                query("bbox", box),
-                query("bbox-crs", uri),
-                query("crs", uri),
-                query("expand", names),
-                query("f", format)),
+            parameters,
             "responses",
             responses),
         "post",

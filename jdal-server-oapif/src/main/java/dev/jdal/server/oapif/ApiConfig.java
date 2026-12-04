@@ -31,8 +31,8 @@ import java.util.Set;
  * </pre>
  *
  * Only {@code sources} is required. The other members are {@code title}, {@code baseUrl}, {@code
- * crs}, {@code downloadLimit}, {@code connections}, {@code concurrentDownloads}, {@code areaSimplification} and {@code
- * collections}, as in {@link ServerOptions}. What is about a collection is given under its id: a
+ * crs}, {@code downloadLimit}, {@code connections}, {@code concurrentDownloads}, {@code areaSimplification}, {@code
+ * areas} ({@link AreaDefinition}) and {@code collections}, as in {@link ServerOptions}. What is about a collection is given under its id: a
  * title and description, descriptions of its properties ({@link CollectionDescription}), and its
  * links to other collections ({@link LinkDefinition}):
  *
@@ -69,6 +69,7 @@ public record ApiConfig(Sources sources, ServerOptions options) {
           "connections",
           "concurrentDownloads",
           "areaSimplification",
+          "areas",
           "collections");
 
   /**
@@ -140,10 +141,51 @@ public record ApiConfig(Sources sources, ServerOptions options) {
                 (int) number(o, "concurrentDownloads", Integer.MAX_VALUE));
       }
       if (o.has("collections")) options = collections(o.get("collections"), options);
+      if (o.has("areas")) options = options.withAreas(areas(o.get("areas"), directory));
     } catch (IllegalArgumentException e) {
       throw error(e.getMessage());
     }
     return new ApiConfig(Sources.parse(o.get("sources"), directory), options);
+  }
+
+  /** The kinds of areas that downloads can name. */
+  private static Map<String, AreaDefinition> areas(JsonValue value, String directory) {
+    var out = new LinkedHashMap<String, AreaDefinition>();
+    object(value, "areas")
+        .members()
+        .forEach(
+            (type, v) -> {
+              String where = "areas." + type;
+              JsonObject o = object(v, where);
+              known(o, where, "location", "options", "layer", "mapping", "id", "names");
+              // the source is described as one of the sources of the layers
+              var source = JsonObject.builder();
+              for (String member : List.of("location", "options", "mapping")) {
+                if (o.has(member)) source.put(member, o.get(member));
+              }
+              if (o.has("layer")) {
+                source.put(
+                    "layers",
+                    new JsonArray(
+                        List.of(JsonString.of(text(o.get("layer"), where + ".layer")))));
+              }
+              var names = new ArrayList<String>();
+              if (o.has("names")) {
+                if (!(o.get("names") instanceof JsonArray a)) {
+                  throw error(where + ".names must be a list of fields");
+                }
+                a.forEach(n -> names.add(text(n, where + ".names")));
+              }
+              out.put(
+                  type,
+                  new AreaDefinition(
+                      Sources.parse(new JsonArray(List.of(source.build())), directory)
+                          .sources()
+                          .getFirst(),
+                      text(o.get("id"), where + ".id"),
+                      names));
+            });
+    return out;
   }
 
   /** What the configuration says of each collection: words, and links to other collections. */

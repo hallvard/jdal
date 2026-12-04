@@ -142,6 +142,27 @@ setting sends the area as it is. An area that is not a valid polygon is never si
 gains little from it (a few hundred ms per table for a county of 10,000 vertices), so leave it unset
 unless the store struggles. The limit of 10,000 vertices in `area` applies in any case.
 
+Instead of `bbox` or `area`, `area-name` names areas that the configuration knows, such as
+municipalities: `?area-name=kommune:5001`, `?area-name=kommune:Trondheim,fylke:46`, or in a POST body
+`"area-name": ["kommune:Deatnu"]`. What follows the type is the area's number, or else one of its
+names, ignoring case. Several give what is in any of them. A name that several areas share is refused
+with their numbers. The areas are layers of polygons, from any source that jdal reads:
+
+```json
+"areas": {
+  "kommune": {"location": "grenser.gpkg", "layer": "kommune",
+              "id": "kommunenummer", "names": ["kommunenavn", "kommunenavnNorsk"]},
+  "fylke":   {"location": "grenser.gpkg", "layer": "fylke",
+              "id": "fylkesnummer", "names": ["fylkesnavn"]}
+}
+```
+
+`id` and `names` are fields of the layer; `layer` can be left out if the source has only one;
+`location`, `options` and `mapping` are as for a source (below). Features with the same number are
+parts of one area. The layers need a CRS and are checked when the server starts, and are read again
+for each download. The limit of vertices does not apply to named areas. Java:
+`ServerOptions.withAreas` with `AreaDefinition`.
+
 `expand` takes the related features along, following the links of the configuration (see below),
 so that a whole structure comes in one request. It is a list of paths of link names, separated by
 dots; at most 8 links in a path:
@@ -206,7 +227,7 @@ one dataset is yours and requests take turns reading it.
 - Relative file names start from the configuration file's directory.
 - Two layers with the same name are an error: rename one with a mapping.
 - Besides `sources`: `title`, `crs`, `baseUrl`, `downloadLimit`, `connections`,
-  `concurrentDownloads`, `areaSimplification` and `collections` (below). `--title`, `--crs`, `--base-url`, `--download-limit`, `--area-simplification` and `--connections`
+  `concurrentDownloads`, `areaSimplification`, `areas` (above) and `collections` (below). `--title`, `--crs`, `--base-url`, `--download-limit`, `--area-simplification` and `--connections`
   win over the file; `--port`, `--host` and `--cors` are only on the command line. `SRC`, `--oo`,
   `--mapping` and `--a_srs` cannot be combined with `--config`.
 - `/download` covers these layers, in one file.
