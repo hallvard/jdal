@@ -72,9 +72,14 @@ final class Values {
     if (!unknown.isEmpty() && !(e instanceof Expression.Concat)) {
       notes.accept("a value depending on " + unknown + " is shown with its default");
     }
+    if (usesZoom(e)) notes.accept("a value depending on the zoom level is shown with its default");
     Object value =
         ExpressionEvaluator.compile(e, feature.type(), settings).value(feature, context);
     return value == null ? fallback : value;
+  }
+
+  private static boolean usesZoom(Expression e) {
+    return e == Expression.Variable.ZOOM || e.children().stream().anyMatch(Values::usesZoom);
   }
 
   double number(Expression e, double fallback) {

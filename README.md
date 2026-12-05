@@ -18,7 +18,7 @@ assessment and [CONSTRAINTS.md](CONSTRAINTS.md) for the rules.
 | `jdal-expr` | expressions over features: parsing, type checking and evaluation of OGR SQL `WHERE` clauses |
 | `jdal-styling` | style sheets: a format neutral model, reader and writer SPI, rule matching; see docs/STYLING-DESIGN.md |
 | `jdal-styling-sld` | reading SLD 1.0 and Symbology Encoding 1.1 |
-| `jdal-styling-maplibre` | writing MapLibre style JSON, with symbols as SVG images that `jdal-images.js` adds to a map |
+| `jdal-styling-maplibre` | reading and writing MapLibre style JSON, with symbols as SVG images that `jdal-images.js` adds to a map |
 | `jdal-styling-svg` | legends as SVG |
 | `jdal-gml` | GML geometries, features and application schemas (StAX), and the GML file driver |
 | `jdal-ops` | exact spatial predicates on JTS for spatial filters (service `GeometryOps`) |

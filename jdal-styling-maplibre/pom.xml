@@ -5,12 +5,13 @@
   <parent><groupId>dev.jdal</groupId><artifactId>jdal-parent</artifactId><version>0.1.0-SNAPSHOT</version></parent>
   <artifactId>jdal-styling-maplibre</artifactId>
   <name>jdal-styling-maplibre</name>
-  <description>Writing MapLibre style JSON</description>
+  <description>Reading and writing MapLibre style JSON</description>
   <dependencies>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-testkit</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling-svg</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-json</artifactId></dependency>
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-vsi</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling-sld</artifactId><scope>test</scope></dependency>
   </dependencies>
 </project>

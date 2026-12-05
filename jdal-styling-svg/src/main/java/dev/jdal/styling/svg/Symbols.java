@@ -215,7 +215,8 @@ final class Symbols {
   static String address(Graphic.External image, Consumer<String> notes) {
     String href = image.href();
     String type = mediaType(href);
-    if (href.matches("(?i)(https?|data):.*") || type == null) {
+    if (href.startsWith("data:")) return href;
+    if (href.matches("(?i)https?:.*") || type == null) {
       notes.accept("the image " + href + " is referred to, not embedded");
     } else {
       try {

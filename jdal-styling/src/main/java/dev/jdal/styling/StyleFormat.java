@@ -26,6 +26,15 @@ public interface StyleFormat {
     throw new JdalException("Reading " + name() + " styles is not supported");
   }
 
+  /**
+   * For formats that give scale limits as zoom levels, whose scale depends on where one looks.
+   *
+   * @param latitude where maps are looked at
+   */
+  default Converted<StyleSheet> read(byte[] data, String path, double latitude) {
+    return read(data, path);
+  }
+
   default Converted<byte[]> write(StyleSheet style, WriteOptions options) {
     throw new JdalException("Writing " + name() + " styles is not supported");
   }
