@@ -1,7 +1,6 @@
 # Design: styling (`jdal-styling`)
 
-Status: steps 1 to 3 of section 11 are done, without the checks against external validators (section
-9). MapLibre reading, SLD writing, the server, the CLI and the other readers are not started.
+Status: steps 1 to 3 of section 11 are done. MapLibre reading, SLD writing, the server, the CLI and the other readers are not started.
 
 ## 1. Goal and scope
 
@@ -174,12 +173,31 @@ Known limits of what is built:
 - SLD: no spatial or feature id filters and no functions beyond `Recode`, `Categorize` and
   `Interpolate` (the rule is dropped); one `UserStyle` per layer; vendor options are ignored;
   geometry expressions are ignored.
-- MapLibre: marks other than circles are drawn as circles and patterns as faint colours, both
-  needing sprite images; `LIKE` only with `%` at the ends; an `ElseFilter` does not account for
-  other scale ranges among the rules.
+- MapLibre: `LIKE` only with `%` at the ends; an `ElseFilter` does not account for other scale
+  ranges among the rules. Images (below) depend on the feature only through `match` and `step`
+  (colour, opacity, outline) and `icon-size`; interpolated colours of a mark get the default.
 - Legends: a data-driven rule is expanded on its first `match`, `step` or `interpolate` of a
   property; images are embedded only from files named as images, and the server step must also
   restrict where from.
+
+### 7.1 Images in MapLibre styles
+
+MapLibre draws only circles by itself. Other marks and hatch patterns are drawn by
+`jdal-styling-svg` and put into the style, as
+`metadata["jdal:images"][name] = {svg, width, height}`; external graphics as `{url, height}`, files
+embedded as data URIs. Layers refer to them by `icon-image` and `fill-pattern`. Names depend on the
+content.
+
+The client adds them to its map. `jdal-images.js` in the `jdal-styling-maplibre` jar
+(`dev/jdal/styling/maplibre/`) does it:
+
+```js
+map.on('style.load', () => addStyleImages(map, map.getStyle()));
+```
+
+A tool that does not know this convention shows these symbols as missing; for that a sprite sheet
+would be needed, which takes a PNG renderer. The script has not been tried in a browser. MapLibre
+asks for pattern sides that are powers of two for seamless tiling.
 
 ## 8. SVG legends
 
@@ -203,8 +221,11 @@ in effect at a given scale.
 - Rule selection is tested against features, including case and null cases.
 - Visual comparison with the source tool is manual, helped by the legends.
 
-Not yet in place: schema validation (there is no SLD writer yet), the MapLibre validator (only the
-shape of the expressions is tested), and any real style of ours.
+MapLibre output was checked by hand with `@maplibre/maplibre-gl-style-spec` 27.1.0 (the converted
+test SLD and a style using most of the model: no errors). The tests only check the shape of the
+expressions, so repeat this after changing the writer.
+
+Not yet in place: schema validation (there is no SLD writer yet) and any real style of ours.
 
 ## 10. Server and CLI
 

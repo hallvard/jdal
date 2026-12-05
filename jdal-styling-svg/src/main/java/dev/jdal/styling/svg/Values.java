@@ -60,6 +60,11 @@ final class Values {
     this.feature = builder.build();
   }
 
+  /** For a symbol of no particular feature. */
+  static Values constant(EvalSettings settings, Consumer<String> notes) {
+    return new Values(settings, null, null, Double.NaN, notes);
+  }
+
   Object get(Expression e, Object fallback) {
     if (e == null) return fallback;
     Set<String> unknown = new LinkedHashSet<>(e.properties());

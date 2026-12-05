@@ -91,10 +91,19 @@ final class Symbols {
     svg.start("defs");
     svg.start(
         "pattern", "id", id, "patternUnits", "userSpaceOnUse", "width", size, "height", size);
-    graphic(g, v, unit, size / 2, size / 2);
+    tiled(g, v, unit, size);
     svg.end();
     svg.end();
     return id;
+  }
+
+  /** The graphic with its neighbours, whose lines cross into the corners of the tile. */
+  void tiled(Graphic g, Values v, Unit unit, double side) {
+    for (int i = -1; i <= 1; i++) {
+      for (int j = -1; j <= 1; j++) {
+        graphic(g, v, unit, side / 2 + i * side, side / 2 + j * side);
+      }
+    }
   }
 
   void graphic(Graphic g, Values v, Unit unit, double x, double y) {
@@ -187,8 +196,23 @@ final class Symbols {
     }
   }
 
-  /** Images in files are put into the legend; others are referred to. */
   private void image(Graphic.External image, double size) {
+    svg.empty(
+        "image",
+        "href",
+        address(image, notes),
+        "x",
+        -size / 2,
+        "y",
+        -size / 2,
+        "width",
+        size,
+        "height",
+        size);
+  }
+
+  /** Images in files are put into the output; others are referred to. */
+  static String address(Graphic.External image, Consumer<String> notes) {
     String href = image.href();
     String type = mediaType(href);
     if (href.matches("(?i)(https?|data):.*") || type == null) {
@@ -201,7 +225,7 @@ final class Symbols {
         notes.accept("cannot read the image " + href);
       }
     }
-    svg.empty("image", "href", href, "x", -size / 2, "y", -size / 2, "width", size, "height", size);
+    return href;
   }
 
   /** Null for what is not an image by its name: nothing else is read into a legend. */

@@ -30,8 +30,8 @@
     <module>jdal-sql</module>
     <module>jdal-styling</module>
     <module>jdal-styling-sld</module>
-    <module>jdal-styling-maplibre</module>
     <module>jdal-styling-svg</module>
+    <module>jdal-styling-maplibre</module>
     <module>jdal-filter</module>
     <module>jdal-driver-csv</module>
     <module>jdal-driver-shapefile</module>

@@ -17,13 +17,18 @@ import dev.jdal.styling.StyleSheet;
 import dev.jdal.styling.Symbolizer;
 import dev.jdal.styling.Unit;
 import dev.jdal.styling.WriteOptions;
+import dev.jdal.styling.svg.SymbolImages;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /** Each symbolizer of each rule becomes a MapLibre layer. */
 final class MapLibreWriter {
@@ -33,11 +38,19 @@ final class MapLibreWriter {
 
   private static final String TRANSPARENT = "rgba(0,0,0,0)";
 
+  /** Where in the style's metadata the images are. */
+  private static final String IMAGES = "jdal:images";
+
+  /** The size of an image whose size on the map is given by icon-size. */
+  private static final double NOMINAL = 16;
+
   private final StyleSheet style;
   private final WriteOptions options;
   private final Set<String> notes = new LinkedHashSet<>();
   private final List<Object> layers = new ArrayList<>();
   private final Set<String> ids = new LinkedHashSet<>();
+  /** The images the layers name, for the client to add to its map. */
+  private final Map<String, Object> images = new LinkedHashMap<>();
   private String where = "";
   private boolean text;
 
@@ -56,6 +69,11 @@ final class MapLibreWriter {
     }
     Map<String, Object> root = map("version", 8);
     if (style.name() != null) root.put("name", style.name());
+    if (!images.isEmpty()) {
+      root.put("metadata", map(IMAGES, images));
+      notes.add(
+          "the images in metadata \"" + IMAGES + "\" must be added to the map (jdal-images.js)");
+    }
     root.put("sources", sources);
     if (text) {
       root.put("glyphs", "glyphs/{fontstack}/{range}.pbf");
@@ -156,9 +174,24 @@ final class MapLibreWriter {
     if (scales.max() != Double.POSITIVE_INFINITY) layer.put("minzoom", zoom(scales.max()));
     if (scales.min() > 0) layer.put("maxzoom", zoom(scales.min()));
     if (filter != null) layer.put("filter", filter);
+    for (Map<String, Object> properties : List.of(layout, paint)) {
+      properties
+          .entrySet()
+          .removeIf(
+              p -> {
+                boolean misplaced = !isZoomRamp(p.getValue()) && usesZoom(p.getValue());
+                if (misplaced) note("zoom cannot be used where " + p.getKey() + " has it; left out");
+                return misplaced;
+              });
+    }
     if (!layout.isEmpty()) layer.put("layout", layout);
     if (!paint.isEmpty()) layer.put("paint", paint);
     layers.add(layer);
+  }
+
+  private static boolean usesZoom(Object value) {
+    if (!(value instanceof List<?> l)) return false;
+    return l.equals(List.of("zoom")) || l.stream().anyMatch(MapLibreWriter::usesZoom);
   }
 
   /** A size or width in pixels. */
@@ -194,15 +227,43 @@ final class MapLibreWriter {
     }
     double scale = factor * (ground ? 1 : unit.toPixels(1, Double.NaN));
     if (constant != null) return constant * scale;
-    Object number = list("to-number", value);
-    return scale == 1 ? number : list("*", scale, number);
+    return onOutputs(
+        value,
+        v -> {
+          if (v instanceof Number n) return n.doubleValue() * scale;
+          Object number = list("to-number", v);
+          return scale == 1 ? number : list("*", scale, number);
+        });
+  }
+
+  /** Whether {@code value} is a step or interpolation over the zoom level. */
+  private static boolean isZoomRamp(Object value) {
+    if (!(value instanceof List<?> l) || l.size() < 3) return false;
+    int input = "interpolate".equals(l.getFirst()) ? 2 : "step".equals(l.getFirst()) ? 1 : 0;
+    return input > 0 && List.of("zoom").equals(l.get(input));
+  }
+
+  /**
+   * {@code change} applied to a value. Zoom may only be the input of an outermost ramp, so a ramp
+   * over zoom is not wrapped: its outputs are changed instead.
+   */
+  private static Object onOutputs(Object value, UnaryOperator<Object> change) {
+    if (!isZoomRamp(value)) return change.apply(value);
+    List<Object> ramp = new ArrayList<>((List<?>) value);
+    // step: op, input, output, (stop, output)*; interpolate: op, curve, input, (stop, output)*
+    int first = "step".equals(ramp.getFirst()) ? 2 : 4;
+    for (int i = first; i < ramp.size(); i += 2) {
+      ramp.set(i, onOutputs(ramp.get(i), change));
+    }
+    return ramp;
   }
 
   private static Object times(Object a, Object b) {
     if (Double.valueOf(1).equals(a)) return b;
     if (Double.valueOf(1).equals(b)) return a;
     if (a instanceof Number x && b instanceof Number y) return x.doubleValue() * y.doubleValue();
-    return list("*", a, b);
+    if (isZoomRamp(b)) return onOutputs(b, v -> times(a, v));
+    return onOutputs(a, v -> list("*", v, b));
   }
 
   private Object number(Expression e, Expressions expressions) {
@@ -241,15 +302,8 @@ final class MapLibreWriter {
           paint.put("fill-color", x.value(fill.color(), "#808080"));
           paint.put("fill-opacity", number(fill.opacity(), x));
           if (fill.pattern() != null) {
-            note("a fill pattern needs a sprite image; drawn as a faint plain colour");
-            if (fill.pattern().source() instanceof Graphic.Mark mark) {
-              Paint ink =
-                  mark.stroke() != null
-                      ? new Paint(mark.stroke().color(), mark.stroke().opacity(), null)
-                      : mark.fill();
-              if (ink != null) paint.put("fill-color", x.value(ink.color(), "#808080"));
-            }
-            paint.put("fill-opacity", times(0.3, number(fill.opacity(), x)));
+            paint.remove("fill-color");
+            paint.put("fill-pattern", pattern(fill.pattern(), f.unit()));
           }
           add(source, rule, index, filter, "fill", map(), paint);
         }
@@ -304,22 +358,26 @@ final class MapLibreWriter {
             ? null
             : list("literal", list(g.displacementX(), -g.displacementY()));
     if (g.source() instanceof Graphic.External image) {
-      String href = image.href();
-      String icon = href.substring(href.lastIndexOf('/') + 1).replaceFirst("\\.[^.]*$", "");
-      note("the image " + href + " must be in the sprite as \"" + icon + "\", in its size");
-      Map<String, Object> layout = map("icon-image", icon, "icon-allow-overlap", true);
-      if (g.rotation() != null) layout.put("icon-rotate", number(g.rotation(), x));
-      paint.put("icon-opacity", number(g.opacity(), x));
-      if (translate != null) paint.put("icon-translate", translate);
-      add(source, rule, index, filter, "symbol", layout, paint);
+      Map<String, Object> entry = map("url", SymbolImages.address(image, this::note));
+      Double size = constant(g.size(), x);
+      if (g.size() != null && size == null) {
+        note("the size of an image cannot depend on the feature; its own size is used");
+      }
+      if (size != null) entry.put("height", marker.unit().toPixels(size, Double.NaN));
+      icon(source, rule, index, filter, g, image("image", entry), null, translate, x);
       return;
     }
     Graphic.Mark mark = (Graphic.Mark) g.source();
     if (!mark.shape().equals("circle")) {
-      note(
-          "the mark "
-              + mark.shape()
-              + " is drawn as a circle: other shapes need a sprite image");
+      // MapLibre only draws circles itself: other shapes are images
+      Double size = constant(g.size(), x);
+      Object scale = null;
+      boolean fixed = size != null && !Double.isNaN(marker.unit().toPixels(1, Double.NaN));
+      double pixels = fixed ? marker.unit().toPixels(size, Double.NaN) : NOMINAL;
+      if (!fixed) scale = length(g.size(), marker.unit(), 1 / NOMINAL, x);
+      Object name = markImages(mark, pixels, marker.unit(), x);
+      icon(source, rule, index, filter, g, name, scale, translate, x);
+      return;
     }
     paint.put("circle-radius", length(g.size(), marker.unit(), 0.5, x));
     Object opacity = number(g.opacity(), x);
@@ -336,6 +394,97 @@ final class MapLibreWriter {
     }
     if (translate != null) paint.put("circle-translate", translate);
     add(source, rule, index, filter, "circle", map(), paint);
+  }
+
+  /** The value of {@code e} if it is the same number for every feature, else null. */
+  private static Double constant(Expression e, Expressions expressions) {
+    if (!(e instanceof Expression.Literal l)) return null;
+    try {
+      return l.value() == null ? null : Double.valueOf(l.value().toString().strip());
+    } catch (NumberFormatException x) {
+      return null;
+    }
+  }
+
+  private void icon(
+      String source,
+      Rule rule,
+      int index,
+      Object filter,
+      Graphic g,
+      Object name,
+      Object size,
+      Object translate,
+      Expressions x) {
+    Map<String, Object> layout =
+        map("icon-image", name, "icon-allow-overlap", true, "icon-ignore-placement", true);
+    if (size != null) layout.put("icon-size", size);
+    if (g.rotation() != null) {
+      Object rotation = number(g.rotation(), x);
+      if (!Double.valueOf(0).equals(rotation)) layout.put("icon-rotate", rotation);
+    }
+    Map<String, Object> paint = map();
+    paint.put("icon-opacity", number(g.opacity(), x));
+    if (translate != null) paint.put("icon-translate", translate);
+    add(source, rule, index, filter, "symbol", layout, paint);
+  }
+
+  /** The name of an image, the same for the same content. */
+  private String image(String kind, Map<String, Object> entry) {
+    String name;
+    try {
+      byte[] digest =
+          MessageDigest.getInstance("SHA-256")
+              .digest(Json.write(Json.of(entry)).getBytes(StandardCharsets.UTF_8));
+      name = "jdal-" + kind + "-" + HexFormat.of().formatHex(digest, 0, 6);
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
+    images.put(name, entry);
+    return name;
+  }
+
+  private String image(String kind, SymbolImages.Image image) {
+    return image(
+        kind, map("svg", image.svg(), "width", image.width(), "height", image.height()));
+  }
+
+  private String markImage(Graphic.Mark mark, double size, Unit unit) {
+    String kind = mark.shape().replaceAll("[^A-Za-z0-9]+", "-");
+    return image(kind, SymbolImages.mark(mark, size, unit, style.settings(), this::note));
+  }
+
+  /**
+   * The icon-image of a mark: one name, or an expression choosing among an image for each case of
+   * the match or step that colours or widths of the mark depend on.
+   */
+  private Object markImages(Graphic.Mark mark, double size, Unit unit, Expressions x) {
+    Expression driver = Variants.driver(mark);
+    if (driver instanceof Expression.Match m) {
+      List<Expression.Branch> branches = new ArrayList<>();
+      for (int i = 0; i < m.branches().size(); i++) {
+        String name = markImage(Variants.of(mark, m, i), size, unit);
+        branches.add(
+            new Expression.Branch(m.branches().get(i).labels(), Expression.literal(name)));
+      }
+      String other = markImage(Variants.of(mark, m, -1), size, unit);
+      return x.value(
+          new Expression.Match(m.input(), branches, Expression.literal(other)), other);
+    }
+    if (driver instanceof Expression.Step s) {
+      String below = markImage(Variants.of(mark, s, -1), size, unit);
+      List<Expression.Stop> stops = new ArrayList<>();
+      for (int i = 0; i < s.stops().size(); i++) {
+        String name = markImage(Variants.of(mark, s, i), size, unit);
+        stops.add(new Expression.Stop(s.stops().get(i).at(), Expression.literal(name)));
+      }
+      return x.value(new Expression.Step(s.input(), Expression.literal(below), stops), below);
+    }
+    return markImage(mark, size, unit);
+  }
+
+  private String pattern(Graphic graphic, Unit unit) {
+    return image("pattern", SymbolImages.tile(graphic, unit, style.settings(), this::note));
   }
 
   private static String anchor(Placement.AtPoint p) {

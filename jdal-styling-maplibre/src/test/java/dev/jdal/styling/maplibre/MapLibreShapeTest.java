@@ -126,6 +126,24 @@ class MapLibreShapeTest {
                     null,
                     Unit.PIXEL),
                 new Symbolizer.Line(Stroke.of("#000000", 5), literal(2), Unit.METRE),
+                new Symbolizer.Line(
+                    new Stroke(
+                        literal("#000000"),
+                        new Interpolate(
+                            Variable.ZOOM,
+                            1,
+                            List.of(new Stop(5, literal(0.2)), new Stop(15, literal(1)))),
+                        new Interpolate(
+                            Variable.ZOOM,
+                            1,
+                            List.of(new Stop(5, literal(1)), new Stop(15, literal(8)))),
+                        List.of(),
+                        0,
+                        null,
+                        null,
+                        null),
+                    null,
+                    Unit.MILLIMETRE),
                 new Symbolizer.Marker(
                     Graphic.of(
                         new Graphic.Mark(

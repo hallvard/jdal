@@ -9,6 +9,7 @@
   <dependencies>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-testkit</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling</artifactId></dependency>
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling-svg</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-json</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling-sld</artifactId><scope>test</scope></dependency>
   </dependencies>
