@@ -23,6 +23,9 @@
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-postgis</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-csv</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-shapefile</artifactId></dependency>
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling-sld</artifactId></dependency>
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling-svg</artifactId></dependency>
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling-maplibre</artifactId></dependency>
     <dependency><groupId>org.aesh</groupId><artifactId>aesh</artifactId></dependency>
   </dependencies>
 

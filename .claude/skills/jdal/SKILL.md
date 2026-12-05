@@ -32,6 +32,7 @@ jdal info FILE          # layers; -s summary of each layer; -a every feature
 jdal convert [options] SRC DST [LAYER...]
 jdal serve [options] SRC [LAYER...]    # OGC API - Features service, see "serve"
 jdal serve --config api.json           # layers from several sources
+jdal style [options] SRC [DST]         # convert a style sheet, draw its legend, see "style"
 jdal skill              # prints this guide; --install puts it where coding agents find it
 jdal                    # interactive mode: type  info ...  convert ...  drivers  exit  (Tab completes)
 ```
@@ -455,6 +456,24 @@ jdal info /vsizip//data/archive.zip
 jdal convert /vsizip//data/archive.zip/roads.shp out.gpkg
 jdal info /vsicurl/https://example.org/data.geojson
 ```
+
+### style: convert style sheets and draw legends
+
+```
+jdal style roads.sld roads.json                  # SLD -> MapLibre style JSON
+jdal style roads.sld legend.svg                  # legend (SVG), chosen by the extension
+jdal style --data roads.gpkg --latitude 63 --source "https://host/collections/{layer}/items?f=json" \
+    --legend legend.svg roads.sld roads.json
+```
+
+Reads SLD 1.0, SE 1.1 and MapLibre style JSON (so `jdal style style.json legend.svg` draws the
+legend of a MapLibre style; hidden and background layers are left out); writes MapLibre style JSON or an SVG legend (`-f maplibre|legend`;
+without DST the result is printed). What could not be converted is printed as `Warning:` lines:
+read them. `--data` gives the layers' field types (layers are matched by name) and reports fields
+the style uses that the data lacks. `--latitude` matters for scale limits, which become zoom
+levels. `--scale N` draws the legend of what is shown at 1:N. Symbols other than circles, and
+hatching, are SVG images in the style's metadata: the client must add them with `jdal-images.js`
+(in the `jdal-styling-maplibre` jar).
 
 ### Drivers and their options
 

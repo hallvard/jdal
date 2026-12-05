@@ -158,6 +158,14 @@ driver that needs it. Until then the only requirement is that symbolizers stand 
 - **MapLibre:** a style layer is one symbolizer with a filter and zoom range, so one `LayerStyle`
   becomes several. Icons and patterns are in sprite sheets. Only the expression operators with a
   counterpart in section 4 are read.
+
+  Reading: each drawing layer is a rule of the layer named by its `source-layer`, else its
+  `source`; neighbours with the same filter, zoom levels and title are one rule. Hidden and
+  backdrop layers are left out. Evaluation is case sensitive with null as a value. Colours are
+  split into colour and opacity. A sprite image becomes an SVG data URI showing its part of the
+  sheet, so no pixels are decoded; the sprite is read only from a web address or from beside the
+  style. A server taking styles from others must restrict the web addresses too. Zoom limits
+  become scales at the latitude given to the reader.
 - **QGIS:** QML, from files or from the `layer_styles` table in GeoPackage and PostGIS. Renderers:
   single and categorized first, then graduated and rule based. QGIS has its own expression
   language, which needs a parser into the shared model; start with comparisons and logic.
@@ -226,14 +234,16 @@ MapLibre output was checked by hand with `@maplibre/maplibre-gl-style-spec` 27.1
 test SLD and a style using most of the model: no errors). The tests only check the shape of the
 expressions, so repeat this after changing the writer.
 
-Not yet in place: schema validation (there is no SLD writer yet) and any real style of ours.
+NGU's nine published MapLibre styles are test input (`jdal-styling-maplibre/src/test/resources/ngu`).
+
+Not yet in place: schema validation (there is no SLD writer yet) and any real SLD of ours.
 
 ## 10. Server and CLI
 
 - Server: configuration lists style files per collection. Resources follow the draft OGC API -
   Styles (`/styles`, `/styles/{id}`, styles per collection), with the encoding chosen by media type,
   plus a legend as SVG. Both `jdal serve` and the Jakarta REST adapter.
-- CLI: a command to convert a style and to write its legend, printing the loss report.
+- CLI: `jdal style` converts a style and writes its legend, printing the loss report. (done)
 - Large layers in a MapLibre client need vector tiles, which jdal does not have.
 
 ## 11. Steps
@@ -241,8 +251,8 @@ Not yet in place: schema validation (there is no SLD writer yet) and any real st
 1. `jdal-expr` taken out of `jdal-sql`, behaviour unchanged. (done)
 2. The public expression tree and styling nodes; the `jdal-styling` model. (done)
 3. SLD reading, MapLibre writing, simple SVG legends. (done)
-4. MapLibre reading, SLD writing.
-5. Style and legend resources in the server; the CLI command.
+4. MapLibre reading (done), SLD writing.
+5. The CLI command (`jdal style`, done); style and legend resources in the server.
 6. QGIS, MapServer and ArcGIS readers, in the order our styles call for.
 7. Feature styles, when a driver needs them.
 

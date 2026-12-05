@@ -25,6 +25,7 @@ public final class Main {
               InfoCommand.class,
               ConvertCommand.class,
               ServeCommand.class,
+              StyleCommand.class,
               DriversCommand.class,
               SkillCommand.class)
           .prompt("jdal> ")
