@@ -16,14 +16,16 @@ import dev.jdal.styling.Rule;
 import dev.jdal.styling.StyleCheck;
 import dev.jdal.styling.Stroke;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * The values of a rule's expressions for one entry of the legend: those of a made up feature that
- * has at most one property, the one the entries of a data driven rule differ in.
+ * The values of a rule's expressions for a feature. In a legend that is a made up one with at most
+ * one property, the one the entries of a data driven rule differ in.
  */
 final class Values {
 
@@ -35,6 +37,8 @@ final class Values {
   private final EvalContext context;
   private final Consumer<String> notes;
   private final String property;
+  /** Of the features of a map; null in a legend. */
+  private final Map<Expression, ExpressionEvaluator> compiled;
 
   private Values(
       EvalSettings settings,
@@ -47,6 +51,7 @@ final class Values {
     this.context = EvalContext.atScale(scale);
     this.notes = notes;
     this.property = property;
+    this.compiled = null;
     List<FieldDefn> fields = new ArrayList<>();
     if (property != null) {
       fields.add(
@@ -60,6 +65,29 @@ final class Values {
     this.feature = builder.build();
   }
 
+  private Values(
+      EvalSettings settings,
+      Feature feature,
+      EvalContext context,
+      Consumer<String> notes,
+      Map<Expression, ExpressionEvaluator> compiled) {
+    this.settings = settings;
+    this.feature = feature;
+    this.context = context;
+    this.notes = notes;
+    this.property = null;
+    this.compiled = compiled;
+  }
+
+  /** For the features of a map; ask it for the values {@link #of(Feature)} each. */
+  static Values drawing(EvalSettings settings, EvalContext context, Consumer<String> notes) {
+    return new Values(settings, null, context, notes, new IdentityHashMap<>());
+  }
+
+  Values of(Feature f) {
+    return new Values(settings, f, context, notes, compiled);
+  }
+
   /** For a symbol of no particular feature. */
   static Values constant(EvalSettings settings, Consumer<String> notes) {
     return new Values(settings, null, null, Double.NaN, notes);
@@ -67,6 +95,15 @@ final class Values {
 
   Object get(Expression e, Object fallback) {
     if (e == null) return fallback;
+    if (e instanceof Expression.Literal l) return l.value() == null ? fallback : l.value();
+    if (compiled != null) {
+      Object value =
+          compiled
+              .computeIfAbsent(
+                  e, x -> ExpressionEvaluator.compile(x, feature.type(), settings, notes))
+              .value(feature, context);
+      return value == null ? fallback : value;
+    }
     Set<String> unknown = new LinkedHashSet<>(e.properties());
     unknown.remove(property);
     if (!unknown.isEmpty() && !(e instanceof Expression.Concat)) {

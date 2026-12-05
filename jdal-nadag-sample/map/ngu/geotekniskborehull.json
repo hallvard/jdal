@@ -1,0 +1,40 @@
+{
+  "version": 8,
+  "name": "Geoteknisk borehull",
+  "sprite": "https://geo.ngu.no/kart/images/sprites/nadag/sprite",
+  "sources": {
+    "grunnundersokelser_utvidet": {
+      "tiles": [
+        "https://geo.ngu.no/api/features/grunnundersokelser_utvidet/tiles/WebMercatorQuad/{z}/{y}/{x}?f=mvt"
+      ],
+      "bounds": [
+        4.49917128,
+        57.95850981,
+        33.51631667,
+        80.82900278
+      ],
+      "scheme": "xyz",
+      "attribution": "&copy;<a href=\"https://www.ngu.no/\" class=\"link0\" target=\"_blank\"> NGU</a>",
+      "type": "vector"
+    }
+  },
+  "layers": [
+    {
+      "id": "geotekniskborehull_symbol_2",
+      "type": "symbol",
+      "metadata": {
+        "title": "Geoteknisk borehull"
+      },
+      "source": "grunnundersokelser_utvidet",
+      "source-layer": "geotekniskborehull",
+      "layout": {
+        "visibility": "visible",
+        "icon-allow-overlap": true,
+        "text-allow-overlap": true,
+        "icon-image": "borhull.png",
+        "icon-size": 1
+      },
+      "paint": {}
+    }
+  ]
+}

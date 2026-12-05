@@ -28,6 +28,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -55,6 +56,7 @@ final class Api {
   private final Dataset dataset;
   private final ServerOptions options;
   private final Areas areas;
+  private final Maps maps;
   private final Map<String, Collection> collections = new LinkedHashMap<>();
   private final Map<String, Optional<Envelope>> extents;
 
@@ -65,8 +67,10 @@ final class Api {
       Dataset dataset,
       ServerOptions options,
       Map<String, Optional<Envelope>> extents,
-      Areas areas) {
+      Areas areas,
+      Maps maps) {
     this.areas = areas;
+    this.maps = maps;
     this.extents = extents;
     this.dataset = dataset;
     this.options = options;
@@ -87,6 +91,17 @@ final class Api {
     if (collections.isEmpty()) throw new JdalException("No layer can be served");
     Links.resolve(dataset, options.links(), collections);
     describe(options.descriptions());
+    // read now, so that mistakes show at the start
+    options
+        .maps()
+        .styles()
+        .keySet()
+        .forEach(
+            id -> {
+              Collection c = collections.get(id);
+              if (c != null) maps.styles(c);
+              else Diagnostics.warn("The styles of " + id + " are left out: no such collection");
+            });
   }
 
   /** Gives the collections their titles and descriptions; what does not exist is left out. */
@@ -153,10 +168,15 @@ final class Api {
     boolean download = path.size() == 1 && path.getFirst().equals("download") && downloads();
     // a download has formats of its own
     String f = params.get("f");
-    if (!download && f != null && !f.equals("json") && !f.equals("geojson")) {
+    // features can also be drawn, and shown on a map
+    boolean picture = features && "svg".equals(f) && path.size() <= 4;
+    boolean page = features && "html".equals(f) && path.size() == 3;
+    if (!download && f != null && !f.equals("json") && !f.equals("geojson") && !picture && !page) {
       throw ApiException.badParameter("Unsupported format: " + f);
     }
-    if (!features && !download) allow(params, Set.of("f"));
+    boolean legend =
+        path.size() == 3 && path.getFirst().equals("collections") && path.get(2).equals("legend");
+    if (!features && !download && !legend) allow(params, Set.of("f"));
     if (download) return download(Download.of(params, collections, areas), base);
 
     if (path.isEmpty()) return landingPage(base);
@@ -182,7 +202,19 @@ final class Api {
               Schemas.collection(c, collectionUrl(c, base) + "/schema"),
               null);
         }
+        if (legend) return legend(c, params);
         if (path.get(2).equals("items")) {
+          if (picture) {
+            if (!c.hasGeometry()) {
+              throw ApiException.badParameter(c.id() + " has no geometry to draw");
+            }
+            // ids in the document must differ from those of others in the same page
+            String prefix = "m" + Integer.toHexString(Objects.hash(rawPath, rawQuery)) + "-";
+            return path.size() == 3
+                ? picture(c, params, prefix)
+                : picture(c, path.get(3), params, prefix);
+          }
+          if (page) return page(c, params, base);
           if (path.size() == 3) return items(c, params, rawQuery, base);
           if (path.size() == 4) return item(c, path.get(3), params, base);
         }
@@ -266,18 +298,20 @@ final class Api {
 
   private JsonObject describe(Collection c, String base) {
     String url = collectionUrl(c, base);
+    List<JsonValue> links =
+        new ArrayList<>(
+            List.of(
+                link(url, "self", Response.JSON),
+                link(url + "/items", "items", Response.GEOJSON),
+                link(url + "/queryables", QUERYABLES_REL, SCHEMA),
+                link(url + "/schema", SCHEMA_REL, SCHEMA)));
+    if (c.hasGeometry()) links.add(link(url + "/items?f=html", "items", Response.HTML));
     JsonObject.Builder o =
         JsonObject.builder()
             .put("id", c.id())
             .put("title", c.title())
             .put("itemType", "feature")
-            .put(
-                "links",
-                array(
-                    link(url, "self", Response.JSON),
-                    link(url + "/items", "items", Response.GEOJSON),
-                    link(url + "/queryables", QUERYABLES_REL, SCHEMA),
-                    link(url + "/schema", SCHEMA_REL, SCHEMA)))
+            .put("links", new JsonArray(links))
             .put("crs", Json.of(c.crsUris()));
     if (c.description().description() != null) o.put("description", c.description().description());
     if (c.storageCrs() != null) o.put("storageCrs", c.storageCrs().uri());
@@ -352,6 +386,13 @@ final class Api {
             path("collectionId"),
             path("featureId"),
             query("crs", Map.of("type", "string", "format", "uri"))));
+    paths.put(
+        "/collections/{collectionId}/legend",
+        operation(
+            "Legend of a collection's style (SVG)",
+            path("collectionId"),
+            query("style", Map.of("type", "string")),
+            query("scale-denominator", Map.of("type", "number"))));
     if (downloads()) paths.put("/download", downloadOperations());
     return (JsonObject)
         Json.of(
@@ -449,6 +490,10 @@ final class Api {
     parameters.add(query("bbox-crs", Map.of("type", "string", "format", "uri")));
     parameters.add(query("crs", Map.of("type", "string", "format", "uri")));
     parameters.add(query("datetime", Map.of("type", "string")));
+    if (c.hasGeometry()) {
+      parameters.add(
+          query("f", Map.of("type", "string", "enum", List.of("json", "html", "svg"))));
+    }
     for (FieldDefn field : c.queryables()) {
       parameters.add(query(field.name(), Map.of("type", Schemas.type(field))));
     }
@@ -483,12 +528,16 @@ final class Api {
 
   // ------------------------------------------------------------------ features
 
-  private Response items(
-      Collection c, Map<String, String> params, String rawQuery, String base) {
+  /**
+   * The features that the filtering parameters ask for.
+   *
+   * @param own the parameters of the resource, which are no filters
+   */
+  private Query filtered(Collection c, Map<String, String> params, Set<String> own) {
     Map<String, String> properties = new LinkedHashMap<>();
     Map<Links.Link, String> followed = new LinkedHashMap<>();
     for (var p : params.entrySet()) {
-      if (ITEMS_PARAMETERS.contains(p.getKey())) continue;
+      if (own.contains(p.getKey())) continue;
       Optional<Links.Link> link = c.linkParameter(p.getKey());
       if (link.isPresent()) {
         followed.put(link.get(), p.getValue());
@@ -499,10 +548,6 @@ final class Api {
       }
       properties.put(p.getKey(), p.getValue());
     }
-    int limit = (int) Math.min(integer(params, "limit", DEFAULT_LIMIT, 1), MAX_LIMIT);
-    long offset = integer(params, "offset", 0, 0);
-    Crs crs = crs(c, params, "crs");
-    Crs bboxCrs = crs(c, params, "bbox-crs");
     Query query = Query.ALL;
     String where = PropertyFilter.where(c.layer().type(), properties);
     if (where != null) query = query.withWhere(where);
@@ -511,14 +556,24 @@ final class Api {
       Predicate<Feature> p = Datetime.filter(datetime, c.layer().type());
       if (p != null) query = query.withFilter(p);
     }
-    String bbox = params.get("bbox");
-    if (bbox != null) query = bbox(c, query, bbox, bboxCrs);
     // texts must match exactly; the attribute filter above is for sources that preselect with it
     query = query.withValues(PropertyFilter.texts(c.layer().type(), properties));
     for (var link : followed.entrySet()) {
       String id = c.layer().idField().orElseThrow();
       query = query.withAnyOf(Map.of(id, link.getKey().related(link.getValue())));
     }
+    return query;
+  }
+
+  private Response items(
+      Collection c, Map<String, String> params, String rawQuery, String base) {
+    int limit = (int) Math.min(integer(params, "limit", DEFAULT_LIMIT, 1), MAX_LIMIT);
+    long offset = integer(params, "offset", 0, 0);
+    Crs crs = crs(c, params, "crs");
+    Crs bboxCrs = crs(c, params, "bbox-crs");
+    Query query = filtered(c, params, ITEMS_PARAMETERS);
+    String bbox = params.get("bbox");
+    if (bbox != null) query = bbox(c, query, bbox, bboxCrs);
 
     // one feature more than asked for tells whether there is a next page
     List<Feature> page;
@@ -552,6 +607,134 @@ final class Api {
             .put("numberReturned", page.size())
             .build(),
         crs.uri());
+  }
+
+  private static final Set<String> PICTURE_PARAMETERS =
+      Set.of("f", "limit", "bbox", "bbox-crs", "datetime", "width", "style");
+
+  /** The features within a box, drawn. */
+  private Response picture(Collection c, Map<String, String> params, String prefix) {
+    // there are no pages of a picture, and it is always in Web Mercator
+    for (String refused : List.of("offset", "crs")) {
+      if (params.containsKey(refused)) {
+        throw ApiException.badParameter(refused + " cannot be used with f=svg");
+      }
+    }
+    int limit = (int) Math.min(integer(params, "limit", MAX_LIMIT, 1), MAX_LIMIT);
+    int width = width(params, Maps.DEFAULT_WIDTH);
+    Query query = filtered(c, params, PICTURE_PARAMETERS);
+    Maps.View view = view(c, params, width);
+    if (params.containsKey("bbox")) {
+      Envelope reach = view.reach();
+      query =
+          restrict(
+              c, query, Maps.MERCATOR_CRS, reach.minX(), reach.minY(), reach.maxX(), reach.maxY());
+    }
+    return Response.text(
+        Response.SVG, maps.draw(c, query, view, limit, params.get("style"), prefix));
+  }
+
+  /** One feature, drawn. */
+  private Response picture(
+      Collection c, String id, Map<String, String> params, String prefix) {
+    allow(params, Set.of("f", "bbox", "bbox-crs", "width", "style"));
+    Feature feature = find(c, id).orElseThrow(() -> ApiException.notFound("No feature " + id));
+    int width = width(params, Maps.ITEM_WIDTH);
+    Maps.View view =
+        params.containsKey("bbox") ? view(c, params, width) : Maps.around(c, feature, width);
+    return Response.text(
+        Response.SVG, maps.draw(c, feature, view, params.get("style"), prefix));
+  }
+
+  private static int width(Map<String, String> params, int fallback) {
+    long width = integer(params, "width", fallback, 1);
+    if (width > Maps.MAX_SIZE) {
+      throw ApiException.badParameter("The width can be at most " + Maps.MAX_SIZE);
+    }
+    return (int) width;
+  }
+
+  /** What bbox says is to be seen; without it, where the data is. */
+  private static Maps.View view(Collection c, Map<String, String> params, int width) {
+    String text = params.get("bbox");
+    Envelope box;
+    SpatialReference srs;
+    if (text != null) {
+      Crs crs = crs(c, params, "bbox-crs");
+      double[] v = box(text, crs);
+      if (v[0] >= v[2]) {
+        throw ApiException.badParameter("A picture cannot cross the antimeridian: " + text);
+      }
+      box = new Envelope(v[0], v[1], v[2], v[3]);
+      srs = crs.srs();
+    } else {
+      box =
+          c.extent()
+              .filter(e -> !e.isEmpty())
+              .orElse(new Envelope(-180, -85, 180, 85));
+      // a single point has no size
+      double pad = box.width() == 0 || box.height() == 0 ? 0.001 : 0;
+      box =
+          new Envelope(
+              box.minX() - pad, box.minY() - pad, box.maxX() + pad, box.maxY() + pad);
+      srs = SpatialReference.WGS84;
+    }
+    return Maps.View.of(Maps.mercator(box, srs), width);
+  }
+
+  private Response legend(Collection c, Map<String, String> params) {
+    allow(params, Set.of("style", "scale-denominator"));
+    double scale = Double.NaN;
+    String text = params.get("scale-denominator");
+    if (text != null) {
+      try {
+        scale = Double.parseDouble(text);
+      } catch (NumberFormatException e) {
+        throw ApiException.badParameter("scale-denominator must be a number: " + text);
+      }
+    }
+    return Response.text(Response.SVG, maps.legend(c, params.get("style"), scale));
+  }
+
+  /** The map page of a collection. Its filters apply to what the page shows. */
+  private Response page(Collection c, Map<String, String> params, String base) {
+    if (!c.hasGeometry()) throw ApiException.badParameter(c.id() + " has no geometry to show");
+    Set<String> own = Set.of("f", "limit", "offset", "bbox", "bbox-crs", "crs", "width", "style");
+    // refuses what is no filter now, not in the page
+    filtered(c, params, own);
+    List<List<String>> filters = new ArrayList<>();
+    params.forEach(
+        (name, value) -> {
+          if (!own.contains(name)) filters.add(List.of(name, value));
+        });
+    String url = collectionUrl(c, base);
+    List<String> styles = new ArrayList<>(maps.styles(c).keySet());
+    String style = params.get("style");
+    if (style != null && styles.remove(style)) styles.addFirst(style);
+    Map<String, Object> config = new LinkedHashMap<>();
+    config.put("items", url + "/items");
+    config.put("legend", url + "/legend");
+    config.put("filters", filters);
+    config.put("background", maps.options().background());
+    config.put("attribution", maps.options().attribution());
+    Envelope box = null;
+    if (params.containsKey("bbox")) {
+      double[] v = box(params.get("bbox"), crs(c, params, "bbox-crs"));
+      Crs crs = crs(c, params, "bbox-crs");
+      try {
+        box =
+            Collection.project(
+                new Envelope(v[0], v[1], v[2], v[3]), crs.srs(), SpatialReference.WGS84);
+      } catch (TransformException | IllegalArgumentException e) {
+        throw ApiException.badParameter("bbox cannot be shown: " + params.get("bbox"));
+      }
+    } else {
+      box = c.extent().filter(e -> !e.isEmpty()).orElse(null);
+    }
+    config.put(
+        "bbox",
+        box == null ? null : List.of(box.minX(), box.minY(), box.maxX(), box.maxY()));
+    return Response.text(Response.HTML, MapPage.page(base, c.title(), config, styles));
   }
 
   private Response item(Collection c, String id, Map<String, String> params, String base) {
@@ -654,6 +837,25 @@ final class Api {
   }
 
   private static Query bbox(Collection c, Query query, String text, Crs crs) {
+    double[] v = box(text, crs);
+    try {
+      return restrict(c, query, crs, v[0], v[1], v[2], v[3]);
+    } catch (ApiException e) {
+      throw ApiException.badParameter("bbox cannot be transformed: " + text);
+    }
+  }
+
+  private static Query restrict(
+      Collection c, Query query, Crs crs, double minX, double minY, double maxX, double maxY) {
+    try {
+      return c.restrict(query, crs.srs(), minX, minY, maxX, maxY);
+    } catch (TransformException e) {
+      throw ApiException.badParameter("The box cannot be transformed");
+    }
+  }
+
+  /** The minimum and maximum x and y of a bbox parameter. */
+  private static double[] box(String text, Crs crs) {
     String[] parts = text.split(",", -1);
     if (parts.length != 4 && parts.length != 6) {
       throw ApiException.badParameter("bbox needs 4 or 6 numbers: " + text);
@@ -682,11 +884,7 @@ final class Api {
     if (minX > maxX && !crs.srs().isGeographic()) {
       throw ApiException.badParameter("bbox has its minimum above its maximum: " + text);
     }
-    try {
-      return c.restrict(query, crs.srs(), minX, minY, maxX, maxY);
-    } catch (TransformException e) {
-      throw ApiException.badParameter("bbox cannot be transformed: " + text);
-    }
+    return new double[] {minX, minY, maxX, maxY};
   }
 
   // ------------------------------------------------------------------ helpers

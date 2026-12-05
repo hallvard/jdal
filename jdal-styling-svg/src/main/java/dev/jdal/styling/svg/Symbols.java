@@ -8,8 +8,10 @@ import dev.jdal.vsi.Vsi;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /** Strokes, fills and point symbols as SVG. */
@@ -18,12 +20,21 @@ final class Symbols {
   private final Svg svg;
   private final double scale;
   private final Consumer<String> notes;
-  private int patterns;
+  /** The ids of the patterns written, by what they look like. */
+  private final Map<String, String> patterns = new HashMap<>();
+
+  private String prefix = "";
 
   Symbols(Svg svg, double scale, Consumer<String> notes) {
     this.svg = svg;
     this.scale = scale;
     this.notes = notes;
+  }
+
+  /** What the ids of definitions start with, to tell documents in the same page apart. */
+  Symbols prefixed(String value) {
+    prefix = value;
+    return this;
   }
 
   double pixels(double value, Unit unit) {
@@ -86,8 +97,12 @@ final class Symbols {
   }
 
   private String pattern(Graphic g, Values v, Unit unit) {
-    String id = "p" + ++patterns;
     double size = pixels(v.number(g.size(), 8), unit);
+    String look = size + drawn(g, v, unit);
+    String known = patterns.get(look);
+    if (known != null) return known;
+    String id = prefix + "p" + (patterns.size() + 1);
+    patterns.put(look, id);
     svg.start("defs");
     svg.start(
         "pattern", "id", id, "patternUnits", "userSpaceOnUse", "width", size, "height", size);
@@ -95,6 +110,13 @@ final class Symbols {
     svg.end();
     svg.end();
     return id;
+  }
+
+  /** The graphic at the origin, as it would be written. */
+  String drawn(Graphic g, Values v, Unit unit) {
+    Svg alone = new Svg();
+    new Symbols(alone, scale, notes).graphic(g, v, unit, 0, 0);
+    return alone.toString();
   }
 
   /** The graphic with its neighbours, whose lines cross into the corners of the tile. */

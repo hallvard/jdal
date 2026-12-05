@@ -32,8 +32,11 @@ import java.util.Set;
  *
  * Only {@code sources} is required. The other members are {@code title}, {@code baseUrl}, {@code
  * crs}, {@code downloadLimit}, {@code connections}, {@code concurrentDownloads}, {@code areaSimplification}, {@code
- * areas} ({@link AreaDefinition}) and {@code collections}, as in {@link ServerOptions}. What is about a collection is given under its id: a
- * title and description, descriptions of its properties ({@link CollectionDescription}), and its
+ * areas} ({@link AreaDefinition}), {@code background} and {@code collections}, as in {@link
+ * ServerOptions}. {@code background} is that of the HTML view ({@link MapOptions}): {@code {"url":
+ * "https://host/{z}/{x}/{y}.png", "attribution": "..."}}, or {@code false} for none. What is about a
+ * collection is given under its id: its styles as files by name, the default first ({@code "styles":
+ * {"nadag": "boreholes.sld"}}), a title and description, descriptions of its properties ({@link CollectionDescription}), and its
  * links to other collections ({@link LinkDefinition}):
  *
  * <pre>
@@ -70,6 +73,7 @@ public record ApiConfig(Sources sources, ServerOptions options) {
           "concurrentDownloads",
           "areaSimplification",
           "areas",
+          "background",
           "collections");
 
   /**
@@ -140,12 +144,27 @@ public record ApiConfig(Sources sources, ServerOptions options) {
             options.withConcurrentDownloads(
                 (int) number(o, "concurrentDownloads", Integer.MAX_VALUE));
       }
-      if (o.has("collections")) options = collections(o.get("collections"), options);
+      if (o.has("background")) options = background(o.get("background"), options);
+      if (o.has("collections")) options = collections(o.get("collections"), options, directory);
       if (o.has("areas")) options = options.withAreas(areas(o.get("areas"), directory));
     } catch (IllegalArgumentException e) {
       throw error(e.getMessage());
     }
     return new ApiConfig(Sources.parse(o.get("sources"), directory), options);
+  }
+
+  private static ServerOptions background(JsonValue value, ServerOptions options) {
+    if (value instanceof JsonBoolean b && !b.value()) {
+      return options.withMaps(options.maps().withBackground(null, null));
+    }
+    JsonObject o = object(value, "background");
+    known(o, "background", "url", "attribution");
+    return options.withMaps(
+        options
+            .maps()
+            .withBackground(
+                text(o.get("url"), "background.url"),
+                optional(o, "attribution", "background")));
   }
 
   /** The kinds of areas that downloads can name. */
@@ -189,7 +208,9 @@ public record ApiConfig(Sources sources, ServerOptions options) {
   }
 
   /** What the configuration says of each collection: words, and links to other collections. */
-  private static ServerOptions collections(JsonValue value, ServerOptions options) {
+  private static ServerOptions collections(
+      JsonValue value, ServerOptions options, String directory) {
+    var styles = new LinkedHashMap<String, Map<String, String>>();
     var links = new LinkedHashMap<String, Map<String, LinkDefinition>>();
     var descriptions = new LinkedHashMap<String, CollectionDescription>();
     object(value, "collections")
@@ -198,7 +219,20 @@ public record ApiConfig(Sources sources, ServerOptions options) {
             (collection, all) -> {
               String where = "collection " + collection;
               JsonObject o = object(all, where);
-              known(o, where, "title", "description", "properties", "links");
+              known(o, where, "title", "description", "properties", "links", "styles");
+              if (o.has("styles")) {
+                var own = new LinkedHashMap<String, String>();
+                object(o.get("styles"), where + ", styles")
+                    .members()
+                    .forEach(
+                        (name, file) ->
+                            own.put(
+                                name,
+                                beside(
+                                    text(file, "style " + name + " of " + collection),
+                                    directory)));
+                styles.put(collection, own);
+              }
               var properties = new LinkedHashMap<String, CollectionDescription.Property>();
               if (o.has("properties")) {
                 object(o.get("properties"), where + ", properties")
@@ -242,7 +276,17 @@ public record ApiConfig(Sources sources, ServerOptions options) {
                   new CollectionDescription(
                       optional(o, "title", where), optional(o, "description", where), properties));
             });
-    return options.withLinks(links).withDescriptions(descriptions);
+    return options
+        .withLinks(links)
+        .withDescriptions(descriptions)
+        .withMaps(options.maps().withStyles(styles));
+  }
+
+  /** A relative file name starts from the configuration's directory. */
+  private static String beside(String file, String directory) {
+    return directory == null || file.startsWith("/") || file.contains("://")
+        ? file
+        : directory + file;
   }
 
   private static String optional(JsonObject o, String name, String where) {

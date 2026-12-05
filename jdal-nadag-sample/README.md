@@ -54,7 +54,16 @@ and `**` everything below what is chosen:
 The data are large: a single sounding can have a thousand rows. The sample sets no download limit,
 and about 1 km by 1 km in Trondheim, with the data of the methods, was over 100,000 features.
 
-## Map page
+## Map views
+
+    map/serve.sh -p 8089      # then http://127.0.0.1:8089/collections/geotekniskborehull/items?f=html
+
+The server's own map view of `geotekniskborehull` and `geotekniskunders` with NGU's look
+(`map/ngu/`, investigation areas only at zoom 11 to 15) or `map/nadag-example.sld` (made up), a
+plain style on the rest, and Kartverket's background. The script writes
+`nadag-map.json` (not kept in git): `nadag.json` is generated, so styles are not added to it.
+
+## MapLibre page
 
 `map/` is a small MapLibre page on the data of this service, to try styles: the styles that NGU's
 own API publishes, and an example SLD converted by jdal (`map/nadag-example.sld`, made up). With

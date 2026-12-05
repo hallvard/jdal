@@ -1,0 +1,17 @@
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; font: 14px sans-serif; }
+header { display: flex; gap: 1em; align-items: center; padding: 6px 10px; }
+h1 { font-size: 16px; margin: 0; }
+#status { flex: 1; color: #555; }
+#map { flex: 1; }
+aside { position: absolute; right: 10px; bottom: 24px; z-index: 1000; max-height: 50%; max-width: 40%;
+  overflow: auto; background: rgba(255, 255, 255, .92); border-radius: 4px; box-shadow: 0 1px 4px #0004; }
+aside img { display: block; }
+aside img:not([src]) { display: none; }
+aside:has(img:not([src])) { display: none; }
+/* only what is drawn takes the pointer, the rest is the map's */
+.leaflet-overlay-pane [data-id] { pointer-events: visiblePainted; cursor: pointer; }
+.leaflet-popup-content { max-height: 300px; overflow: auto; }
+.leaflet-popup-content table { width: 100%; }
+.leaflet-popup-content td { word-break: break-word; vertical-align: top; }
+.leaflet-popup-content th { text-align: left; vertical-align: top; padding-right: 8px; }

@@ -18,5 +18,11 @@
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-vsi</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-utils</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-ops</artifactId></dependency>
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling-svg</artifactId></dependency>
+    <!-- style formats, found with ServiceLoader -->
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling-sld</artifactId></dependency>
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling-maplibre</artifactId></dependency>
+    <!-- the map library of the HTML view, served by the API (see CONSTRAINTS.md) -->
+    <dependency><groupId>org.webjars.npm</groupId><artifactId>leaflet</artifactId><scope>runtime</scope></dependency>
   </dependencies>
 </project>

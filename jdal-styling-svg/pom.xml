@@ -5,7 +5,7 @@
   <parent><groupId>dev.jdal</groupId><artifactId>jdal-parent</artifactId><version>0.1.0-SNAPSHOT</version></parent>
   <artifactId>jdal-styling-svg</artifactId>
   <name>jdal-styling-svg</name>
-  <description>Legends for style sheets, as SVG</description>
+  <description>Legends and maps drawn from style sheets, as SVG</description>
   <dependencies>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-testkit</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling</artifactId></dependency>

@@ -240,9 +240,13 @@ Not yet in place: schema validation (there is no SLD writer yet) and any real SL
 
 ## 10. Server and CLI
 
-- Server: configuration lists style files per collection. Resources follow the draft OGC API -
-  Styles (`/styles`, `/styles/{id}`, styles per collection), with the encoding chosen by media type,
-  plus a legend as SVG. Both `jdal serve` and the Jakarta REST adapter.
+- Server (done): the configuration lists style files per collection, by name. `items?f=svg` draws
+  the features of a box in Web Mercator, `items/{id}?f=svg` one of them,
+  `collections/{id}/legend` gives the legend, and `items?f=html` is a Leaflet map with the SVG
+  over a background, asked for again after each zoom and when the view leaves what was asked for.
+  Both `jdal serve` and the Jakarta REST adapter, through `FeatureApi`.
+- Server, not done: resources of the draft OGC API - Styles (`/styles`), OGC API - Maps (`/map`,
+  which the same drawing could serve), several collections in one map, `Accept` negotiation.
 - CLI: `jdal style` converts a style and writes its legend, printing the loss report. (done)
 - Large layers in a MapLibre client need vector tiles, which jdal does not have.
 
@@ -252,7 +256,7 @@ Not yet in place: schema validation (there is no SLD writer yet) and any real SL
 2. The public expression tree and styling nodes; the `jdal-styling` model. (done)
 3. SLD reading, MapLibre writing, simple SVG legends. (done)
 4. MapLibre reading (done), SLD writing.
-5. The CLI command (`jdal style`, done); style and legend resources in the server.
+5. The CLI command (`jdal style`) and the server's pictures, legend and map view. (done)
 6. QGIS, MapServer and ArcGIS readers, in the order our styles call for.
 7. Feature styles, when a driver needs them.
 
@@ -267,14 +271,19 @@ Each new module goes in the root `pom.xml`, the README module list and the statu
 4. Does any client need PNG legends?
 5. Are there external symbols, fonts or sprite sheets that styles depend on, and where are they?
 
-## 13. Future: a map pane with SVG features
+## 13. The map view with SVG features (built)
 
-Noted for later, not designed.
+`jdal-styling-svg`'s `MapImage` draws features with a style: one pass per layer style, feature by
+feature as SLD does or symbolizer by symbolizer as MapLibre does (`LayerStyle.Order`), groups with
+`data-id`, point symbols and patterns defined once and referred to, labels on top
+without collision handling, and not line offsets.
 
-The server serves a map pane built from a template. The pane then asynchronously requests SVG
-elements for the features of a feature request, and draws them on top.
+Scale limits are judged by the scale of the projection (Web Mercator), as GeoServer does, so the
+zoom limits of a MapLibre style are exactly those of the web map. Sizes in ground units use the
+ground scale at the middle of the picture. `jdal style --latitude`, which turns SLD scales into
+zoom levels, takes ground scales instead: the two differ by the cosine of the latitude, which is to
+be settled against our own styles. Where no rule applies, nothing is read.
 
-It would build on the style model and on `jdal-styling-svg`, extended from legend samples to
-features. To be decided then: what the template holds (background map, size, CRS), how geometry
-maps to pane coordinates, how labels are placed, how many features one request may draw, and
-whether elements carry feature ids for interaction.
+The page (`items?f=html`) is a fixed template with Leaflet, served by the API from its WebJar. A
+configurable template, and several collections, are not designed. A picture holds at most 10000
+features. Nothing is cached, and nothing is clipped to the box: a large geometry is written whole.

@@ -24,7 +24,10 @@ public final class ApiResponse implements AutoCloseable {
     this.response = response;
     headers.put("Content-Type", response.contentType());
     if (response.crs() != null) headers.put("Content-Crs", "<" + response.crs() + ">");
-    if (response.file() == null) {
+    if (response.bytes() != null) {
+      bytes = response.bytes();
+      length = bytes.length;
+    } else if (response.file() == null) {
       bytes = Json.write(response.body()).getBytes(StandardCharsets.UTF_8);
       length = bytes.length;
     } else {

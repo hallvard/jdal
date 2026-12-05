@@ -202,6 +202,38 @@ Stand-alone from Java: `FeatureServer.start(() -> Jdal.open(url), ServerOptions.
 `jdal-server-oapif` (`withConnections`, `withConcurrentDownloads`); with `start(dataset, ...)` the
 one dataset is yours and requests take turns reading it.
 
+#### Maps: pictures, legends and the HTML view
+
+```
+http://127.0.0.1:8080/collections/roads/items?f=html                # zoomable map in the browser
+http://127.0.0.1:8080/collections/roads/items?f=svg&bbox=10,59,11,60&width=1200
+http://127.0.0.1:8080/collections/roads/items/17?f=svg              # one feature
+http://127.0.0.1:8080/collections/roads/legend                      # SVG
+```
+
+- `f=svg` draws the features in Web Mercator. It takes `bbox`, `bbox-crs`, `datetime` and field
+  filters as `items` does, `width` in pixels (default 800, at most 4096; the height follows the
+  box), `style`, and `limit` (default and most 10000). There are no pages: `data-truncated="true"`
+  on the `<svg>` says that not everything is drawn. Each feature's group has `data-id`.
+- `f=html` is a Leaflet map with those pictures over a background, a legend, and a click for
+  properties. `bbox` sets where it starts; field filters apply to what it shows. Ask for it with
+  `f=html`: a browser's `Accept` header does not select it.
+- Styles come from a configuration file (below); without one a plain style is used. Relative paths
+  start from the file's directory:
+
+```json
+{"sources": [{"location": "roads.gpkg"}],
+ "collections": {"roads": {"styles": {"standard": "roads.sld", "night": "roads-night.json"}}},
+ "background": {"url": "https://host/{z}/{x}/{y}.png", "attribution": "© whoever"}}
+```
+
+The first style is the default; SLD and MapLibre files both work, and their layer name must be the
+collection's (unless the style has only one layer). Scale limits (SLD) and `minzoom`/`maxzoom`
+(MapLibre, one less than the map's zoom) hide features in pictures; scales are those of Web
+Mercator, as in GeoServer. The background is OpenStreetMap unless
+configured (mind its tile usage policy), and `"background": false` leaves it out. Labels may
+overlap, and line offsets are not drawn.
+
 ### Layers from several sources: a configuration file
 
 `jdal serve --config api.json` serves one API with layers from several sources:
@@ -227,7 +259,7 @@ one dataset is yours and requests take turns reading it.
   `.env`), so the file holds no passwords. A setting that is not set is an error.
 - Relative file names start from the configuration file's directory.
 - Two layers with the same name are an error: rename one with a mapping.
-- Besides `sources`: `title`, `crs`, `baseUrl`, `downloadLimit`, `connections`,
+- Besides `sources`: `background` (maps, above), `title`, `crs`, `baseUrl`, `downloadLimit`, `connections`,
   `concurrentDownloads`, `areaSimplification`, `areas` (above) and `collections` (below). `--title`, `--crs`, `--base-url`, `--download-limit`, `--area-simplification` and `--connections`
   win over the file; `--port`, `--host` and `--cors` are only on the command line. `SRC`, `--oo`,
   `--mapping` and `--a_srs` cannot be combined with `--config`.

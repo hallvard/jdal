@@ -89,6 +89,16 @@ public final class FeatureApi implements AutoCloseable {
           Response.error(405, "MethodNotAllowed", "Allowed: " + allowed),
           Map.of("Allow", allowed));
     }
+    // the files of the HTML view need no data
+    if (path.startsWith("/assets/")) {
+      String name = path.substring("/assets/".length());
+      Response asset = MapPage.asset(name);
+      // our own files may change with the next version, at the same address
+      String keep = name.startsWith("leaflet/") ? "max-age=86400" : "no-cache";
+      return asset != null
+          ? new ApiResponse(asset, Map.of("Cache-Control", keep))
+          : new ApiResponse(Response.error(404, "NotFound", "No such resource"), Map.of());
+    }
     Response r;
     // a download keeps a dataset for long: leave some for other requests
     boolean limited = download && options.downloadLimit() != 0;

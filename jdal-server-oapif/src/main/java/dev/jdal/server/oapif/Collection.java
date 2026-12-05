@@ -238,7 +238,7 @@ final class Collection {
   }
 
   /** The envelope of a box after transformation, following its edges as they bend. */
-  private static Envelope project(Envelope box, SpatialReference from, SpatialReference to) {
+  static Envelope project(Envelope box, SpatialReference from, SpatialReference to) {
     CoordinateTransformation t = CoordinateTransformation.between(from, to);
     int steps = 32;
     Envelope result = Envelope.EMPTY;

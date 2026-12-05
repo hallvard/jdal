@@ -107,22 +107,26 @@ final class MapLibreReader {
       }
       String data = layer.path("source-layer").asString(layer.path("source").asString(null));
       if (!Objects.equals(data, current) && !rules.isEmpty()) {
-        layers.add(new LayerStyle(current, null, LayerStyle.Matching.ALL, rules));
+        layers.add(layerStyle(current, rules));
         rules = new ArrayList<>();
       }
       current = data;
       for (Rule rule : rules(layer, id, type)) merge(rules, rule);
     }
     where = "";
-    if (!rules.isEmpty()) {
-      layers.add(new LayerStyle(current, null, LayerStyle.Matching.ALL, rules));
-    }
+    if (!rules.isEmpty()) layers.add(layerStyle(current, rules));
     if (!backdrops.isEmpty()) {
       note("background layers left out: " + String.join(", ", backdrops));
     }
     return new Converted<>(
         new StyleSheet(style.path("name").asString(null), null, SETTINGS, layers),
         new ArrayList<>(notes));
+  }
+
+  /** MapLibre draws one of its layers for all features before the next. */
+  private static LayerStyle layerStyle(String name, List<Rule> rules) {
+    return new LayerStyle(
+        name, null, LayerStyle.Matching.ALL, rules, LayerStyle.Order.BY_SYMBOLIZER);
   }
 
   private static void merge(List<Rule> rules, Rule rule) {
