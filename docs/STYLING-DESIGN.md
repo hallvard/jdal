@@ -196,7 +196,8 @@ map.on('style.load', () => addStyleImages(map, map.getStyle()));
 ```
 
 A tool that does not know this convention shows these symbols as missing; for that a sprite sheet
-would be needed, which takes a PNG renderer. The script has not been tried in a browser. MapLibre
+would be needed, which takes a PNG renderer. The script has been tried in headless Chrome with
+MapLibre GL JS 5.7.0 on NADAG data (`jdal-nadag-sample/map`), at pixel ratio 1. MapLibre
 asks for pattern sides that are powers of two for seamless tiling.
 
 ## 8. SVG legends

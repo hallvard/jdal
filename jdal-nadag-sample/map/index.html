@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NADAG styles on jdal's data</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.7.0/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.7.0/dist/maplibre-gl.js"></script>
+<style>
+  html, body, #map { margin: 0; height: 100%; font: 13px sans-serif; }
+  #panel { position: absolute; top: 8px; left: 8px; z-index: 1; background: #fff; padding: 8px;
+           border-radius: 4px; box-shadow: 0 1px 4px #0006; max-width: 340px; }
+  #status { margin-top: 6px; white-space: pre-line; }
+  #legend { display: block; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <select id="style"></select>
+  <img id="legend" alt="">
+  <div id="status"></div>
+</div>
+<div id="map"></div>
+<script type="module">
+import { addStyleImages } from './generated/jdal-images.js';
+
+const params = new URLSearchParams(location.search);
+const API = params.get('api') ?? 'http://127.0.0.1:8089';
+const NGU = 'https://geo.ngu.no/api/features/grunnundersokelser_utvidet';
+const MIN_ZOOM = 12; // further out the data are too many to fetch as GeoJSON
+const LIMIT = 10000;
+const choices = {
+  jdal: 'jdal: example SLD, converted',
+  grunnundersokelser_utvidet_kart: 'NGU: all data',
+  geotekniskborehull: 'NGU: geoteknisk borehull',
+  geotekniskunders: 'NGU: geoteknisk undersøkelse',
+};
+
+const select = document.getElementById('style');
+const status = document.getElementById('status');
+for (const [id, title] of Object.entries(choices)) select.add(new Option(title, id));
+select.value = params.get('style') ?? 'jdal';
+
+const errors = new Set();
+const counts = new Map();
+function report() {
+  const lines = [...counts].map(([c, n]) => `${c}: ${n}`);
+  if (map.getZoom() < MIN_ZOOM) lines.push(`zoom in to ${MIN_ZOOM} for data`);
+  status.textContent = [...lines, ...errors].join('\n');
+}
+
+const basemap = {
+  type: 'raster',
+  tiles: ['https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png'],
+  tileSize: 256,
+  attribution: '© Kartverket, © NGU',
+};
+const empty = { type: 'FeatureCollection', features: [] };
+
+/** The style with its data taken from the local server instead of where it says. */
+async function load(id) {
+  const ours = id === 'jdal';
+  const url = ours ? 'generated/nadag-jdal.json' : `${NGU}/styles/${id}?f=mbs`;
+  const style = await (await fetch(url)).json();
+  const sources = { basemap };
+  const layers = [{ id: 'basemap', type: 'raster', source: 'basemap' }];
+  for (const layer of style.layers) {
+    if (layer.type === 'raster') continue;
+    // NGU's styles name layers of vector tiles; jdal's have a source for each layer
+    const collection = layer['source-layer'] ?? layer.source;
+    delete layer['source-layer'];
+    layer.source = collection;
+    sources[collection] = { type: 'geojson', data: empty };
+    layers.push(layer);
+  }
+  const result = { ...style, sources, layers };
+  delete result.center;
+  delete result.zoom;
+  delete result.glyphs;
+  if (style.sprite) result.sprite = new URL('generated/sprite', location.href).href;
+  return result;
+}
+
+let wanted = 0;
+async function refresh() {
+  const turn = ++wanted;
+  const collections = Object.keys(map.getStyle()?.sources ?? {}).filter((s) => s !== 'basemap');
+  const b = map.getBounds();
+  const bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((v) => v.toFixed(6));
+  counts.clear();
+  for (const collection of collections) {
+    let data = empty;
+    if (map.getZoom() >= MIN_ZOOM) {
+      const response = await fetch(`${API}/collections/${collection}/items?bbox=${bbox}&limit=${LIMIT}`);
+      if (!response.ok) {
+        errors.add(`${collection}: HTTP ${response.status}`);
+        continue;
+      }
+      data = await response.json();
+      const all = data.numberMatched ?? data.features.length;
+      counts.set(collection, all > data.features.length ? `${data.features.length} of ${all}` : all);
+    }
+    if (turn !== wanted) return; // the map has moved on
+    map.getSource(collection)?.setData(data);
+  }
+  report();
+}
+
+const center = (params.get('center') ?? '10.40,63.425').split(',').map(Number);
+const map = new maplibregl.Map({
+  container: 'map',
+  style: { version: 8, sources: {}, layers: [] },
+  center,
+  zoom: Number(params.get('zoom') ?? 15),
+});
+
+async function show(id) {
+  errors.clear();
+  const legend = document.getElementById('legend');
+  legend.src = id === 'jdal' ? 'generated/legend.svg' : '';
+  legend.hidden = id !== 'jdal';
+  map.once('style.load', async () => {
+    try {
+      await addStyleImages(map, map.getStyle());
+      await refresh();
+    } catch (error) {
+      errors.add(error.message);
+      report();
+    }
+  });
+  map.setStyle(await load(id), { diff: false });
+}
+
+map.on('error', (e) => { errors.add(e.error?.message ?? String(e)); report(); });
+map.on('moveend', () => refresh().catch((error) => { errors.add(error.message); report(); }));
+map.on('click', (e) => {
+  const found = map.queryRenderedFeatures(e.point).filter((f) => f.source !== 'basemap');
+  if (!found.length) return;
+  const text = JSON.stringify(found[0].properties, null, 1);
+  const pre = document.createElement('pre');
+  pre.textContent = `${found[0].source}\n${text.slice(0, 900)}`;
+  new maplibregl.Popup().setLngLat(e.lngLat).setDOMContent(pre).addTo(map);
+});
+select.addEventListener('change', () => show(select.value));
+map.once('load', () => show(select.value));
+</script>
+</body>
+</html>

@@ -54,6 +54,20 @@ and `**` everything below what is chosen:
 The data are large: a single sounding can have a thousand rows. The sample sets no download limit,
 and about 1 km by 1 km in Trondheim, with the data of the methods, was over 100,000 features.
 
+## Map page
+
+`map/` is a small MapLibre page on the data of this service, to try styles: the styles that NGU's
+own API publishes, and an example SLD converted by jdal (`map/nadag-example.sld`, made up). With
+jdal packaged and the server above running with `--cors` on port 8089:
+
+    ../bin/jdal serve --config nadag.json -p 8089 --cors      # in one terminal
+    map/run.sh                                                # in another; http://127.0.0.1:8090/
+
+The page takes `?style=`, `zoom=`, `center=lon,lat` and `api=`. It fetches GeoJSON for the view from
+zoom 12, where NGU's page uses vector tiles. `run.sh` copies NGU's sprite and converts the SLD into
+`map/generated/` (not kept in git). MapLibre is loaded from unpkg.com, the background from
+Kartverket and the styles from NGU, so it needs the network.
+
 ## Generate the configuration
 
 The generator is `jdal-config-generator` in `geoforge-dsl`, expected next to this repository (pull
@@ -76,6 +90,7 @@ but the configuration leaves out is printed as `NOTE:` lines. A test of the gene
 | File | Content |
 |---|---|
 | `nadag.json` | The configuration of the service, generated |
+| `map/` | A map page to try styles on the data |
 | `MODEL.md` | The rules that the translation follows, and the tags the model uses |
 | `Boundaries.java` | Writes `grenser.gpkg`, the boundaries of kommuner and fylker |
 | `indexes.sql` | Spatial indexes the database should have |
