@@ -28,6 +28,10 @@
     <module>jdal-driver-wfs</module>
     <module>jdal-expr</module>
     <module>jdal-sql</module>
+    <module>jdal-styling</module>
+    <module>jdal-styling-sld</module>
+    <module>jdal-styling-maplibre</module>
+    <module>jdal-styling-svg</module>
     <module>jdal-filter</module>
     <module>jdal-driver-csv</module>
     <module>jdal-driver-shapefile</module>
@@ -79,6 +83,10 @@
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-postgis</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-expr</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-sql</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling-sld</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling-maplibre</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.jdal</groupId><artifactId>jdal-styling-svg</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-filter</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-ops</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-utils</artifactId><version>${project.version}</version></dependency>

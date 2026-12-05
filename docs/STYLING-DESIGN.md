@@ -1,6 +1,7 @@
 # Design: styling (`jdal-styling`)
 
-Status: proposal, nothing built.
+Status: steps 1 to 3 of section 11 are done, without the checks against external validators (section
+9). MapLibre reading, SLD writing, the server, the CLI and the other readers are not started.
 
 ## 1. Goal and scope
 
@@ -60,11 +61,11 @@ Symbolizer = Marker | Line | Fill | Text
 Styling shares the expression model of queries instead of having its own. It moves to a module of
 its own, `jdal-expr`, so that styling does not depend on SQL.
 
-Today: `Query.where` is OGR SQL text, `jdal-sql` parses it into a package-private tree (`Ast`),
-and `WhereFilter` is a public, reduced view of it for translation to CQL2 and OGC filters.
+Before the move: `Query.where` is OGR SQL text, `jdal-sql` parsed it into a package-private tree
+(`Ast`), and `WhereFilter` is a public, reduced view of it for translation to CQL2 and OGC filters.
 Arithmetic and functions show there as `Unsupported` or `Other`.
 
-### 4.1 Taking `jdal-expr` out of `jdal-sql`
+### 4.1 Taking `jdal-expr` out of `jdal-sql` (done)
 
 The expression classes do not use the `SELECT` machinery, so the cut is clean:
 
@@ -72,13 +73,14 @@ The expression classes do not use the `SELECT` machinery, so the cut is clean:
 |---|---|
 | `Lexer`, the expression part of `Parser` and `Ast`, `Binder`, `Bound`, `FieldList`, `Eval`, `Values`, `Val`, `SqlType`, `SqlOp`, `CNum`, `Text`, `WhereFilter`, `WhereRewriter` | the `SELECT` part of `Parser` and `Ast`, `Plan`, `SelectLayer`, `UnionAllLayer`, `Joiner`, `Ddl`, `OgrSqlEngine`, `DatabaseFilter`, `FilterNames` |
 
-- `Parser` and `Ast` each have to be split in two.
-- The new package is `dev.jdal.expr`. Classes that are package-private today and used by
-  `jdal-sql` become public, so the public surface needs deciding rather than just widening.
-- `jdal-filter` and the drivers change imports; `jdal-filter` may then not need `jdal-sql`.
-- `jdal-core`'s `SqlEngine`, which compiles `Query.where`, stays implemented by `jdal-sql`.
-- The move is a step of its own, with no change in behaviour. Names (`SqlOp`, `SqlType`) can stay
-  until it is done.
+- `Parser` was split into `ExprParser` and a `Parser` for statements that extends it; the statement
+  part of `Ast` became `Statements`.
+- The new package is `dev.jdal.expr`. What `jdal-sql` uses is now public, more widely than strictly
+  needed; apart from `WhereFilter` it is not a stable interface.
+- `jdal-filter` compiles against `jdal-expr`, and keeps `jdal-sql` as a runtime dependency, as the
+  web drivers apply filters locally through it.
+- `jdal-core`'s `SqlEngine`, which compiles `Query.where`, is still implemented by `jdal-sql`.
+- No change in behaviour: the same tests pass in every module before and after.
 
 ### 4.2 Changes for styling
 
@@ -96,6 +98,26 @@ services. The ported SQL and filter tests guard this.
 
 To check in step 2: null handling (OGR SQL is three-valued) and type coercion differ between
 formats, and may need the same explicit treatment as case.
+
+### 4.3 Evaluation settings (decided)
+
+`Expression` is a type of its own in `jdal-expr`; `WhereFilter` is unchanged. `ExpressionEvaluator`
+types comparisons with the same `Binder` that filters use and computes them with `Eval`, and
+departs from that only where `EvalSettings` say so. The settings belong to a style sheet and are
+set by its reader; filters use `EvalSettings.OGR_SQL`.
+
+| Setting | `OGR_SQL` | SLD reader |
+|---|---|---|
+| strings | ignored, except by `LIKE` | case matters (`matchCase="false"` overrides per comparison) |
+| nulls | unknown, as SQL | unknown (**to be verified** against GeoServer and MapServer) |
+| missing field | error | null, reported |
+| type mismatch | error | unknown, reported |
+
+"Unknown" means that neither a comparison nor its negation holds. `StyleCheck` lists what in a layer
+style does not fit a feature type.
+
+Database pushdown assumes OGR SQL behaviour. A style rule used to select features from a database
+must be evaluated locally unless pushing it down is known to be safe.
 
 ## 5. Reading, writing and the loss report
 
@@ -147,6 +169,18 @@ driver that needs it. Until then the only requirement is that symbolizers stand 
   breaks renderers), then `.lyrx` (CIM JSON). Binary `.lyr` is not supported; Arcade expressions
   are reported.
 
+Known limits of what is built:
+
+- SLD: no spatial or feature id filters and no functions beyond `Recode`, `Categorize` and
+  `Interpolate` (the rule is dropped); one `UserStyle` per layer; vendor options are ignored;
+  geometry expressions are ignored.
+- MapLibre: marks other than circles are drawn as circles and patterns as faint colours, both
+  needing sprite images; `LIKE` only with `%` at the ends; an `ElseFilter` does not account for
+  other scale ranges among the rules.
+- Legends: a data-driven rule is expanded on its first `match`, `step` or `interpolate` of a
+  property; images are embedded only from files named as images, and the server step must also
+  restrict where from.
+
 ## 8. SVG legends
 
 One entry per rule: a point, line or polygon sample and the rule's title, optionally only the rules
@@ -169,6 +203,9 @@ in effect at a given scale.
 - Rule selection is tested against features, including case and null cases.
 - Visual comparison with the source tool is manual, helped by the legends.
 
+Not yet in place: schema validation (there is no SLD writer yet), the MapLibre validator (only the
+shape of the expressions is tested), and any real style of ours.
+
 ## 10. Server and CLI
 
 - Server: configuration lists style files per collection. Resources follow the draft OGC API -
@@ -179,9 +216,9 @@ in effect at a given scale.
 
 ## 11. Steps
 
-1. `jdal-expr` taken out of `jdal-sql`, behaviour unchanged.
-2. The public expression tree and styling nodes; the `jdal-styling` model.
-3. SLD reading, MapLibre writing, simple SVG legends.
+1. `jdal-expr` taken out of `jdal-sql`, behaviour unchanged. (done)
+2. The public expression tree and styling nodes; the `jdal-styling` model. (done)
+3. SLD reading, MapLibre writing, simple SVG legends. (done)
 4. MapLibre reading, SLD writing.
 5. Style and legend resources in the server; the CLI command.
 6. QGIS, MapServer and ArcGIS readers, in the order our styles call for.

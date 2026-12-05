@@ -16,6 +16,10 @@ assessment and [CONSTRAINTS.md](CONSTRAINTS.md) for the rules.
 | `jdal-vsi` | virtual file system behind a handler SPI (`ServiceLoader`): local files, `/vsimem/`, `/vsigzip/`, `/vsizip/`, `/vsisubfile/`, `/vsistdin/`, `/vsistdout/`; see docs/VSI-DESIGN.md |
 | `jdal-http` | HTTP client setup shared by the web based modules (GDAL_HTTP_* options, retries, authentication headers) |
 | `jdal-expr` | expressions over features: parsing, type checking and evaluation of OGR SQL `WHERE` clauses |
+| `jdal-styling` | style sheets: a format neutral model, reader and writer SPI, rule matching; see docs/STYLING-DESIGN.md |
+| `jdal-styling-sld` | reading SLD 1.0 and Symbology Encoding 1.1 |
+| `jdal-styling-maplibre` | writing MapLibre style JSON |
+| `jdal-styling-svg` | legends as SVG |
 | `jdal-gml` | GML geometries, features and application schemas (StAX), and the GML file driver |
 | `jdal-ops` | exact spatial predicates on JTS for spatial filters (service `GeometryOps`) |
 | `jdal-filter` | OGR SQL WHERE clauses as CQL2 text and OGC filter encoding, for pushing filters to web services |
