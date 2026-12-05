@@ -1,0 +1,211 @@
+# Design: styling (`jdal-styling`)
+
+Status: proposal, nothing built.
+
+## 1. Goal and scope
+
+Read the style sheets that already exist for our layers, convert them to what clients consume, and
+draw legends.
+
+- **Authored in:** SLD/SE (GeoServer), MapLibre style JSON, QGIS, MapServer and ArcGIS.
+- **Consumed as** (assumed, to be confirmed): SLD/SE, MapLibre, and SVG legends.
+- **First:** style sheets, that is rules per layer.
+- **Later:** feature styles, carried by each feature (section 6).
+- **Not planned:** styling in the GeoForge model; drawing map images (WMS-like).
+- **Future:** a map pane with features drawn on top as SVG (section 13).
+
+GDAL has no layer style sheets, so its `autotest` cannot be the referee here, except for feature
+style strings (`ogr/ogr_style.py`). Section 9 says what takes its place.
+
+## 2. Modules
+
+| Module | Content | Direction | Depends on |
+|---|---|---|---|
+| `jdal-expr` | expressions: tree, `WHERE` parsing, type checking, evaluation (taken out of `jdal-sql`) | | `jdal-core`, `jdal-feature`, `jdal-geom`, `jdal-config` |
+| `jdal-styling` | model, format SPI, loss report, evaluation against features | | `jdal-feature`, `jdal-expr` |
+| `jdal-styling-sld` | SLD 1.0 and SE 1.1 (StAX/DOM) | read, write | `jdal-styling` |
+| `jdal-styling-maplibre` | style JSON (`jdal-json`) | read, write | `jdal-styling` |
+| `jdal-styling-svg` | legends | write | `jdal-styling` |
+| `jdal-styling-qgis` | QML | read | `jdal-styling` |
+| `jdal-styling-mapserver` | mapfile | read | `jdal-styling` |
+| `jdal-styling-esri` | `drawingInfo`, later `.lyrx` | read | `jdal-styling` |
+
+No new third-party libraries. Formats are plugged in with `ServiceLoader`, and files are read and
+written through `Vsi.global()`.
+
+## 3. Model
+
+Immutable records and sealed types, close to OGC SymCore and Symbology Encoding.
+
+```
+StyleSheet(name, title, List<LayerStyle>)
+LayerStyle(layer, List<Rule>)
+Rule(name, title, filter, ScaleRange, isElse, List<Symbolizer>)
+Symbolizer = Marker | Line | Fill | Text
+```
+
+- **Draw order** is the order of rules and of symbolizers within a rule. Formats that stack symbol
+  layers (QGIS, MapServer `STYLE`) become several symbolizers.
+- **Rule matching:** SLD draws every rule that matches; categorized and class based renderers
+  (QGIS, MapServer, ArcGIS) draw the first. `LayerStyle` has to record which applies.
+- **Values** (colour, width, size, label text) are expressions, a literal being the simplest.
+- **Units** are explicit: px, mm, pt or ground metres. Readers apply their format's default.
+- **Scale** is stored as scale denominators. Conversion to and from MapLibre zoom levels takes the
+  tile grid and latitude as parameters.
+- **Symbolizers stand alone**, usable without a rule, for legends and feature styles.
+- **Titles** are kept wherever the source has them, as legends need them.
+
+## 4. Expressions and filters
+
+Styling shares the expression model of queries instead of having its own. It moves to a module of
+its own, `jdal-expr`, so that styling does not depend on SQL.
+
+Today: `Query.where` is OGR SQL text, `jdal-sql` parses it into a package-private tree (`Ast`),
+and `WhereFilter` is a public, reduced view of it for translation to CQL2 and OGC filters.
+Arithmetic and functions show there as `Unsupported` or `Other`.
+
+### 4.1 Taking `jdal-expr` out of `jdal-sql`
+
+The expression classes do not use the `SELECT` machinery, so the cut is clean:
+
+| To `jdal-expr` | Stays in `jdal-sql` |
+|---|---|
+| `Lexer`, the expression part of `Parser` and `Ast`, `Binder`, `Bound`, `FieldList`, `Eval`, `Values`, `Val`, `SqlType`, `SqlOp`, `CNum`, `Text`, `WhereFilter`, `WhereRewriter` | the `SELECT` part of `Parser` and `Ast`, `Plan`, `SelectLayer`, `UnionAllLayer`, `Joiner`, `Ddl`, `OgrSqlEngine`, `DatabaseFilter`, `FilterNames` |
+
+- `Parser` and `Ast` each have to be split in two.
+- The new package is `dev.jdal.expr`. Classes that are package-private today and used by
+  `jdal-sql` become public, so the public surface needs deciding rather than just widening.
+- `jdal-filter` and the drivers change imports; `jdal-filter` may then not need `jdal-sql`.
+- `jdal-core`'s `SqlEngine`, which compiles `Query.where`, stays implemented by `jdal-sql`.
+- The move is a step of its own, with no change in behaviour. Names (`SqlOp`, `SqlType`) can stay
+  until it is done.
+
+### 4.2 Changes for styling
+
+1. A public expression tree that is complete and can be built from code. Whether that is a widened
+   `WhereFilter` or a new type that `WhereFilter` is derived from is decided in step 2.
+2. Evaluation by the existing engine (`Binder`, `Eval`), so a style filter and a query agree.
+3. Node types for styling that the `WHERE` parser never produces: interpolate, step, match,
+   current scale or zoom. Translators for queries report them as unsupported.
+4. Case sensitivity stated per comparison. OGR SQL ignores case when comparing strings (`=`, `<>`,
+   ordering, `IN`, `BETWEEN`, though not `LIKE` by default); SLD, MapLibre and QGIS do not by
+   default.
+
+Queries must behave as before: parsing, evaluation, error messages, pushdown to databases and
+services. The ported SQL and filter tests guard this.
+
+To check in step 2: null handling (OGR SQL is three-valued) and type coercion differ between
+formats, and may need the same explicit treatment as case.
+
+## 5. Reading, writing and the loss report
+
+Writing exists for conversion. Serving a style file in its own encoding needs neither a reader nor
+a writer; serving it in another needs both.
+
+No pair of formats converts fully, so every read and write returns its result together with what
+was dropped or approximated, naming the rule or layer. Nothing is dropped silently
+(`Diagnostics.warn` in the CLI and server).
+
+```java
+interface StyleFormat {          // a ServiceLoader service
+  String name();                 // "sld", "maplibre", ...
+  List<String> mediaTypes();
+  boolean identify(...);         // header sniffing, as drivers do
+  Converted<StyleSheet> read(...);
+  Converted<byte[]> write(...);  // optional
+}
+```
+
+## 6. Feature styles (later)
+
+OGR Feature Style Strings map onto the symbolizers: `PEN` to Line, `BRUSH` to Fill, `SYMBOL` to
+Marker, `LABEL` to Text. To add them:
+
+- a parser and writer for the string;
+- a nullable style on `Feature`, keeping the present constructor. Code that rebuilds a feature
+  from another (memory layers, mapping, SQL, `Translate`, some drivers) must carry it over;
+- `OGR_STYLE` in OGR SQL returning it (now always empty);
+- precedence: a feature's own style overrides the style sheet.
+
+Nothing in jdal produces them yet (KML, DXF, MapInfo and DGN are not ported), so this waits for a
+driver that needs it. Until then the only requirement is that symbolizers stand alone.
+
+## 7. Formats
+
+- **SLD/SE:** both versions. GeoServer vendor options are common; support those found in our
+  styles and report the rest. GeoServer's CSS and YSLD are not planned.
+- **MapLibre:** a style layer is one symbolizer with a filter and zoom range, so one `LayerStyle`
+  becomes several. Icons and patterns are in sprite sheets. Only the expression operators with a
+  counterpart in section 4 are read.
+- **QGIS:** QML, from files or from the `layer_styles` table in GeoPackage and PostGIS. Renderers:
+  single and categorized first, then graduated and rule based. QGIS has its own expression
+  language, which needs a parser into the shared model; start with comparisons and logic.
+- **MapServer:** mapfile `LAYER`, `CLASS`, `STYLE` and `LABEL`, with `CLASSITEM`, MapServer
+  expressions, `INCLUDE` and symbol files. Whether this is needed depends on how much of our
+  MapServer styling is in mapfiles and how much in SLD.
+- **ArcGIS:** `drawingInfo` from a service's REST description first (simple, unique value and class
+  breaks renderers), then `.lyrx` (CIM JSON). Binary `.lyr` is not supported; Arcade expressions
+  are reported.
+
+## 8. SVG legends
+
+One entry per rule: a point, line or polygon sample and the rule's title, optionally only the rules
+in effect at a given scale.
+
+- Written as text with the JDK's XML writer; no `java.desktop`.
+- Dashes, standard marker shapes and hatches become SVG; external icons are embedded.
+- Label widths are estimated, as there are no font metrics, so the layout leaves wide margins.
+- Data-driven values: `match` gives one entry per value, `interpolate` and `step` sampled entries.
+  Other expressions are reported.
+- PNG legends would need a renderer on `java.desktop`, as a separate module.
+
+## 9. Testing
+
+- Real styles of ours, a few per format, as test input. Check that they may be committed.
+- Written SLD is validated against the OGC schemas with `javax.xml.validation`.
+- Written MapLibre is compared with expected files; checking against the MapLibre validator is a
+  manual step.
+- Round trips (read, write, read) give an equal model for what the format supports.
+- Rule selection is tested against features, including case and null cases.
+- Visual comparison with the source tool is manual, helped by the legends.
+
+## 10. Server and CLI
+
+- Server: configuration lists style files per collection. Resources follow the draft OGC API -
+  Styles (`/styles`, `/styles/{id}`, styles per collection), with the encoding chosen by media type,
+  plus a legend as SVG. Both `jdal serve` and the Jakarta REST adapter.
+- CLI: a command to convert a style and to write its legend, printing the loss report.
+- Large layers in a MapLibre client need vector tiles, which jdal does not have.
+
+## 11. Steps
+
+1. `jdal-expr` taken out of `jdal-sql`, behaviour unchanged.
+2. The public expression tree and styling nodes; the `jdal-styling` model.
+3. SLD reading, MapLibre writing, simple SVG legends.
+4. MapLibre reading, SLD writing.
+5. Style and legend resources in the server; the CLI command.
+6. QGIS, MapServer and ArcGIS readers, in the order our styles call for.
+7. Feature styles, when a driver needs them.
+
+Each new module goes in the root `pom.xml`, the README module list and the status table in
+`FEASIBILITY.md`.
+
+## 12. Open questions
+
+1. How many layers are styled in each tool? This orders step 6.
+2. Is MapServer styling in mapfiles, SLD or both?
+3. Are SLD, MapLibre and SVG enough as output, or must styles go back to QGIS or ArcGIS?
+4. Does any client need PNG legends?
+5. Are there external symbols, fonts or sprite sheets that styles depend on, and where are they?
+
+## 13. Future: a map pane with SVG features
+
+Noted for later, not designed.
+
+The server serves a map pane built from a template. The pane then asynchronously requests SVG
+elements for the features of a feature request, and draws them on top.
+
+It would build on the style model and on `jdal-styling-svg`, extended from legend samples to
+features. To be decided then: what the template holds (background map, size, CRS), how geometry
+maps to pane coordinates, how labels are placed, how many features one request may draw, and
+whether elements carry feature ids for interaction.
