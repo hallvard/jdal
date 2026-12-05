@@ -1,10 +1,10 @@
-package dev.jdal.sql;
+package dev.jdal.expr;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** String helpers of the SQL engine: LIKE, hstore lookup, dates, all on Unicode code points. */
-final class Text {
+public final class Text {
 
   private Text() {}
 
@@ -13,7 +13,7 @@ final class Text {
   /**
    * GDAL's {@code swq_test_like}: {@code %} any run, {@code _} any one character, optional escape.
    */
-  static boolean like(String input, String pattern, int escape, boolean insensitive) {
+  public static boolean like(String input, String pattern, int escape, boolean insensitive) {
     int[] in = input.codePoints().toArray();
     int[] pat = pattern.codePoints().toArray();
     return like(in, 0, pat, 0, escape, insensitive);
@@ -111,7 +111,7 @@ final class Text {
   }
 
   /** The value of {@code key} in an hstore text such as {@code a=>b, "c d"=>"e"}, or null. */
-  static String hstoreValue(String hstore, String key) {
+  public static String hstoreValue(String hstore, String key) {
     int it = 0;
     while (true) {
       Next k = nextString(hstore, it, true);
@@ -136,7 +136,7 @@ final class Text {
    * Year, month, day, hour, minute, second of a date, time or date time text (zone ignored), or
    * null.
    */
-  static double[] parseDate(String text) {
+  public static double[] parseDate(String text) {
     Matcher m = DATE_TIME.matcher(text);
     if (!m.matches() || text.isBlank()) return null;
     double[] r = new double[6];
@@ -162,7 +162,7 @@ final class Text {
   }
 
   /** OGRCompareDate: field by field, the time zone is ignored. */
-  static int compareDate(double[] a, double[] b) {
+  public static int compareDate(double[] a, double[] b) {
     for (int i = 0; i < 6; i++) {
       int c = Double.compare(a[i], b[i]);
       if (c != 0) return c;
@@ -171,7 +171,7 @@ final class Text {
   }
 
   /** C's {@code strcasecmp} for Unicode text. */
-  static int compareIgnoreCase(String a, String b) {
+  public static int compareIgnoreCase(String a, String b) {
     return a.compareToIgnoreCase(b);
   }
 }

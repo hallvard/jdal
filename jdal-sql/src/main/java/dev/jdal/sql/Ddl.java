@@ -2,6 +2,7 @@ package dev.jdal.sql;
 
 import dev.jdal.core.Dataset;
 import dev.jdal.core.JdalException;
+import dev.jdal.expr.CNum;
 import dev.jdal.core.Layer;
 import dev.jdal.feature.FieldDefn;
 import dev.jdal.feature.FieldSubType;

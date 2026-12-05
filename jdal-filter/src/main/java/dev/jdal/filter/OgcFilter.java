@@ -1,7 +1,7 @@
 package dev.jdal.filter;
 
 import dev.jdal.feature.FeatureType;
-import dev.jdal.sql.WhereFilter.Cmp;
+import dev.jdal.expr.WhereFilter.Cmp;
 import java.util.List;
 import java.util.function.Predicate;
 

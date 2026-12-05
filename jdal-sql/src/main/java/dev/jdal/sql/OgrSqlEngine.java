@@ -4,10 +4,16 @@ import dev.jdal.core.Dataset;
 import dev.jdal.core.JdalException;
 import dev.jdal.core.Layer;
 import dev.jdal.core.SqlEngine;
+import dev.jdal.expr.Binder;
+import dev.jdal.expr.Bound;
+import dev.jdal.expr.Eval;
+import dev.jdal.expr.ExprParser;
+import dev.jdal.expr.FieldList;
+import dev.jdal.expr.Values;
 import dev.jdal.feature.Feature;
 import dev.jdal.feature.FeatureType;
 import dev.jdal.geom.Geometry;
-import dev.jdal.sql.Ast.Select;
+import dev.jdal.sql.Statements.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -18,7 +24,7 @@ public final class OgrSqlEngine implements SqlEngine {
   @Override
   public Predicate<Feature> compileFilter(FeatureType type, String where) {
     Bound b =
-        new Binder(FieldList.forFilter(type), false, false).bind(Parser.parseExpression(where));
+        new Binder(FieldList.forFilter(type), false, false).bind(ExprParser.parseExpression(where));
     return f -> Eval.isTrue(Eval.eval(b, c -> Values.fetch(f, type, c)));
   }
 

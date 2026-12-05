@@ -1,11 +1,11 @@
-package dev.jdal.sql;
+package dev.jdal.expr;
 
 import dev.jdal.feature.Feature;
 import dev.jdal.feature.FeatureType;
 import dev.jdal.feature.FieldDefn;
 import dev.jdal.feature.FieldValues;
 import dev.jdal.geom.Geometry;
-import dev.jdal.sql.Bound.BColumn;
+import dev.jdal.expr.Bound.BColumn;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -13,7 +13,7 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 
 /** Conversions between feature field values and SQL engine values. */
-final class Values {
+public final class Values {
 
   private Values() {}
 
@@ -21,7 +21,7 @@ final class Values {
    * The value of {@code c} in feature {@code f} of type {@code t}; {@code f} may be null (no join
    * partner).
    */
-  static Val fetch(Feature f, FeatureType t, BColumn c) {
+  public static Val fetch(Feature f, FeatureType t, BColumn c) {
     SqlType type = c.type();
     switch (c.ref().kind()) {
       case FIELD -> {
@@ -81,7 +81,7 @@ final class Values {
    * Converts {@code v} (Long, Double, String or a field value) into the representation of {@code
    * dst}; null stays null.
    */
-  static Object assign(FieldDefn dst, Object v) {
+  public static Object assign(FieldDefn dst, Object v) {
     if (v == null) return null;
     try {
       return switch (dst.type()) {
@@ -126,7 +126,7 @@ final class Values {
   }
 
   /** A value copied from a field of type {@code src} into a field of type {@code dst}. */
-  static Object convert(Object raw, FieldDefn src, FieldDefn dst) {
+  public static Object convert(Object raw, FieldDefn src, FieldDefn dst) {
     if (raw == null) return null;
     if (src.type() == dst.type()) return raw;
     if (raw instanceof Number n && (dst.type().isNumeric()))

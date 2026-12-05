@@ -1,9 +1,10 @@
 package dev.jdal.sql;
 
 import dev.jdal.config.Config;
+import dev.jdal.expr.WhereFilter;
+import dev.jdal.expr.WhereFilter.Cmp;
+import dev.jdal.expr.WhereFilter.Operand;
 import dev.jdal.feature.FieldValues;
-import dev.jdal.sql.WhereFilter.Cmp;
-import dev.jdal.sql.WhereFilter.Operand;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;

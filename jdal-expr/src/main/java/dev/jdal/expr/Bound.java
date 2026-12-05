@@ -1,9 +1,9 @@
-package dev.jdal.sql;
+package dev.jdal.expr;
 
 import java.util.List;
 
 /** Expressions after name resolution and type checking. */
-sealed interface Bound permits Bound.BConst, Bound.BColumn, Bound.BOp, Bound.BCast {
+public sealed interface Bound permits Bound.BConst, Bound.BColumn, Bound.BOp, Bound.BCast {
 
   SqlType type();
 
@@ -16,7 +16,7 @@ sealed interface Bound permits Bound.BConst, Bound.BColumn, Bound.BOp, Bound.BCa
 
   /** What a column reference points to in the feature of its table. */
   record FieldRef(Kind kind, int index) {
-    enum Kind {
+    public enum Kind {
       FIELD,
       GEOM,
       FID,

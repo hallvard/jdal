@@ -1,4 +1,4 @@
-package dev.jdal.sql;
+package dev.jdal.expr;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,7 +12,7 @@ import java.util.List;
  */
 public sealed interface WhereFilter {
 
-  enum Cmp {
+  public enum Cmp {
     EQ,
     NE,
     LT,
@@ -21,29 +21,29 @@ public sealed interface WhereFilter {
     GE
   }
 
-  record And(List<WhereFilter> parts) implements WhereFilter {}
+  public record And(List<WhereFilter> parts) implements WhereFilter {}
 
-  record Or(List<WhereFilter> parts) implements WhereFilter {}
+  public record Or(List<WhereFilter> parts) implements WhereFilter {}
 
-  record Not(WhereFilter part) implements WhereFilter {}
+  public record Not(WhereFilter part) implements WhereFilter {}
 
-  record Compare(Cmp op, Operand left, Operand right) implements WhereFilter {}
+  public record Compare(Cmp op, Operand left, Operand right) implements WhereFilter {}
 
   /** {@code escape} is null unless the statement gave one; ILIKE is case-insensitive. */
-  record Like(Operand value, Operand pattern, String escape, boolean caseInsensitive)
+  public record Like(Operand value, Operand pattern, String escape, boolean caseInsensitive)
       implements WhereFilter {}
 
-  record IsNull(Operand value) implements WhereFilter {}
+  public record IsNull(Operand value) implements WhereFilter {}
 
-  record In(Operand value, List<Operand> items) implements WhereFilter {}
+  public record In(Operand value, List<Operand> items) implements WhereFilter {}
 
-  record Between(Operand value, Operand low, Operand high) implements WhereFilter {}
+  public record Between(Operand value, Operand low, Operand high) implements WhereFilter {}
 
   /** A condition this model does not cover. */
-  record Unsupported() implements WhereFilter {}
+  public record Unsupported() implements WhereFilter {}
 
   /** An operand of a comparison. */
-  sealed interface Operand {
+  public sealed interface Operand {
 
     /** An unqualified column name, as written. */
     record Property(String name) implements Operand {}
@@ -65,7 +65,7 @@ public sealed interface WhereFilter {
 
   /** Parses the text of a WHERE clause; syntax errors throw {@link dev.jdal.core.JdalException}. */
   static WhereFilter parse(String where) {
-    return of(Parser.parseExpression(where));
+    return of(ExprParser.parseExpression(where));
   }
 
   /** The parts joined by AND at the top level (just this filter if it is not an AND). */

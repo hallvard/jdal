@@ -1,11 +1,11 @@
-package dev.jdal.sql;
+package dev.jdal.expr;
 
 import dev.jdal.core.Diagnostics;
 import dev.jdal.core.Layer;
 import dev.jdal.feature.FeatureType;
 import dev.jdal.feature.FieldDefn;
 import dev.jdal.feature.FieldSubType;
-import dev.jdal.sql.Bound.FieldRef;
+import dev.jdal.expr.Bound.FieldRef;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,28 +13,28 @@ import java.util.List;
  * The fields visible to an expression: those of the tables of a SELECT (or of one layer for a
  * filter).
  */
-final class FieldList {
+public final class FieldList {
 
-  static final String[] SPECIAL_NAMES = {
+  public static final String[] SPECIAL_NAMES = {
     "FID", "OGR_GEOMETRY", "OGR_STYLE", "OGR_GEOM_WKT", "OGR_GEOM_AREA"
   };
-  static final String DEFAULT_GEOMETRY_NAME = "_ogr_geometry_";
+  public static final String DEFAULT_GEOMETRY_NAME = "_ogr_geometry_";
 
-  record Table(String dataSource, String name, String alias, Layer layer, FeatureType type) {}
+  public record Table(String dataSource, String name, String alias, Layer layer, FeatureType type) {}
 
-  record Entry(String name, SqlType type, int table, FieldRef ref) {}
+  public record Entry(String name, SqlType type, int table, FieldRef ref) {}
 
-  final List<Table> tables = new ArrayList<>();
-  final List<Entry> entries = new ArrayList<>();
+  public final List<Table> tables = new ArrayList<>();
+  public final List<Entry> entries = new ArrayList<>();
 
   /** True for a single layer without table qualifiers (attribute filters). */
-  final boolean qualified;
+  public final boolean qualified;
 
-  FieldList(boolean qualified) {
+  public FieldList(boolean qualified) {
     this.qualified = qualified;
   }
 
-  static SqlType typeOf(FieldDefn d) {
+  public static SqlType typeOf(FieldDefn d) {
     return switch (d.type()) {
       case INTEGER -> d.subType() == FieldSubType.BOOLEAN ? SqlType.BOOLEAN : SqlType.INTEGER;
       case INTEGER64 -> d.subType() == FieldSubType.BOOLEAN ? SqlType.BOOLEAN : SqlType.INTEGER64;
@@ -51,7 +51,7 @@ final class FieldList {
    * Attribute filter scope: fields, then the special fields, then the geometry fields (as
    * OGRFeatureQuery does).
    */
-  static FieldList forFilter(FeatureType type) {
+  public static FieldList forFilter(FeatureType type) {
     FieldList fl = new FieldList(false);
     for (int i = 0; i < type.fields().size(); i++) {
       SqlType t = typeOf(type.fields().get(i));
@@ -73,7 +73,7 @@ final class FieldList {
     return fl;
   }
 
-  void addSpecial(int table, SqlType fidType) {
+  public void addSpecial(int table, SqlType fidType) {
     FieldRef.Kind[] kinds = {
       FieldRef.Kind.FID,
       FieldRef.Kind.OGR_GEOMETRY,
@@ -89,7 +89,7 @@ final class FieldList {
   /**
    * Position of a field (the first exact-case match, else the first case-insensitive one), or -1.
    */
-  int identify(String table, String field) {
+  public int identify(String table, String field) {
     return identify(table, field, true);
   }
 

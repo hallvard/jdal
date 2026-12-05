@@ -1,9 +1,9 @@
-package dev.jdal.sql;
+package dev.jdal.expr;
 
 import dev.jdal.core.Diagnostics;
 import dev.jdal.core.JdalException;
 import dev.jdal.geom.*;
-import dev.jdal.sql.Bound.*;
+import dev.jdal.expr.Bound.*;
 import java.util.List;
 import java.util.Set;
 
@@ -11,10 +11,10 @@ import java.util.Set;
  * Evaluation of bound expressions, a port of GDAL's {@code SWQGeneralEvaluator} and {@code
  * SWQCastEvaluator}.
  */
-final class Eval {
+public final class Eval {
 
   /** Supplies the value of a column for the row being evaluated. */
-  interface Row {
+  public interface Row {
     Val value(BColumn column);
   }
 
@@ -24,7 +24,7 @@ final class Eval {
 
   private Eval() {}
 
-  static Val eval(Bound b, Row row) {
+  public static Val eval(Bound b, Row row) {
     return switch (b) {
       case BConst c -> c.value();
       case BColumn c -> row.value(c);
@@ -40,11 +40,11 @@ final class Eval {
   /**
    * The truth of a filter result: integer, int64 and boolean values count, other types are false.
    */
-  static boolean isTrue(Val v) {
+  public static boolean isTrue(Val v) {
     return (v.type().isInteger() || v.type() == SqlType.BOOLEAN) && v.i() != 0;
   }
 
-  static Val apply(SqlOp op, SqlType rt, Val[] a) {
+  public static Val apply(SqlOp op, SqlType rt, Val[] a) {
     if ((op == SqlOp.AND || op == SqlOp.OR) && a.length > 2) {
       Val acc = a[0];
       for (int i = 1; i < a.length; i++) acc = apply(op, rt, new Val[] {acc, a[i]});
@@ -361,7 +361,7 @@ final class Eval {
 
   // ------------------------------------------------------------------ cast
 
-  static Val cast(BCast c, Val src) {
+  public static Val cast(BCast c, Val src) {
     switch (c.type()) {
       case INTEGER:
         {
@@ -431,7 +431,7 @@ final class Eval {
   /**
    * Planar area as {@code OGR_G_Area}: polygons minus holes, collections summed, 0 for other types.
    */
-  static double area(Geometry g) {
+  public static double area(Geometry g) {
     return switch (g) {
       case Polygon p -> {
         double a = 0;
@@ -447,7 +447,7 @@ final class Eval {
     };
   }
 
-  static List<Bound> args(Bound b) {
+  public static List<Bound> args(Bound b) {
     return b instanceof BOp o ? o.args() : List.of();
   }
 }

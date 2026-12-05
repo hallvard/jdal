@@ -1,9 +1,9 @@
-package dev.jdal.sql;
+package dev.jdal.expr;
 
 /**
  * Number parsing with the semantics of C's atoi, strtoll and strtod: prefix parsing, no exceptions.
  */
-final class CNum {
+public final class CNum {
 
   private CNum() {}
 
@@ -14,13 +14,13 @@ final class CNum {
     return i;
   }
 
-  static int atoi(String s) {
+  public static int atoi(String s) {
     long v = atoll(s);
     return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, v));
   }
 
   /** Leading integer, saturating on overflow; 0 if there is none. */
-  static long atoll(String s) {
+  public static long atoll(String s) {
     int i = skipSpace(s);
     boolean neg = false;
     if (i < s.length() && (s.charAt(i) == '-' || s.charAt(i) == '+')) neg = s.charAt(i++) == '-';
@@ -40,9 +40,9 @@ final class CNum {
   /**
    * Length of the longest prefix (after leading blanks) that strtod would consume, and its value.
    */
-  record Parsed(double value, int end) {}
+  public record Parsed(double value, int end) {}
 
-  static Parsed strtod(String s) {
+  public static Parsed strtod(String s) {
     int start = skipSpace(s);
     int i = start;
     if (i < s.length() && (s.charAt(i) == '-' || s.charAt(i) == '+')) i++;
@@ -86,12 +86,12 @@ final class CNum {
     }
   }
 
-  static double atof(String s) {
+  public static double atof(String s) {
     return strtod(s).value();
   }
 
   /** The value if the whole string (an empty string counts as 0) is a number, else null. */
-  static Double parseWhole(String s) {
+  public static Double parseWhole(String s) {
     if (s.isEmpty()) return 0.0;
     Parsed p = strtod(s);
     return p.end() == s.length() ? p.value() : null;

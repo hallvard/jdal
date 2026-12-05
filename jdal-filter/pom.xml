@@ -10,6 +10,8 @@
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-testkit</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-core</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-feature</artifactId></dependency>
-    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-sql</artifactId></dependency>
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-expr</artifactId></dependency>
+    <!-- not compiled against: users of the filter translations apply the filter locally -->
+    <dependency><groupId>dev.jdal</groupId><artifactId>jdal-sql</artifactId><scope>runtime</scope></dependency>
   </dependencies>
 </project>

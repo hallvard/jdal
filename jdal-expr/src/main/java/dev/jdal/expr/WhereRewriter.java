@@ -1,6 +1,6 @@
-package dev.jdal.sql;
+package dev.jdal.expr;
 
-import dev.jdal.sql.WhereFilter.Operand;
+import dev.jdal.expr.WhereFilter.Operand;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.UnaryOperator;

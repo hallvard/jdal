@@ -26,6 +26,7 @@
     <module>jdal-driver-oapif</module>
     <module>jdal-gml</module>
     <module>jdal-driver-wfs</module>
+    <module>jdal-expr</module>
     <module>jdal-sql</module>
     <module>jdal-filter</module>
     <module>jdal-driver-csv</module>
@@ -76,6 +77,7 @@
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-gpkg</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-xlsx</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-driver-postgis</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.jdal</groupId><artifactId>jdal-expr</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-sql</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-filter</artifactId><version>${project.version}</version></dependency>
       <dependency><groupId>dev.jdal</groupId><artifactId>jdal-ops</artifactId><version>${project.version}</version></dependency>

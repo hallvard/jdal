@@ -513,7 +513,7 @@ doubled). Useful ones: `GDAL_HTTP_BEARER`, `GDAL_HTTP_USERPWD=user:password`,
 ## 2. Java API
 
 Modules: `jdal-core` + a driver per format (`jdal-driver-gpkg`, `-postgis`, `-geojson`,
-`-shapefile`, `-csv`, `-oapif`, `-wfs`, `jdal-gml`), `jdal-sql` (attribute filters and SQL),
+`-shapefile`, `-csv`, `-oapif`, `-wfs`, `jdal-gml`), `jdal-sql` (attribute filters and SQL, on `jdal-expr`),
 `jdal-ops` (exact spatial tests, JTS), `jdal-utils` (`Translate`, `Info`), `jdal-vsi`,
 `jdal-vsi-curl`. Drivers are found on the class path (`ServiceLoader`): add the jar, get the
 format. SQLite needs `--enable-native-access=ALL-UNNAMED` on the java command line. Java 26.

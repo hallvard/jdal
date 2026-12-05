@@ -1,7 +1,7 @@
-package dev.jdal.sql;
+package dev.jdal.expr;
 
 /** Types of the SQL engine's expressions (GDAL's {@code swq_field_type}). */
-enum SqlType {
+public enum SqlType {
   INTEGER,
   INTEGER64,
   FLOAT,
@@ -14,15 +14,15 @@ enum SqlType {
   OTHER,
   ERROR;
 
-  boolean isInteger() {
+  public boolean isInteger() {
     return this == INTEGER || this == INTEGER64;
   }
 
-  boolean isDateLike() {
+  public boolean isDateLike() {
     return this == DATE || this == TIME || this == TIMESTAMP;
   }
 
-  String displayName() {
+  public String displayName() {
     return switch (this) {
       case INTEGER -> "integer";
       case INTEGER64 -> "bigint";

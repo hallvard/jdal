@@ -1,9 +1,9 @@
-package dev.jdal.sql;
+package dev.jdal.expr;
 
 import dev.jdal.core.Diagnostics;
 import dev.jdal.core.JdalException;
-import dev.jdal.sql.Ast.*;
-import dev.jdal.sql.Bound.*;
+import dev.jdal.expr.Ast.*;
+import dev.jdal.expr.Bound.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -13,19 +13,19 @@ import java.util.Locale;
  * SWQGeneralChecker} and the automatic promotions of constants (integer to float, string to number,
  * string to timestamp).
  */
-final class Binder {
+public final class Binder {
 
   private final FieldList fields;
   private final boolean allowSecondaryTables;
   private final boolean allowMismatchOnFieldComparison;
 
-  Binder(FieldList fields, boolean allowSecondaryTables, boolean allowMismatchOnFieldComparison) {
+  public Binder(FieldList fields, boolean allowSecondaryTables, boolean allowMismatchOnFieldComparison) {
     this.fields = fields;
     this.allowSecondaryTables = allowSecondaryTables;
     this.allowMismatchOnFieldComparison = allowMismatchOnFieldComparison;
   }
 
-  Bound bind(Expr e) {
+  public Bound bind(Expr e) {
     return switch (e) {
       case Const c -> new BConst(c.value());
       case Col c -> column(c);

@@ -17,7 +17,7 @@ import dev.jdal.feature.ObjectPart;
 import dev.jdal.geom.Envelope;
 import dev.jdal.json.JsonValue;
 import dev.jdal.sql.FilterNames;
-import dev.jdal.sql.WhereRewriter;
+import dev.jdal.expr.WhereRewriter;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;

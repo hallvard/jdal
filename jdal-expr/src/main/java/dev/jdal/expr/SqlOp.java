@@ -1,7 +1,7 @@
-package dev.jdal.sql;
+package dev.jdal.expr;
 
 /** Operators and functions. The aggregates must stay contiguous. */
-enum SqlOp {
+public enum SqlOp {
   OR("OR"),
   AND("AND"),
   NOT("NOT"),
@@ -33,13 +33,13 @@ enum SqlOp {
   STDDEV_SAMP("STDDEV_SAMP"),
   CAST("CAST");
 
-  final String sqlName;
+  public final String sqlName;
 
   SqlOp(String sqlName) {
     this.sqlName = sqlName;
   }
 
-  boolean isAggregate() {
+  public boolean isAggregate() {
     return ordinal() >= AVG.ordinal() && ordinal() <= STDDEV_SAMP.ordinal();
   }
 
@@ -47,7 +47,7 @@ enum SqlOp {
    * The function with this name (case-insensitive) that can be called as {@code name(args)}, or
    * null.
    */
-  static SqlOp function(String name) {
+  public static SqlOp function(String name) {
     for (SqlOp op : values()) {
       if (op.sqlName.equalsIgnoreCase(name)
           && (op == CONCAT || op == SUBSTR || op == HSTORE_GET_VALUE || op.isAggregate())) {

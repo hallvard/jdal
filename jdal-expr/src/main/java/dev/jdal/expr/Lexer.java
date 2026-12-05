@@ -1,4 +1,4 @@
-package dev.jdal.sql;
+package dev.jdal.expr;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -6,9 +6,9 @@ import java.util.Locale;
 import java.util.Set;
 
 /** Tokenizer for OGR SQL: SQL92 quoting, case-insensitive keywords, C-like numbers. */
-final class Lexer {
+public final class Lexer {
 
-  enum Kind {
+  public enum Kind {
     INTEGER,
     FLOAT,
     STRING,
@@ -18,16 +18,16 @@ final class Lexer {
     EOF
   }
 
-  record Token(Kind kind, String text, Val value, boolean quoted, int pos) {
-    boolean isKeyword(String k) {
+  public record Token(Kind kind, String text, Val value, boolean quoted, int pos) {
+    public boolean isKeyword(String k) {
       return kind == Kind.KEYWORD && text.equals(k);
     }
 
-    boolean isSymbol(String s) {
+    public boolean isSymbol(String s) {
       return kind == Kind.SYMBOL && text.equals(s);
     }
 
-    String describe() {
+    public String describe() {
       return switch (kind) {
         case EOF -> "end of string";
         case INTEGER -> "integer number";
@@ -76,7 +76,7 @@ final class Lexer {
 
   private Lexer() {}
 
-  static List<Token> tokenize(String sql) {
+  public static List<Token> tokenize(String sql) {
     List<Token> out = new ArrayList<>();
     int i = 0, n = sql.length();
     while (true) {
