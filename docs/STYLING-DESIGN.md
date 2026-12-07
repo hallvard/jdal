@@ -242,11 +242,12 @@ Not yet in place: schema validation (there is no SLD writer yet) and any real SL
 
 - Server (done): the configuration lists style files per collection, by name. `items?f=svg` draws
   the features of a box in Web Mercator, `items/{id}?f=svg` one of them,
-  `collections/{id}/legend` gives the legend, and `items?f=html` is a Leaflet map with the SVG
+  `collections/{id}/legend` gives the legend, `/map?collections=a,b` a map of several (a layer
+  each, switched on and off), and `items?f=html` of one: Leaflet with the SVG
   over a background, asked for again after each zoom and when the view leaves what was asked for.
   Both `jdal serve` and the Jakarta REST adapter, through `FeatureApi`.
 - Server, not done: resources of the draft OGC API - Styles (`/styles`), OGC API - Maps (`/map`,
-  which the same drawing could serve), several collections in one map, `Accept` negotiation.
+  which the same drawing could serve), several collections in one picture, `Accept` negotiation.
 - CLI: `jdal style` converts a style and writes its legend, printing the loss report. (done)
 - Large layers in a MapLibre client need vector tiles, which jdal does not have.
 
@@ -285,5 +286,5 @@ zoom levels, takes ground scales instead: the two differ by the cosine of the la
 be settled against our own styles. Where no rule applies, nothing is read.
 
 The page (`items?f=html`) is a fixed template with Leaflet, served by the API from its WebJar. A
-configurable template, and several collections, are not designed. A picture holds at most 10000
+configurable template is not designed. A picture holds at most 10000
 features. Nothing is cached, and nothing is clipped to the box: a large geometry is written whole.

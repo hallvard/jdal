@@ -75,6 +75,24 @@ final class Maps {
   }
 
   /**
+   * How low a collection belongs in a map of several, higher being lower: 2 if its default style
+   * fills areas, 1 if it draws lines, else 0. Judged by the style, since the geometry type of a
+   * table often says nothing.
+   */
+  int depth(Collection c) {
+    int depth = 0;
+    for (LayerStyle layer : styles(c).values().iterator().next().layers()) {
+      for (Rule rule : layer.rules()) {
+        for (Symbolizer symbolizer : rule.symbolizers()) {
+          if (symbolizer instanceof Symbolizer.Fill) return 2;
+          if (symbolizer instanceof Symbolizer.Line) depth = 1;
+        }
+      }
+    }
+    return depth;
+  }
+
+  /**
    * Reads the styles of a collection, once.
    *
    * @throws JdalException if one cannot be read or is not about the collection

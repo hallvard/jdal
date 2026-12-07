@@ -211,6 +211,7 @@ http://127.0.0.1:8080/collections/roads/items?f=html                # zoomable m
 http://127.0.0.1:8080/collections/roads/items?f=svg&bbox=10,59,11,60&width=1200
 http://127.0.0.1:8080/collections/roads/items/17?f=svg              # one feature
 http://127.0.0.1:8080/collections/roads/legend                      # SVG
+http://127.0.0.1:8080/map?collections=areas,roads                   # several, the lowest first
 ```
 
 - `f=svg` draws the features in Web Mercator. It takes `bbox`, `bbox-crs`, `datetime` and field
@@ -220,6 +221,9 @@ http://127.0.0.1:8080/collections/roads/legend                      # SVG
 - `f=html` is a Leaflet map with those pictures over a background, a legend, and a click for
   properties. `bbox` sets where it starts; field filters apply to what it shows. Ask for it with
   `f=html`: a browser's `Accept` header does not select it.
+- `/map` is one map of several collections, each a layer with its own switch, style choice and
+  legend. Without `collections` it shows those with configured styles, ordered by what their first
+  style draws: fills lowest, then lines, then symbols. It takes `bbox`, but no field filters.
 - Styles come from a configuration file (below); without one a plain style is used. Relative paths
   start from the file's directory:
 

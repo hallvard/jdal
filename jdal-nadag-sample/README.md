@@ -56,7 +56,9 @@ and about 1 km by 1 km in Trondheim, with the data of the methods, was over 100,
 
 ## Map views
 
-    map/serve.sh -p 8089      # then http://127.0.0.1:8089/collections/geotekniskborehull/items?f=html
+    map/serve.sh -p 8089      # then http://127.0.0.1:8089/map?bbox=10.38,63.415,10.42,63.435
+
+One collection alone: `/collections/geotekniskborehull/items?f=html`.
 
 The server's own map view of `geotekniskborehull` and `geotekniskunders` with NGU's look
 (`map/ngu/`, investigation areas only at zoom 11 to 15) or `map/nadag-example.sld` (made up), a

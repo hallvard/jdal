@@ -5,10 +5,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Map;
 
-/** The HTML view of a collection, and the files it loads. */
+/** The HTML map of one or more collections, and the files it loads. */
 final class MapPage {
 
   private static final String LEAFLET = "/META-INF/resources/webjars/leaflet/1.9.4/dist/";
@@ -52,14 +51,9 @@ final class MapPage {
    * @param base the URL the API is mounted at
    * @param config what the script of the page is told
    */
-  static String page(String base, String title, Map<String, Object> config, List<String> styles) {
-    StringBuilder choices = new StringBuilder();
-    for (String style : styles) {
-      choices.append("<option>").append(escape(style)).append("</option>");
-    }
+  static String page(String base, String title, Map<String, Object> config) {
     return new String(read("map.html"), StandardCharsets.UTF_8)
         .replace("{{assets}}", escape(base + "/assets"))
-        .replace("{{styles}}", choices)
         // last, as data goes into them
         .replace("{{config}}", escape(Json.write(Json.of(config))))
         .replace("{{title}}", escape(title));

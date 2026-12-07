@@ -10,8 +10,10 @@ import dev.jdal.feature.Feature;
 import dev.jdal.feature.FeatureType;
 import dev.jdal.feature.FieldDefn;
 import dev.jdal.feature.FieldType;
+import dev.jdal.geom.Geometry;
 import dev.jdal.geom.GeometryType;
 import dev.jdal.geom.Point;
+import dev.jdal.geom.Wkt;
 import dev.jdal.srs.SpatialReference;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -205,7 +207,8 @@ class MapViewTest {
       assertTrue(page.body().contains("<title>Weather &lt;stations></title>")
           || page.body().contains("<title>Weather &lt;stations&gt;</title>"), page.body());
       assertTrue(page.body().contains("http://localhost/api/assets/leaflet/leaflet.js"));
-      assertTrue(page.body().contains("<option>height</option>"), page.body());
+      assertTrue(
+          page.body().contains("&quot;styles&quot;:[&quot;height&quot;]"), page.body());
       // what the request says stays inside the attribute
       assertEquals(2, count(page.body(), "<script"), page.body());
       assertTrue(page.body().contains("tile.openstreetmap.org"), page.body());
@@ -214,6 +217,49 @@ class MapViewTest {
     }
     try (FeatureApi api = api(", \"background\": false")) {
       assertTrue(get(api, ITEMS, "f=html").body().contains("&quot;background&quot;:null"));
+    }
+  }
+
+  @Test
+  void showsSeveralCollectionsInOneMap() throws IOException {
+    try (Dataset ds = Jdal.open(dir.resolve("stations.gpkg").toString(), true, Map.of())) {
+      Layer l =
+          ds.createLayer(
+              FeatureType.of(
+                  "zones",
+                  GeometryType.UNKNOWN,
+                  SpatialReference.WGS84,
+                  List.of(FieldDefn.of("name", FieldType.STRING))),
+              Map.of());
+      l.insert(
+          Feature.builder(l.type())
+              .geometry((Geometry) Wkt.read("POLYGON ((10 59, 11 59, 11 60, 10 59))"))
+              .build());
+    }
+    Files.writeString(
+        dir.resolve("zones.json"),
+        "{\"version\":8,\"layers\":[{\"id\":\"a\",\"type\":\"fill\",\"source\":\"zones\"}]}");
+    String styled =
+        ", \"collections\": {\"stations\": {\"styles\": {\"height\": \"height.sld\"}},"
+            + " \"zones\": {\"styles\": {\"plain\": \"zones.json\"}}}";
+    try (FeatureApi api = api(styled)) {
+      // those with styles, fills below symbols
+      Answer page = get(api, "/map", null);
+      assertEquals(200, page.status(), page.body());
+      assertEquals("text/html;charset=utf-8", page.type());
+      assertTrue(page.body().indexOf("/zones/items") < page.body().indexOf("/stations/items"));
+      assertTrue(get(api, "/", null).body().contains("/api/map"));
+      // named ones, in the order given
+      Answer named = get(api, "/map", "collections=stations,zones&bbox=10,59,11,60&f=html");
+      assertTrue(named.body().indexOf("/stations/items") < named.body().indexOf("/zones/items"));
+      assertEquals(404, get(api, "/map", "collections=nothing").status());
+      assertEquals(400, get(api, "/map", "f=json").status());
+      assertEquals(400, get(api, "/map", "name=x").status());
+    }
+    try (FeatureApi api = api("")) {
+      assertEquals(400, get(api, "/map", null).status());
+      assertEquals(200, get(api, "/map", "collections=zones").status());
+      assertFalse(get(api, "/", null).body().contains("/api/map"));
     }
   }
 

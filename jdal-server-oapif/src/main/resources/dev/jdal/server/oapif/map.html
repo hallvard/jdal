@@ -8,14 +8,9 @@
 <link rel="stylesheet" href="{{assets}}/map.css">
 </head>
 <body>
-<header>
-  <h1>{{title}}</h1>
-  <label>Style <select id="style">{{styles}}</select></label>
-  <span id="status" role="status"></span>
-  <a id="json">GeoJSON</a>
-</header>
+<header><h1>{{title}}</h1></header>
 <main id="map" data-config="{{config}}"></main>
-<aside><img id="legend" alt="Legend"></aside>
+<aside id="layers"></aside>
 <script src="{{assets}}/leaflet/leaflet.js"></script>
 <script src="{{assets}}/map.js"></script>
 </body>

@@ -1,12 +1,8 @@
-'use strict';
-// A background map with the features of one collection drawn by the server on top, as SVG.
-// What it shows is asked for again when the map has moved out of it or been zoomed.
+// A background map with the features of collections drawn by the server on top, as SVG, a layer
+// each. What a layer shows is asked for again when the map has moved out of it or been zoomed.
 (() => {
   const element = document.getElementById('map');
   const config = JSON.parse(element.dataset.config);
-  const style = document.getElementById('style');
-  const status = document.getElementById('status');
-  const legend = document.getElementById('legend');
 
   const map = L.map(element);
   if (config.background) {
@@ -21,19 +17,72 @@
     map.setView([0, 0], 2);
   }
 
-  const query = params => new URLSearchParams([...config.filters, ...params]).toString();
-  document.getElementById('json').href = config.items + '?' + query([['f', 'json']]);
-
-  let shown = null;     // {overlay, bounds, zoom, style, truncated}
-  let pending = null;
-
   const clamp = (v, limit) => Math.max(-limit, Math.min(limit, v));
 
-  async function refresh() {
+  function make(tag, parent, text) {
+    const made = parent.appendChild(document.createElement(tag));
+    if (text !== undefined) made.textContent = text;
+    return made;
+  }
+
+  // the layers, the lowest first, each with its place in the panel
+  const panel = document.getElementById('layers');
+  L.DomEvent.disableClickPropagation(panel);
+  L.DomEvent.disableScrollPropagation(panel);
+  const layers = config.layers.map((layer, number) => {
+    const name = 'features-' + number;
+    // a pane of its own keeps it in its place, however often it is drawn anew
+    map.createPane(name).style.zIndex = 400 + number;
+    const section = panel.insertBefore(document.createElement('section'), panel.firstChild);
+    const label = make('label', section);
+    const on = make('input', label);
+    on.type = 'checkbox';
+    on.checked = true;
+    label.append(layer.title);
+    const row = make('div', section);
+    row.className = 'row';
+    const style = make('select', row);
+    style.setAttribute('aria-label', 'Style of ' + layer.title);
+    for (const choice of layer.styles) make('option', style, choice);
+    style.hidden = layer.styles.length < 2;
+    const json = make('a', row, 'GeoJSON');
+    const status = make('div', section);
+    status.className = 'status';
+    status.setAttribute('role', 'status');
+    const legend = make('img', section);
+    legend.alt = 'Legend of ' + layer.title;
+    const result = {
+      ...layer, legendUrl: layer.legend, pane: name, on, style, status, legend,
+      shown: null,  // {overlay, bounds, zoom, style, truncated}
+      pending: null
+    };
+    json.href = layer.items + '?' + query(result, [['f', 'json']]);
+    on.addEventListener('change', () => on.checked ? refresh(result) : hide(result));
+    style.addEventListener('change', () => refresh(result));
+    return result;
+  });
+
+  function query(layer, params) {
+    return new URLSearchParams([...layer.filters, ...params]).toString();
+  }
+
+  function hide(layer) {
+    if (layer.pending) layer.pending.abort();
+    layer.pending = null;
+    if (layer.shown) layer.shown.overlay.remove();
+    layer.shown = null;
+    layer.status.textContent = '';
+    layer.legend.removeAttribute('src');
+  }
+
+  async function refresh(layer) {
+    if (!layer.on.checked) return;
     const view = map.getBounds();
     const zoom = map.getZoom();
-    if (shown && shown.zoom === zoom && shown.style === style.value && !shown.truncated
-        && shown.bounds.contains(view)) {
+    const asked = layer.style.value;
+    const had = layer.shown;
+    if (had && had.zoom === zoom && had.style === asked && !had.truncated
+        && had.bounds.contains(view)) {
       return;
     }
     // more than is seen, so that small moves need no new picture
@@ -50,12 +99,11 @@
     const height = (high.y - low.y) / resolution;
     width = Math.max(1, Math.floor(width * Math.min(1, 4096 / Math.max(width, height))));
 
-    if (pending) pending.abort();
-    const request = pending = new AbortController();
-    const asked = style.value;
-    status.textContent = 'Loading …';
+    if (layer.pending) layer.pending.abort();
+    const request = layer.pending = new AbortController();
+    layer.status.textContent = 'Loading …';
     try {
-      const response = await fetch(config.items + '?' + query([
+      const response = await fetch(layer.items + '?' + query(layer, [
         ['f', 'svg'], ['style', asked], ['width', width],
         ['bbox', [low.x, low.y, high.x, high.y].join(',')],
         ['bbox-crs', 'http://www.opengis.net/def/crs/EPSG/0/3857']
@@ -63,45 +111,48 @@
       if (!response.ok) {
         throw new Error((await response.json().catch(() => ({}))).description || response.status);
       }
-      const document_ = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
-      if (request !== pending) return;
-      const svg = document.importNode(document_.documentElement, true);
-      const overlay = L.svgOverlay(svg, bounds, {interactive: true}).addTo(map);
-      svg.addEventListener('click', clicked);
-      if (shown) shown.overlay.remove();
+      const parsed = new DOMParser().parseFromString(await response.text(), 'image/svg+xml');
+      if (request !== layer.pending) return;
+      const svg = document.importNode(parsed.documentElement, true);
+      const overlay = L.svgOverlay(svg, bounds, {interactive: true, pane: layer.pane}).addTo(map);
+      svg.addEventListener('click', event => clicked(layer, event));
+      if (layer.shown) layer.shown.overlay.remove();
       const truncated = svg.dataset.truncated === 'true';
-      shown = {overlay, bounds, zoom, style: asked, truncated};
+      layer.shown = {overlay, bounds, zoom, style: asked, truncated};
       const hidden = svg.dataset.hidden === 'true';
-      status.textContent = hidden
+      layer.status.textContent = hidden
         ? 'The style shows nothing at this zoom level'
         : truncated
           ? 'Only the first ' + svg.dataset.count + ' features are shown: zoom in'
           : svg.dataset.count + ' features';
       if (hidden) {
-        legend.removeAttribute('src');
+        layer.legend.removeAttribute('src');
       } else {
-        legend.src = config.legend + '?' + new URLSearchParams(
-          {style: asked, 'scale-denominator': svg.dataset.scale});
+        layer.legend.src = layer.legendUrl + '?'
+          + new URLSearchParams({style: asked, 'scale-denominator': svg.dataset.scale});
       }
     } catch (error) {
-      if (error.name !== 'AbortError') status.textContent = 'Failed: ' + error.message;
+      if (error.name !== 'AbortError') layer.status.textContent = 'Failed: ' + error.message;
     }
   }
 
-  async function clicked(event) {
+  async function clicked(layer, event) {
     const drawn = event.target.closest('[data-id]');
     if (!drawn || map.dragging.moved()) return;
     const at = map.mouseEventToLatLng(event);
     const response = await fetch(
-      config.items + '/' + encodeURIComponent(drawn.dataset.id) + '?f=json');
+      layer.items + '/' + encodeURIComponent(drawn.dataset.id) + '?f=json');
     if (!response.ok) return;
     const feature = await response.json();
-    L.popup({maxWidth: 420, minWidth: 300}).setLatLng(at).setContent(table(drawn.dataset.id, feature.properties)).openOn(map);
+    // clear of the zoom buttons when the map moves to show it
+    L.popup({maxWidth: 420, minWidth: 300, autoPanPaddingTopLeft: [50, 10]}).setLatLng(at)
+      .setContent(table(layer.title, drawn.dataset.id, feature.properties)).openOn(map);
   }
 
   // built of text nodes: what the data says is never taken for markup
-  function table(id, properties) {
+  function table(title, id, properties) {
     const result = document.createElement('table');
+    result.createCaption().textContent = title;
     const row = (name, value) => {
       if (value === null) return;
       const isLink = value && typeof value === 'object' && /^https?:/.test(value.href);
@@ -126,7 +177,6 @@
     return result;
   }
 
-  style.addEventListener('change', refresh);
-  map.on('moveend', refresh);
-  refresh();
+  map.on('moveend', () => layers.forEach(refresh));
+  layers.forEach(refresh);
 })();

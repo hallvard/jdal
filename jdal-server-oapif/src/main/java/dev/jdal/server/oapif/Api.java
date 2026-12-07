@@ -24,7 +24,9 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -171,15 +173,22 @@ final class Api {
     // features can also be drawn, and shown on a map
     boolean picture = features && "svg".equals(f) && path.size() <= 4;
     boolean page = features && "html".equals(f) && path.size() == 3;
-    if (!download && f != null && !f.equals("json") && !f.equals("geojson") && !picture && !page) {
+    // the map of several collections is only a page
+    boolean map = path.size() == 1 && path.getFirst().equals("map");
+    if (map && f != null && !f.equals("html")) {
+      throw ApiException.badParameter("Unsupported format: " + f);
+    }
+    if (!download && !map && f != null && !f.equals("json") && !f.equals("geojson")
+        && !picture && !page) {
       throw ApiException.badParameter("Unsupported format: " + f);
     }
     boolean legend =
         path.size() == 3 && path.getFirst().equals("collections") && path.get(2).equals("legend");
-    if (!features && !download && !legend) allow(params, Set.of("f"));
+    if (!features && !download && !legend && !map) allow(params, Set.of("f"));
     if (download) return download(Download.of(params, collections, areas), base);
 
     if (path.isEmpty()) return landingPage(base);
+    if (map) return map(params, base);
     switch (path.getFirst()) {
       case "conformance" -> {
         if (path.size() == 1) return conformance();
@@ -262,6 +271,7 @@ final class Api {
                 link(base + "/api", "service-desc", OPENAPI),
                 link(base + "/conformance", "conformance", Response.JSON),
                 link(base + "/collections", "data", Response.JSON)));
+    if (!styled().isEmpty()) links.add(link(base + "/map", "alternate", Response.HTML));
     if (downloads()) links.add(link(base + "/download", "enclosure", Download.MEDIA_TYPE));
     return Response.json(
         JsonObject.builder()
@@ -393,6 +403,12 @@ final class Api {
             path("collectionId"),
             query("style", Map.of("type", "string")),
             query("scale-denominator", Map.of("type", "number"))));
+    paths.put(
+        "/map",
+        operation(
+            "Map page of several collections (HTML)",
+            query("collections", Map.of("type", "array", "items", Map.of("type", "string"))),
+            query("bbox", Map.of("type", "array", "items", Map.of("type", "number")))));
     if (downloads()) paths.put("/download", downloadOperations());
     return (JsonObject)
         Json.of(
@@ -707,34 +723,90 @@ final class Api {
         (name, value) -> {
           if (!own.contains(name)) filters.add(List.of(name, value));
         });
-    String url = collectionUrl(c, base);
-    List<String> styles = new ArrayList<>(maps.styles(c).keySet());
+    return mapPage(c.title(), List.of(c), filters, params, base);
+  }
+
+  /** The map page of several collections, those named drawn over each other in that order. */
+  private Response map(Map<String, String> params, String base) {
+    allow(params, Set.of("f", "collections", "bbox", "bbox-crs"));
+    List<Collection> shown = new ArrayList<>();
+    String names = params.get("collections");
+    if (names == null) {
+      shown.addAll(styled());
+      if (shown.isEmpty()) {
+        throw ApiException.badParameter("Say which collections to show: collections=a,b");
+      }
+    } else {
+      for (String name : new LinkedHashSet<>(List.of(names.split(",")))) {
+        Collection c = collections.get(name);
+        if (c == null) throw ApiException.notFound("No collection " + name);
+        if (!c.hasGeometry()) throw ApiException.badParameter(name + " has no geometry to show");
+        shown.add(c);
+      }
+    }
+    return mapPage(options.title(), shown, List.of(), params, base);
+  }
+
+  /** The collections with styles of their own, fills lowest and points on top, so as to be seen. */
+  private List<Collection> styled() {
+    return options.maps().styles().keySet().stream()
+        .map(collections::get)
+        .filter(c -> c != null && c.hasGeometry())
+        .sorted(Comparator.comparingInt(maps::depth).reversed().thenComparing(Collection::id))
+        .toList();
+  }
+
+  /**
+   * @param shown the collections, the lowest first
+   * @param filters field filters, applied to each of them
+   */
+  private Response mapPage(
+      String title,
+      List<Collection> shown,
+      List<List<String>> filters,
+      Map<String, String> params,
+      String base) {
     String style = params.get("style");
-    if (style != null && styles.remove(style)) styles.addFirst(style);
-    Map<String, Object> config = new LinkedHashMap<>();
-    config.put("items", url + "/items");
-    config.put("legend", url + "/legend");
-    config.put("filters", filters);
-    config.put("background", maps.options().background());
-    config.put("attribution", maps.options().attribution());
+    List<Map<String, Object>> layers = new ArrayList<>();
+    for (Collection c : shown) {
+      String url = collectionUrl(c, base);
+      List<String> styles = new ArrayList<>(maps.styles(c).keySet());
+      if (style != null && styles.remove(style)) styles.addFirst(style);
+      Map<String, Object> layer = new LinkedHashMap<>();
+      layer.put("title", c.title());
+      layer.put("items", url + "/items");
+      layer.put("legend", url + "/legend");
+      layer.put("styles", styles);
+      layer.put("filters", filters);
+      layers.add(layer);
+    }
     Envelope box = null;
-    if (params.containsKey("bbox")) {
-      double[] v = box(params.get("bbox"), crs(c, params, "bbox-crs"));
-      Crs crs = crs(c, params, "bbox-crs");
+    String text = params.get("bbox");
+    if (text != null) {
+      Crs crs = crs(shown.getFirst(), params, "bbox-crs");
+      double[] v = box(text, crs);
       try {
         box =
             Collection.project(
                 new Envelope(v[0], v[1], v[2], v[3]), crs.srs(), SpatialReference.WGS84);
       } catch (TransformException | IllegalArgumentException e) {
-        throw ApiException.badParameter("bbox cannot be shown: " + params.get("bbox"));
+        throw ApiException.badParameter("bbox cannot be shown: " + text);
       }
     } else {
-      box = c.extent().filter(e -> !e.isEmpty()).orElse(null);
+      for (Collection c : shown) {
+        Envelope e = c.extent().orElse(Envelope.EMPTY);
+        if (e.isEmpty()) continue;
+        box = box == null ? e : box.union(e);
+      }
     }
+    Map<String, Object> config = new LinkedHashMap<>();
+    config.put("layers", layers);
+    config.put("background", maps.options().background());
+    config.put("attribution", maps.options().attribution());
     config.put(
         "bbox",
         box == null ? null : List.of(box.minX(), box.minY(), box.maxX(), box.maxY()));
-    return Response.text(Response.HTML, MapPage.page(base, c.title(), config, styles));
+    return Response.text(Response.HTML, MapPage.page(base, title, config));
   }
 
   private Response item(Collection c, String id, Map<String, String> params, String base) {
