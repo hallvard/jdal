@@ -116,6 +116,35 @@ class PgIntegrationTest {
   }
 
   @Test
+  void anIntegerKeyIsAFieldOnlyOnRequest() {
+    try (Dataset ds = Jdal.open(conn, true, Map.of())) {
+      ds.executeSql("DROP TABLE IF EXISTS jdal_it_int", "PostgreSQL");
+      ds.executeSql("CREATE TABLE jdal_it_int (bronnnr int PRIMARY KEY, n int)", "PostgreSQL");
+      ds.executeSql("INSERT INTO jdal_it_int VALUES (7, 1), (9, 2)", "PostgreSQL");
+    }
+    try {
+      try (Dataset ds = Jdal.open(conn)) {
+        Layer l = ds.requireLayer("jdal_it_int");
+        assertEquals(List.of("n"), l.type().fields().stream().map(FieldDefn::name).toList());
+        assertEquals(9, l.feature(9).orElseThrow().fid());
+      }
+      try (Dataset ds = Jdal.open(conn, false, Map.of("FID_AS_FIELD", "YES"))) {
+        Layer l = ds.requireLayer("jdal_it_int");
+        assertEquals(
+            List.of("bronnnr", "n"), l.type().fields().stream().map(FieldDefn::name).toList());
+        var f = l.feature(9).orElseThrow();
+        assertEquals(9, f.fid());
+        assertEquals(9, ((Number) f.get("bronnnr")).intValue());
+        assertEquals(2, ((Number) f.get("n")).intValue());
+      }
+    } finally {
+      try (Dataset ds = Jdal.open(conn, true, Map.of())) {
+        ds.executeSql("DROP TABLE IF EXISTS jdal_it_int", "PostgreSQL");
+      }
+    }
+  }
+
+  @Test
   void valuesAreMatchedExactly() {
     try (Dataset ds = Jdal.open(conn, true, Map.of())) {
       ds.executeSql("DROP TABLE IF EXISTS jdal_it_values", "PostgreSQL");

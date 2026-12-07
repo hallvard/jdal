@@ -93,7 +93,9 @@ every field except lists, binary and names of other parameters, plus the geometr
 A PostGIS table with several geometry columns has the first by name as its geometry; a mapping
 chooses another (`"layers": {"veg": {"geometry": "posisjon"}}`), and the others are left out.
 
-PostGIS takes GDAL's open options `USER`, `PASSWORD` and `ACTIVE_SCHEMA`, e.g. with a `jdbc:` URL.
+PostGIS takes GDAL's open options `USER`, `PASSWORD` and `ACTIVE_SCHEMA`, e.g. with a `jdbc:` URL. jdal's `FID_AS_FIELD=YES`
+also lists an integer primary key as a field (GDAL leaves it out, as it is the fid), for reading: a
+mapping can then name it, e.g. `"fields": {"bronnnr": "brønnNr"}`.
 
 A feature's id, in `items/{id}`, is the source's fid, unless the layer has an **id field**: a text
 or UUID primary key in PostGIS, or what a mapping names (`"layers": {"veg": {"id": "lokalid"}}`,

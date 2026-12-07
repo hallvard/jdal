@@ -122,7 +122,7 @@ final class PgLayer implements Layer {
       try (ResultSet rs = ps.executeQuery()) {
         while (rs.next()) {
           String name = rs.getString(1), udt = rs.getString(2);
-          if (name.equals(geomCol) || name.equals(fid)) continue;
+          if (name.equals(geomCol) || (name.equals(fid) && !ds.fidAsField())) continue;
           if (udt.equals("geometry") || udt.equals("geography")) continue;
           FieldDefn f =
               PgTypes.fieldFor(name, udt, rs.getInt(3), rs.getInt(4), rs.getInt(5))

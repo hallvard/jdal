@@ -17,7 +17,8 @@
       "options": {
         "USER": "${nadag.distribution.db.user}",
         "PASSWORD": "${nadag.distribution.db.password}",
-        "ACTIVE_SCHEMA": "grunnundersokelser"
+        "ACTIVE_SCHEMA": "grunnundersokelser",
+        "FID_AS_FIELD": "YES"
       },
       "layers": [
         "blokkprove",
@@ -94,7 +95,18 @@
         },
         "layers": {
           "blokkprove": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "provetype",
+              "densitetprovetaking",
+              "miljotekniskundersokelse",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -110,7 +122,20 @@
             }
           },
           "deformasjonmaledata": {
-            "drop": ["objtype"],
+            "keep": [
+              "maledato",
+              "maletidspunkt",
+              "deformasjonobservasjonkode",
+              "observasjonmerknad",
+              "setning",
+              "deformasjonx",
+              "deformasjony",
+              "deformasjonz",
+              "ergyldig",
+              "boretlengde",
+              "observasjonkode",
+              "tilhorerdeformasjonmaling_fk"
+            ],
             "fields": {
               "maledato": "måleDato",
               "maletidspunkt": "måleTidspunkt",
@@ -125,7 +150,53 @@
             }
           },
           "deformasjonmaling": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "datafangstdato",
+              "digitaliseringsmalestokk",
+              "navnerom",
+              "versjonid",
+              "malemetode",
+              "malemetodehoyde",
+              "noyaktighet",
+              "noyaktighethoyde",
+              "oppdateringsdato",
+              "observasjonstart",
+              "observasjonslutt",
+              "observator",
+              "opphav",
+              "borebeskrivelse",
+              "boretazimuth",
+              "borethelningsgrad",
+              "boretlengde",
+              "borlengdekvalitet",
+              "borlengdetilberg",
+              "dybdefragittposisjon",
+              "dybdefravannoverflaten",
+              "lenketiltileggsinfo",
+              "verforholdvedboring",
+              "hoyde",
+              "hoydereferanse",
+              "undersokelsenr",
+              "eksternid",
+              "eksternnavnerom",
+              "eksternversjonid",
+              "eksternleveringdato",
+              "opprettetdato",
+              "dybdegrunnvannstand",
+              "forboretdiameter",
+              "forboretlengde",
+              "forboringmetode",
+              "stoppkode",
+              "forboretstartlengde",
+              "absoluttverdi",
+              "installasjontidspunkt",
+              "installasjonniva",
+              "malertype",
+              "malepunkt",
+              "tilhorergb_fk"
+            ],
             "fields": {
               "digitaliseringsmalestokk": "digitaliseringsmålestokk",
               "observasjonstart": "observasjonStart",
@@ -184,7 +255,15 @@
             }
           },
           "deformasjonovervakningdata": {
-            "drop": ["objtype"],
+            "keep": [
+              "nedrealarmniva",
+              "ovrealarmniva",
+              "maledato",
+              "maletidspunkt",
+              "observasjonmerknad",
+              "akvifer",
+              "tilhorerdeformasjonmaling_fk"
+            ],
             "fields": {
               "nedrealarmniva": "nedreAlarmNivå",
               "ovrealarmniva": "øvreAlarmNivå",
@@ -194,7 +273,20 @@
             }
           },
           "dilatometertest": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "insituteststarttidspunkt",
+              "insitutestslutttidspunkt",
+              "materialindeks",
+              "horisontalspenningindeks",
+              "dilatometermodulus",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -212,7 +304,16 @@
             }
           },
           "dilatometertestdata": {
-            "drop": ["objtype"],
+            "keep": [
+              "boretdybde",
+              "observasjonmerknad",
+              "observasjonkode",
+              "kontakttrykkp0",
+              "ekspansjontrykkp1",
+              "horisontalkraft",
+              "poretrykk",
+              "dilatometertest_fk"
+            ],
             "fields": {
               "boretdybde": "boretDybde",
               "observasjonmerknad": "observasjonMerknad",
@@ -223,7 +324,21 @@
             }
           },
           "dissipasjondata": {
-            "drop": ["objtype"],
+            "keep": [
+              "boretdybde",
+              "dissipasjonsporetrykku1",
+              "dissipasjonsporetrykku2",
+              "dissipasjonsporetrykku3",
+              "dissipasjonstidspunkt",
+              "friksjon",
+              "observasjonkode",
+              "observasjonmerknad",
+              "poretrykk1",
+              "poretrykk2",
+              "poretrykk3",
+              "spissmotstand",
+              "trykksondering_fk"
+            ],
             "fields": {
               "boretdybde": "boretDybde",
               "dissipasjonsporetrykku1": "dissipasjonsPoretrykkU1",
@@ -235,7 +350,17 @@
             }
           },
           "dynamisksondering": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "torvtykkelse",
+              "antproveuttakforstyrretmatr",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -250,7 +375,20 @@
             }
           },
           "dynamisksonderingdata": {
-            "drop": ["objtype"],
+            "keep": [
+              "boretlengde",
+              "dreiemoment",
+              "fallhoyde",
+              "harrotasjon",
+              "nedpressingtid",
+              "observasjonkode",
+              "observasjonmerknad",
+              "proveuttaknummer",
+              "rammotstand",
+              "rotasjonhastighet",
+              "slagfrekvens",
+              "dynamisksondering_fk"
+            ],
             "fields": {
               "boretlengde": "boretLengde",
               "dreiemoment": "dreieMoment",
@@ -265,9 +403,21 @@
               "slagfrekvens": "slagFrekvens"
             }
           },
-          "gassdata": {"drop": ["objtype"], "fields": {"ch4": "CH4", "hg": "HG"}},
+          "gassdata": {"keep": ["ch4", "hg", "gassmaling_fk"], "fields": {"ch4": "CH4", "hg": "HG"}},
           "gassmaling": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "insituteststarttidspunkt",
+              "insitutestslutttidspunkt",
+              "plassering",
+              "byggnummer",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -283,7 +433,18 @@
             }
           },
           "gassprove": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "provetype",
+              "densitetprovetaking",
+              "miljotekniskundersokelse",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -299,7 +460,35 @@
             }
           },
           "geotekniskborehull": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "datafangstdato",
+              "digitaliseringsmalestokk",
+              "navnerom",
+              "versjonid",
+              "malemetode",
+              "malemetodehoyde",
+              "noyaktighet",
+              "noyaktighethoyde",
+              "oppdateringsdato",
+              "antallborehullundersokelser",
+              "beskrivelse",
+              "borlengdekvalitet",
+              "borlengdetilberg",
+              "borenr",
+              "hoyde",
+              "hoydereferanse",
+              "opprettetdato",
+              "eksternid",
+              "eksternnavnerom",
+              "eksternversjonid",
+              "eksternleveringdato",
+              "kvikkleirepavisning",
+              "opprinneliggeotekniskundersid",
+              "opphav",
+              "maksboretlengde"
+            ],
             "fields": {
               "digitaliseringsmalestokk": "digitaliseringsmålestokk",
               "antallborehullundersokelser": "antallBorehullUndersøkelser",
@@ -342,7 +531,48 @@
           },
           "geotekniskborehullunders": {
             "geometry": "posisjon",
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "datafangstdato",
+              "digitaliseringsmalestokk",
+              "navnerom",
+              "versjonid",
+              "malemetode",
+              "malemetodehoyde",
+              "noyaktighet",
+              "noyaktighethoyde",
+              "oppdateringsdato",
+              "borebeskrivelse",
+              "boretazimuth",
+              "borethelningsgrad",
+              "boretlengde",
+              "borlengdekvalitet",
+              "borlengdetilberg",
+              "dybdefragittposisjon",
+              "dybdefravannoverflaten",
+              "lenketiltileggsinfo",
+              "opphav",
+              "undersokelseslutt",
+              "undersokelsestart",
+              "verforholdvedboring",
+              "hoyde",
+              "hoydereferanse",
+              "undersokelsenr",
+              "eksternid",
+              "eksternnavnerom",
+              "eksternversjonid",
+              "eksternleveringdato",
+              "opprettetdato",
+              "geotekniskmetode",
+              "dybdegrunnvannstand",
+              "forboretdiameter",
+              "forboretlengde",
+              "forboringmetode",
+              "stoppkode",
+              "forboretstartlengde",
+              "underspkt_fk"
+            ],
             "fields": {
               "digitaliseringsmalestokk": "digitaliseringsmålestokk",
               "borebeskrivelse": "boreBeskrivelse",
@@ -397,7 +627,27 @@
             }
           },
           "geotekniskdokument": {
-            "drop": ["objtype"],
+            "keep": [
+              "dokumentid",
+              "dokumentnokkel",
+              "dokumenttype",
+              "dokumentfilnavn",
+              "dokumenturl",
+              "innholdtype",
+              "beskrivelse",
+              "eksternid",
+              "eksternnavnerom",
+              "eksternversjonid",
+              "eksternleveringdato",
+              "dokumentnavn",
+              "opprettetdato",
+              "dokumentnr",
+              "dokumentdato",
+              "tilhorerfeltunders_fk",
+              "tilhorergu_fk",
+              "tilhorergb_fk",
+              "tilhorergbu_fk"
+            ],
             "fields": {
               "dokumentid": "dokumentID",
               "dokumentnokkel": "dokumentNøkkel",
@@ -423,7 +673,25 @@
             }
           },
           "geotekniskfeltunders": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "geotekniskfeltundersmetode",
+              "eksternid",
+              "eksternnavnerom",
+              "eksternversjonid",
+              "eksternleveringdato",
+              "opprettetdato",
+              "feltunderstype",
+              "tolkningmetode",
+              "hoydefjell",
+              "hoyde",
+              "hoydereferanse",
+              "feltundersnr",
+              "tilhorergu_fk"
+            ],
             "fields": {
               "geotekniskfeltundersmetode": "geotekniskFeltUndersMetode",
               "opprettetdato": "opprettetDato",
@@ -451,7 +719,24 @@
             }
           },
           "geotekniskproveserie": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "provetype",
+              "densitetprovetaking",
+              "miljotekniskundersokelse",
+              "provegrop",
+              "provegropkun",
+              "skovelprove",
+              "skovelprovekun",
+              "eromrort",
+              "eruforstyrret",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -473,7 +758,15 @@
             }
           },
           "geotekniskproveseriedel": {
-            "drop": ["objtype"],
+            "id": "proveseriedelid",
+            "keep": [
+              "proveseriedelid",
+              "provemetode",
+              "proveseriedelnavn",
+              "fralengde",
+              "tillengde",
+              "tilhorerproveserie_fk"
+            ],
             "fields": {
               "provemetode": "prøveMetode",
               "proveseriedelnavn": "prøveseriedelNavn",
@@ -483,7 +776,27 @@
             }
           },
           "geotekniskproveseriedeldata": {
-            "drop": ["objtype"],
+            "keep": [
+              "lagposisjon",
+              "provemetode",
+              "aksieldeformasjon",
+              "skjerfasthetudrenert",
+              "detaljertlagsammensetning",
+              "skjerfasthetomrort",
+              "densitetprovetaking",
+              "eromrort",
+              "labanalyse",
+              "flytegrense",
+              "glodetap",
+              "plastitetsgrense",
+              "sensitivitet",
+              "skjerfasthetuforstyrret",
+              "boretlengde",
+              "vanninnhold",
+              "observasjonkode",
+              "observasjonmerknad",
+              "tilhorerproveseriedel_fk"
+            ],
             "fields": {
               "lagposisjon": "lagPosisjon",
               "provemetode": "prøveMetode",
@@ -504,7 +817,26 @@
             }
           },
           "geoteknisktolketlag": {
-            "drop": ["objtype"],
+            "keep": [
+              "tolketlagid",
+              "klassifiseringmetode",
+              "hovedlagklassifiseringskode",
+              "lagbeskrivelse",
+              "tolketav",
+              "tolkettidspunkt",
+              "tolkningmerknad",
+              "navn",
+              "paterrengoverflate",
+              "vurdering",
+              "underterrengoverflate",
+              "eksternid",
+              "eksternnavnerom",
+              "eksternversjonid",
+              "eksternleveringdato",
+              "hoyde",
+              "hoydereferanse",
+              "tilhorertolketpunkt_fk"
+            ],
             "fields": {
               "tolketlagid": "tolketLagID",
               "klassifiseringmetode": "klassifiseringMetode",
@@ -531,7 +863,26 @@
             }
           },
           "geoteknisktolketpunkt": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "tolketav",
+              "tolkettidspunkt",
+              "navn",
+              "hoyde",
+              "hoydereferanse",
+              "digitaliseringsmalestokk",
+              "malemetode",
+              "malemetodehoyde",
+              "noyaktighet",
+              "noyaktighethoyde",
+              "oppdateringsdato",
+              "beskrivelse",
+              "tilhorergu_fk",
+              "tilhorergb_fk"
+            ],
             "fields": {
               "tolketav": "tolketAv",
               "tolkettidspunkt": "tolketTidspunkt",
@@ -557,7 +908,28 @@
           },
           "geotekniskunders": {
             "geometry": "omrade",
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "oppdateringsdato",
+              "beskrivelse",
+              "oppdragsgiver",
+              "oppdragstaker",
+              "prosjektnavn",
+              "undersokelseperiodefra",
+              "undersokelseperiodetil",
+              "eksternid",
+              "eksternnavnerom",
+              "eksternversjonid",
+              "eksternleveringdato",
+              "representasjonkvalitet",
+              "opprettetdato",
+              "prosjektnr",
+              "opphav",
+              "undersokelsearantatt"
+            ],
             "fields": {
               "prosjektnavn": "prosjektNavn",
               "undersokelseperiodefra": "undersøkelsePeriodeFra",
@@ -583,9 +955,20 @@
               }
             }
           },
-          "geotekniskundersokelsegrense": {"drop": ["objtype"]},
+          "geotekniskundersokelsegrense": {"keep": []},
           "graveprove": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "provetype",
+              "densitetprovetaking",
+              "miljotekniskundersokelse",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -601,7 +984,23 @@
             }
           },
           "grunnvanndata": {
-            "drop": ["objtype"],
+            "keep": [
+              "maledato",
+              "dybdegrunnvannstand",
+              "maletidspunkt",
+              "observasjonkode",
+              "observasjonmerknad",
+              "ph",
+              "ledningsevne",
+              "oksygeninnhold",
+              "temperatur",
+              "redoks",
+              "turbiditet",
+              "boretlengde",
+              "grunnvannobservasjonkode",
+              "ergyldig",
+              "grunnvannmaling_fk"
+            ],
             "fields": {
               "maledato": "måleDato",
               "dybdegrunnvannstand": "dybdeGrunnvannstand",
@@ -616,7 +1015,25 @@
             }
           },
           "grunnvannmaling": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "insituteststarttidspunkt",
+              "insitutestslutttidspunkt",
+              "erlangtidsobservasjon",
+              "filterdyp",
+              "filterlengde",
+              "filtertype",
+              "grunnvannakvifer",
+              "rorbunn",
+              "rortopp",
+              "rortype",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -639,7 +1056,14 @@
             }
           },
           "hydrauliskedata": {
-            "drop": ["objtype"],
+            "keep": [
+              "maledato",
+              "maletidspunkt",
+              "observasjonmerknad",
+              "hydrauliskkonduktivitet",
+              "dybdegrunnvannstand",
+              "hydraulisktest_fk"
+            ],
             "fields": {
               "maledato": "måleDato",
               "maletidspunkt": "måleTidspunkt",
@@ -649,7 +1073,20 @@
             }
           },
           "hydraulisktest": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "insituteststarttidspunkt",
+              "insitutestslutttidspunkt",
+              "rorbunn",
+              "rortopp",
+              "rortype",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -667,7 +1104,18 @@
             }
           },
           "kanneprove": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "provetype",
+              "densitetprovetaking",
+              "miljotekniskundersokelse",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -683,7 +1131,20 @@
             }
           },
           "kjerneboring": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "provetype",
+              "densitetprovetaking",
+              "miljotekniskundersokelse",
+              "borlengdekvalitet",
+              "borlengdetilberg",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -703,7 +1164,33 @@
             }
           },
           "kjerneboringdata": {
-            "drop": ["objtype"],
+            "keep": [
+              "boretlengde",
+              "forvitringsgrad",
+              "geologiskmaterialtekst",
+              "geologiskmaterialtype",
+              "kjerneopptak_prosent",
+              "materialstruktur",
+              "observasjonkode",
+              "observasjonmerknad",
+              "opptrekk",
+              "qverdi_ja",
+              "qverdi_jn",
+              "qverdi_jr",
+              "qverdi_jw",
+              "qverdi_q",
+              "qverdi_qerberegnet",
+              "qverdi_rqd",
+              "qverdi_srf",
+              "rockmassrating",
+              "ruhetsindeks",
+              "sprekkefrekvens",
+              "sprekkematerialtekst",
+              "sprekkematerialtype",
+              "strokfall_fall",
+              "strokfall_strok",
+              "tilhorerkjerneboring_fk"
+            ],
             "fields": {
               "boretlengde": "boretLengde",
               "geologiskmaterialtekst": "geologiskMaterialTekst",
@@ -729,7 +1216,20 @@
             }
           },
           "kjerneprove": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "provetype",
+              "densitetprovetaking",
+              "miljotekniskundersokelse",
+              "borlengdekvalitet",
+              "borlengdetilberg",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -749,7 +1249,20 @@
             }
           },
           "kombinasjonsondering": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "torvtykkelse",
+              "boretlengdeiberg",
+              "borlengdekvalitet",
+              "borlengdetilberg",
+              "makslast",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -769,7 +1282,21 @@
             }
           },
           "kombinasjonsonderingdata": {
-            "drop": ["objtype"],
+            "keep": [
+              "anvendtlast",
+              "boretlengde",
+              "dreiemoment",
+              "nedpressinghastighet",
+              "nedpressingkraft",
+              "nedpressingtid",
+              "observasjonkode",
+              "observasjonmerknad",
+              "rotasjonhastighet",
+              "slagfrekvens",
+              "spylemengde",
+              "spyletrykk",
+              "kombinasjonsondering_fk"
+            ],
             "fields": {
               "anvendtlast": "anvendtLast",
               "boretlengde": "boretLengde",
@@ -786,7 +1313,18 @@
             }
           },
           "miljoundersokelse": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "provetype",
+              "densitetprovetaking",
+              "miljotekniskundersokelse",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -802,7 +1340,18 @@
             }
           },
           "naverprove": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "provetype",
+              "densitetprovetaking",
+              "miljotekniskundersokelse",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -818,7 +1367,15 @@
             }
           },
           "overvakningdata": {
-            "drop": ["objtype"],
+            "keep": [
+              "akvifer",
+              "maletidspunkt",
+              "nedrealarmniva",
+              "ovrealarmniva",
+              "maledato",
+              "observasjonmerknad",
+              "grunnvannmaling_fk"
+            ],
             "fields": {
               "maletidspunkt": "måleTidspunkt",
               "nedrealarmniva": "nedreAlarmNivå",
@@ -828,7 +1385,19 @@
             }
           },
           "platebelastning": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "insituteststarttidspunkt",
+              "insitutestslutttidspunkt",
+              "lasttrinnantall",
+              "arealplate",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -845,7 +1414,13 @@
             }
           },
           "platebelastningdata": {
-            "drop": ["objtype"],
+            "keep": [
+              "tidfrastart",
+              "anvendtlast",
+              "nedpressinghastighet",
+              "deformasjon",
+              "platebelastning_fk"
+            ],
             "fields": {
               "tidfrastart": "tidFraStart",
               "anvendtlast": "anvendtLast",
@@ -853,7 +1428,22 @@
             }
           },
           "poretrykkdata": {
-            "drop": ["objtype"],
+            "keep": [
+              "avlesing0kontroll",
+              "avlesingetter0kontroll",
+              "avlesingfor0kontroll",
+              "avstandmanometerfilterspiss",
+              "avstandtoppslangetilvannstand",
+              "barometertrykk",
+              "dybdegrunnvannstand",
+              "maledato",
+              "maletidspunkt",
+              "observasjonkode",
+              "observasjonmerknad",
+              "poretrykk",
+              "trykkhoyde",
+              "poretrykkmaling_fk"
+            ],
             "fields": {
               "avlesing0kontroll": "avlesing0Kontroll",
               "avlesingetter0kontroll": "avlesingEtter0Kontroll",
@@ -870,7 +1460,16 @@
             }
           },
           "poretrykkdatainsitu": {
-            "drop": ["objtype"],
+            "keep": [
+              "boretdybde",
+              "enhetsvekt",
+              "observasjonkode",
+              "observasjonmerknad",
+              "poretrykk",
+              "boretlengde",
+              "tyngde",
+              "trykksondering_fk"
+            ],
             "fields": {
               "boretdybde": "boretDybde",
               "observasjonkode": "observasjonKode",
@@ -879,7 +1478,28 @@
             }
           },
           "poretrykkmaling": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "insituteststarttidspunkt",
+              "insitutestslutttidspunkt",
+              "installasjontidspunkt",
+              "filterlengde",
+              "kotespiss",
+              "filtertype",
+              "rortoppfilter",
+              "rortoppslange",
+              "rortopp",
+              "rorbunn",
+              "malerspissnummer",
+              "malerkategori",
+              "malertype",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -905,7 +1525,18 @@
             }
           },
           "ramprove": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "provetype",
+              "densitetprovetaking",
+              "miljotekniskundersokelse",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -921,7 +1552,18 @@
             }
           },
           "sedimentprove": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "provetype",
+              "densitetprovetaking",
+              "miljotekniskundersokelse",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -937,7 +1579,18 @@
             }
           },
           "skovlprove": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "provetype",
+              "densitetprovetaking",
+              "miljotekniskundersokelse",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -953,7 +1606,17 @@
             }
           },
           "statisksondering": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "torvtykkelse",
+              "teleniva",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -968,7 +1631,21 @@
             }
           },
           "statisksonderingdata": {
-            "drop": ["objtype"],
+            "keep": [
+              "anvendtlast",
+              "boretlengde",
+              "halveomdreininger",
+              "medslag",
+              "nedpressingtid",
+              "nedsynkninghastighet",
+              "observasjonkode",
+              "observasjonmerknad",
+              "rotasjonhastighet",
+              "harrotasjon",
+              "sidefriksjon",
+              "slagfrekvens",
+              "statisksondering_fk"
+            ],
             "fields": {
               "boretlengde": "boretLengde",
               "halveomdreininger": "halveOmdreininger",
@@ -984,7 +1661,18 @@
             }
           },
           "stempelprove": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "provetype",
+              "densitetprovetaking",
+              "miljotekniskundersokelse",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -1000,7 +1688,34 @@
             }
           },
           "trykksondering": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "insituteststarttidspunkt",
+              "insitutestslutttidspunkt",
+              "alpha",
+              "cptkorreksjonsfaktor",
+              "filtertype",
+              "initiellspissmotstand",
+              "metningsmedium",
+              "nedpressingskapasitet",
+              "nedpressningshastighet",
+              "nullpunktskorreksjon",
+              "rorkappekorreksjonsfaktor",
+              "sidefriksjonkorreksjon",
+              "sondeidentifikasjon",
+              "sondekalibreringdato",
+              "sondekvalitetklasse",
+              "spisskorreksjonfaktor",
+              "spisstype",
+              "atmosferisktrykkkorreksjon",
+              "hylseradiekorreksjon",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -1031,7 +1746,27 @@
             }
           },
           "trykksonderingdata": {
-            "drop": ["objtype"],
+            "keep": [
+              "anvendtlast",
+              "boretdybde",
+              "boretlengde",
+              "friksjon",
+              "helning",
+              "initieltporetrykk",
+              "resistivitet",
+              "korrigertfriksjon",
+              "korrigertnedpressningskraft",
+              "nedpressinghastighet",
+              "nedpressingskraft",
+              "nedpressingstid",
+              "observasjonkode",
+              "observasjonmerknad",
+              "poretrykk",
+              "skjerbolgehastighet",
+              "temperatur",
+              "nedpressingtrykk",
+              "trykksondering_fk"
+            ],
             "fields": {
               "anvendtlast": "anvendtLast",
               "boretdybde": "boretDybde",
@@ -1049,7 +1784,19 @@
             }
           },
           "vannprove": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "provetype",
+              "densitetprovetaking",
+              "miljotekniskundersokelse",
+              "vannprovetype",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -1066,7 +1813,21 @@
             }
           },
           "vingeboring": {
-            "drop": ["objtype"],
+            "id": "lokalid",
+            "keep": [
+              "lokalid",
+              "navnerom",
+              "versjonid",
+              "fraborlengde",
+              "tilborlengde",
+              "insituteststarttidspunkt",
+              "insitutestslutttidspunkt",
+              "vannstandiborehull",
+              "vingediameter",
+              "vingehoyde",
+              "vingeidentitet",
+              "geotekniskborehullunders_fk"
+            ],
             "fields": {
               "fraborlengde": "fraBorlengde",
               "tilborlengde": "tilBorlengde",
@@ -1085,7 +1846,21 @@
             }
           },
           "vingeboringdata": {
-            "drop": ["objtype"],
+            "keep": [
+              "boretdybde",
+              "effektivdensitet",
+              "korrigertskjerfasthet",
+              "observasjonkode",
+              "observasjonmerknad",
+              "omrortskjerfasthet",
+              "omrorttorsjonmoment",
+              "sensitivitet",
+              "uomrortskjerfasthet",
+              "uomrorttorsjonmoment",
+              "boretlengde",
+              "plastisitetindeks",
+              "vingeboring_fk"
+            ],
             "fields": {
               "boretdybde": "boretDybde",
               "effektivdensitet": "effektivDensitet",

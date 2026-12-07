@@ -17,16 +17,23 @@ final class PgDataset implements Dataset {
   private final Connection conn;
   private final String schema;
   private final boolean writable;
+  private final boolean fidAsField;
   private final List<PgLayer> layers = new ArrayList<>();
 
-  PgDataset(PgDriver driver, String location, Connection conn, String schema, boolean writable)
+  PgDataset(PgDriver driver, String location, Connection conn, String schema, boolean writable, boolean fidAsField)
       throws SQLException {
     this.driver = driver;
     this.location = location;
     this.conn = conn;
     this.schema = schema;
     this.writable = writable;
+    this.fidAsField = fidAsField;
     loadLayers();
+  }
+
+  /** The open option {@code FID_AS_FIELD}: an integer primary key is also a field, for reading. */
+  boolean fidAsField() {
+    return fidAsField;
   }
 
   private void loadLayers() throws SQLException {

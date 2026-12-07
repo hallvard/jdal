@@ -55,10 +55,17 @@ public final class PgDriver implements Driver {
     PgConnection pc = PgConnection.parse(location).with(options);
     try {
       Connection c = DriverManager.getConnection(pc.jdbcUrl(), pc.properties());
-      return new PgDataset(this, location, c, pc.schema(), update);
+      boolean fidField =
+          options.entrySet().stream()
+              .anyMatch(e -> e.getKey().equalsIgnoreCase("FID_AS_FIELD") && isYes(e.getValue()));
+      return new PgDataset(this, location, c, pc.schema(), update, fidField);
     } catch (SQLException e) {
       throw new JdalException("Cannot connect to PostgreSQL: " + e.getMessage(), e);
     }
+  }
+
+  private static boolean isYes(String v) {
+    return v.equalsIgnoreCase("YES") || v.equalsIgnoreCase("TRUE") || v.equals("ON") || v.equals("1");
   }
 
   @Override
