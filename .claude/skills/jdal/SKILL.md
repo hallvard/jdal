@@ -424,6 +424,30 @@ the draft of OGC API - Features Part 5): types, the id and geometry, datatypes o
 codelists as `enum` (with `oneOf` titles), and `null` allowed where a value may be missing. The
 queryables have the codes too.
 
+#### Provided fields
+
+```json
+{"layers": {"cities": {"provide": {
+    "label": {"template": "{name} ({pop})"},
+    "slug": {"template": "{name:lower:url}"}}}}}
+```
+
+A layer can have text fields that the source does not, whose values a provider makes; the entry names
+the provider and gives its argument. `template` puts fields of the same feature into a text:
+`{name}` is the field (by the source's name, also one that `keep` leaves out), `{name:lower:url}`
+changes the value (`lower`, `upper`, `url` for percent-encoding), and `{{` and `}}` are braces. If a
+field is missing, so is the value. The new fields come last, are read only, and can be used in
+filters, SQL and the server's queryables like any other. A provider that does not exist, a field or
+modifier that is not found, or a name that is already in use is an error when the layer is opened.
+Providers and modifiers are found with `ServiceLoader` (`ValueProvider`, `TemplateModifier`).
+
+To change how a stored text is served, give a provided field the name of the source field: it takes
+the field's place (same position), and its template reads the stored value.
+`"convert": {"name": "upper"}` is the short form (`"unbrace:lower"` chains modifiers; the field must
+be text), and `unbrace` takes `{...}` off an identifier that is stored with braces. A filter or
+lookup (`?name=ALTA` on the server) goes to the source as the stored values that can give it when
+every modifier can tell (`unbrace`, `url`); otherwise jdal reads and checks every feature.
+
 #### Collecting fields into objects (datatypes)
 
 ```json

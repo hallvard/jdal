@@ -23,10 +23,12 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -51,8 +53,14 @@ final class MappedLayer implements Layer {
   /**
    * @param source the index of the source field
    * @param path the member to take out of that field's JSON, or null for the field's value
+   * @param provided where the values come from instead; then {@code source} is the one field that
+   *     they are converted from, or -1
    */
-  private record Slot(int source, List<String> path) {}
+  private record Slot(int source, List<String> path, Provided provided) {
+    Slot(int source, List<String> path) {
+      this(source, path, null);
+    }
+  }
 
   MappedLayer(Layer source, Mapping config, Mapping.LayerMapping mapping) {
     this.source =
@@ -85,11 +93,20 @@ final class MappedLayer implements Layer {
             || selectsFields()
             || !mapping.collect().isEmpty()
             || !mapping.nested().isEmpty()
-            || !mapping.flatten().isEmpty());
+            || !mapping.flatten().isEmpty()
+            || !mapping.provide().isEmpty());
   }
 
   private boolean selectsFields() {
     return mapping != null && (mapping.keep() != null || !mapping.drop().isEmpty());
+  }
+
+  /** The provider of a kind of provided field. */
+  private static ValueProvider provider(String key, String field) {
+    for (ValueProvider p : ServiceLoader.load(ValueProvider.class)) {
+      if (p.key().equals(key)) return p;
+    }
+    throw Mapping.error("no provider '" + key + "' for field '" + field + "'");
   }
 
   @Override
@@ -127,6 +144,7 @@ final class MappedLayer implements Layer {
     var done = new HashSet<ObjectDefn>();
     var objects = new ArrayList<ObjectDefn>(collected.objects());
     var properties = new ArrayList<String>();
+    var replaced = new HashSet<String>(); // provided fields that took the place of source fields
     for (int i = 0; i < t.fields().size(); i++) {
       FieldDefn f = withCodelist(t.fields().get(i));
       if (!mapping.includes(f.name())) continue;
@@ -148,8 +166,20 @@ final class MappedLayer implements Layer {
         String prefix = flatten.prefix() != null ? flatten.prefix() : f.name() + "_";
         new Split(fields, names, from, i, prefix, "_").object(f.name(), flatten.type(), List.of());
       } else if (object == null) {
-        add(fields, names, f, renamed);
-        from.add(new Slot(i, null));
+        Map.Entry<String, Mapping.Provide> replacing = replacing(renamed);
+        if (replacing == null) {
+          add(fields, names, f, renamed);
+          from.add(new Slot(i, null));
+        } else {
+          if (replacing.getValue().convert() && f.type() != FieldType.STRING) {
+            throw Mapping.error(
+                "field '" + f.name() + "' is a " + f.type().displayName() + " and cannot be converted");
+          }
+          FieldDefn text = f.type() == FieldType.STRING ? f.withDomain(null) : FieldDefn.of(f.name(), FieldType.STRING);
+          add(fields, names, text, renamed);
+          from.add(provided(replacing.getKey(), replacing.getValue(), t));
+          replaced.add(replacing.getKey());
+        }
       } else if (done.add(object)) {
         // the fields of an object stay together, in the order of its members
         object
@@ -167,8 +197,35 @@ final class MappedLayer implements Layer {
     for (String property : properties) {
       if (!taken.add(property.toLowerCase(Locale.ROOT))) throw clash(property);
     }
+    mapping
+        .provide()
+        .forEach(
+            (field, how) -> {
+              if (replaced.contains(field)) return;
+              if (how.convert()) {
+                throw Mapping.error(
+                    "no field '" + field + "' to convert in layer '" + source.name() + "'");
+              }
+              if (!taken.add(field.toLowerCase(Locale.ROOT))) throw clash(field);
+              fields.add(FieldDefn.of(field, FieldType.STRING));
+              from.add(provided(field, how, t));
+            });
     slots = List.copyOf(from);
     return out.withFields(fields).withObjects(objects);
+  }
+
+  /** The provided field that has the name of a field of the view, which it replaces. */
+  private Map.Entry<String, Mapping.Provide> replacing(String name) {
+    for (var e : mapping.provide().entrySet()) {
+      if (e.getKey().equalsIgnoreCase(name)) return e;
+    }
+    return null;
+  }
+
+  private Slot provided(String field, Mapping.Provide how, FeatureType t) {
+    Provided provided = provider(how.provider(), field).create(how.argument(), t);
+    int from = provided.converts().map(n -> t.fieldIndex(n).orElse(-1)).orElse(-1);
+    return new Slot(from, null, provided);
   }
 
   private void requireText(FieldDefn f) {
@@ -375,6 +432,10 @@ final class MappedLayer implements Layer {
     var parsed = new HashMap<Integer, JsonValue>();
     for (int i = 0; i < slots.size(); i++) {
       Slot slot = slots.get(i);
+      if (slot.provided() != null) {
+        values.add(slot.provided().value(f));
+        continue;
+      }
       if (slot.path() == null) {
         values.add(f.values().get(slot.source()));
         continue;
@@ -410,11 +471,32 @@ final class MappedLayer implements Layer {
     for (var e : v.values().entrySet()) {
       int k = type().requireFieldIndex(e.getKey());
       Slot slot = slots == null ? new Slot(k, null) : slots.get(k);
-      if (slot.path() != null) all = false; // the source cannot look into its JSON
-      else values.put(source.type().fields().get(slot.source()).name(), e.getValue());
+      if (slot.provided() != null) {
+        all = false; // checked again here, whether or not the source preselects
+        Optional<Set<String>> stored = stored(slot, e.getValue());
+        if (stored.isPresent()) values.put(source.type().fields().get(slot.source()).name(), stored.get());
+        continue;
+      }
+      if (slot.path() != null) {
+        all = false; // the source cannot look into its JSON
+        continue;
+      }
+      values.put(source.type().fields().get(slot.source()).name(), e.getValue());
     }
     if (values.isEmpty()) return q.withFilter(whole);
     return q.withFilter(new ValueFilter(values, all && v.rest() == null ? null : whole));
+  }
+
+  /** The values of the source field that can give one of these values, if the slot can tell. */
+  private static Optional<Set<String>> stored(Slot slot, Set<String> wanted) {
+    if (slot.source() < 0) return Optional.empty();
+    var out = new LinkedHashSet<String>();
+    for (String value : wanted) {
+      Optional<Set<String>> one = slot.provided().stored(value);
+      if (one.isEmpty()) return Optional.empty();
+      out.addAll(one.get());
+    }
+    return Optional.of(out);
   }
 
   private boolean filtersHere(Query q) {
@@ -431,8 +513,10 @@ final class MappedLayer implements Layer {
     if (i < 0) return null;
     if (slots == null) return source.type().fields().get(i).name();
     Slot slot = slots.get(i);
-    // the source cannot look into its JSON
-    return slot.path() == null ? source.type().fields().get(slot.source()).name() : null;
+    // the source cannot look into its JSON, or has no such field
+    return slot.path() == null && slot.provided() == null
+        ? source.type().fields().get(slot.source()).name()
+        : null;
   }
 
   @Override
@@ -512,6 +596,20 @@ final class MappedLayer implements Layer {
   public Optional<Feature> featureByValue(String field, String value) {
     int k = type().requireFieldIndex(field);
     Slot slot = slots == null ? new Slot(k, null) : slots.get(k);
+    if (slot.provided() != null) {
+      Optional<Set<String>> stored = stored(slot, Set.of(value));
+      if (stored.isEmpty()) return Layer.super.featureByValue(field, value);
+      String name = source.type().fields().get(slot.source()).name();
+      for (String candidate : stored.get()) {
+        Optional<Feature> found =
+            source
+                .featureByValue(name, candidate)
+                .map(this::map)
+                .filter(f -> value.equals(String.valueOf(f.get(k))));
+        if (found.isPresent()) return found;
+      }
+      return Optional.empty();
+    }
     // the source cannot look into its JSON
     if (slot.path() != null) return Layer.super.featureByValue(field, value);
     return source

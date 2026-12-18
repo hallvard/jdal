@@ -66,6 +66,24 @@ import java.util.TreeSet;
  *
  * <p>They describe the data: values that are not among the codes are kept.
  *
+ * <p>A layer can have fields that the source does not, whose values a {@link ValueProvider} makes.
+ * The provider is named by the only member of the field's entry, its argument is the value; they
+ * read fields of the source, whether the view keeps them or not:
+ *
+ * <pre>
+ * {"layers": {"brønn": {"provide": {
+ *     "rapport": {"template": "https://example.org/faktaark?nummer={brønnNr}"},
+ *     "sted": {"template": "{kommune:upper} ({nummer})"}}}}}
+ * </pre>
+ *
+ * <p>The new fields are text, last in the layer, and read-only like the rest of a view. A field
+ * with the name of a source field takes its place, in the same position, and its template can read
+ * the stored value: {@code "lokalId": {"template": "{lokalId:unbrace}"}} serves the identifier
+ * without the braces that it is stored with. {@code "convert": {"lokalId": "unbrace"}} says the
+ * same, and needs a text field; a chain of modifiers is written {@code "unbrace:lower"}. A filter or
+ * lookup on a field that is one source field with modifiers only looks for the stored values that
+ * can give it, if each modifier can tell (see {@link TemplateModifier#invert}).
+ *
  * <p>{@code "geometry": "posisjon"} chooses among several geometry columns of a table.
  *
  * <p>{@code "id": "lokalid"} names the field that identifies the features of a layer, e.g. in the
@@ -113,6 +131,20 @@ public record Mapping(
   public record Flatten(String type, String prefix) {}
 
   /**
+   * How a field that the source does not have gets its values.
+   *
+   * @param provider the key of a {@link ValueProvider}
+   * @param argument what the provider needs, e.g. the template
+   * @param convert whether it came from {@code convert}: the field must be text, and is the source
+   *     field of that name with its values changed
+   */
+  public record Provide(String provider, String argument, boolean convert) {
+    public Provide(String provider, String argument) {
+      this(provider, argument, false);
+    }
+  }
+
+  /**
    * @param name the new layer name, or null to keep it
    * @param fields new names by source field name
    * @param keep the only source fields that the view has, or null for all but the dropped ones
@@ -124,6 +156,7 @@ public record Mapping(
    * @param id the source field whose value identifies a feature, or null to keep what the source
    *     says
    * @param geometry the geometry column to use of a source layer that has several, or null
+   * @param provide the provided fields by name, in order
    */
   public record LayerMapping(
       String name,
@@ -135,8 +168,11 @@ public record Mapping(
       Map<String, Flatten> flatten,
       Map<String, String> codelists,
       String id,
-      String geometry) {
+      String geometry,
+      Map<String, Provide> provide) {
     public LayerMapping {
+      provide = Collections.unmodifiableMap(new LinkedHashMap<>(provide));
+      provide.keySet().forEach(Mapping::noDot);
       codelists = ignoringCase(codelists);
       for (String field : codelists.keySet()) {
         if (nested.keySet().stream().anyMatch(field::equalsIgnoreCase)
@@ -341,7 +377,7 @@ public record Mapping(
     String where = "layer '" + source + "'";
     JsonObject o = object(value, where);
     only(o, where, "name", "fields", "keep", "drop", "collect", "nested", "flatten", "codelists", "id",
-        "geometry");
+        "geometry", "provide", "convert");
     if (o.has("keep") && o.has("drop")) {
       throw error(where + " has either keep or drop, not both");
     }
@@ -361,7 +397,49 @@ public record Mapping(
         flatten(o, where),
         names(o, "codelists", where),
         o.has("id") ? name(o.get("id"), where + ", id") : null,
-        o.has("geometry") ? name(o.get("geometry"), where + ", geometry") : null);
+        o.has("geometry") ? name(o.get("geometry"), where + ", geometry") : null,
+        provide(o, where));
+  }
+
+  /** The conversions of {@code convert} are provided fields that take the place of the source's. */
+  private static Map<String, Provide> provide(JsonObject layer, String where) {
+    var out = provided(layer, where);
+    if (!layer.has("convert")) return out;
+    object(layer.get("convert"), where + ", convert")
+        .members()
+        .forEach(
+            (field, value) -> {
+              String at = where + ", convert '" + field + "'";
+              if (!(value instanceof JsonString s) || s.value().isBlank()) {
+                throw error(at + " must be the name of a modifier, e.g. \"unbrace\"");
+              }
+              if (out.keySet().stream().anyMatch(field::equalsIgnoreCase)) {
+                throw error(at + " is also in provide");
+              }
+              out.put(field, new Provide("template", "{" + field + ":" + s.value() + "}", true));
+            });
+    return out;
+  }
+
+  private static Map<String, Provide> provided(JsonObject layer, String where) {
+    var out = new LinkedHashMap<String, Provide>();
+    if (!layer.has("provide")) return out;
+    object(layer.get("provide"), where + ", provide")
+        .members()
+        .forEach(
+            (field, value) -> {
+              String at = where + ", provide '" + field + "'";
+              JsonObject o = object(value, at);
+              if (o.members().size() != 1) {
+                throw error(at + " must name one provider, e.g. {\"template\": \"...\"}");
+              }
+              var member = o.members().entrySet().iterator().next();
+              if (!(member.getValue() instanceof JsonString s)) {
+                throw error(at + ", the argument of " + member.getKey() + " must be a string");
+              }
+              out.put(field, new Provide(member.getKey(), s.value()));
+            });
+    return out;
   }
 
   /** Either a list of codes, or an object with the label of each code. */

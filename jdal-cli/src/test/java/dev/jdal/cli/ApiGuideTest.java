@@ -99,6 +99,48 @@ class ApiGuideTest {
   }
 
   @Test
+  void providedFields() throws Exception {
+    var mapping =
+        dev.jdal.mapping.Mapping.parse(
+            """
+            {"layers": {"cities": {"provide": {
+                "label": {"template": "{name} ({pop})"},
+                "slug": {"template": "{name:lower:url}"}}}}}
+            """);
+    try (Dataset ds = mapping.apply(Jdal.open(createCities()));
+        var server =
+            dev.jdal.server.oapif.FeatureServer.start(
+                ds, dev.jdal.server.oapif.ServerOptions.defaults().withPort(0));
+        var client = java.net.http.HttpClient.newHttpClient()) {
+      assertEquals(1, ds.requireLayer("cities").count(Query.sql("label = 'Alta (20000)'")));
+      var request =
+          java.net.http.HttpRequest.newBuilder(
+                  server.uri().resolve("collections/cities/items?label=Alta%20(20000)"))
+              .build();
+      String body = client.send(request, java.net.http.HttpResponse.BodyHandlers.ofString()).body();
+      assertTrue(body.replace(" ", "").contains("\"slug\":\"alta\""), body);
+      assertTrue(body.contains("Alta (20000)"), body);
+      assertFalse(body.contains("Oslo"), body);
+    }
+  }
+
+  @Test
+  void convertedFields() throws Exception {
+    var mapping =
+        dev.jdal.mapping.Mapping.parse(
+            """
+            {"layers": {"cities": {"convert": {"name": "upper"}}}}
+            """);
+    try (Dataset ds = mapping.apply(Jdal.open(createCities()))) {
+      var cities = ds.requireLayer("cities");
+      assertEquals("name", cities.type().fields().get(0).name());
+      assertEquals(1, cities.count(Query.sql("name = 'ALTA'")));
+      assertEquals("ALTA", cities.featureByValue("name", "ALTA").orElseThrow().get("name"));
+      assertTrue(cities.featureByValue("name", "Alta").isEmpty());
+    }
+  }
+
+  @Test
   void mapping() throws Exception {
     var mapping =
         dev.jdal.mapping.Mapping.parse(

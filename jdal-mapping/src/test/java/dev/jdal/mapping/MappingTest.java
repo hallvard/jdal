@@ -9,6 +9,8 @@ import dev.jdal.srs.SpatialReference;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -478,6 +480,219 @@ class MappingTest {
     try (Dataset ds = Jdal.open(sourcePath())) {
       var e = assertThrows(JdalException.class, () -> Mapping.parse(json).apply(ds));
       assertTrue(e.getMessage().contains(expected), e.getMessage());
+    }
+  }
+
+  // ---- provided fields
+
+  private Layer provided(Dataset ds, String json) {
+    return Mapping.parse(json).apply(ds).requireLayer("veg");
+  }
+
+  @Test
+  void aTemplateProvidesATextField() {
+    try (Dataset ds = Jdal.open(sourcePath())) {
+      Layer veg =
+          provided(
+              ds,
+              """
+              {"layers": {"veg": {"provide": {
+                "label": {"template": "{navn}-{lengde} {{ok}}"},
+                "upper": {"template": "{navn:upper}"},
+                "url": {"template": "x/{navn:lower:url}?n={lengde}"}}}}}
+              """);
+      assertEquals(
+          List.of("navn", "lengde", "label", "upper", "url"),
+          veg.type().fields().stream().map(FieldDefn::name).toList());
+      assertEquals(FieldType.STRING, veg.type().fields().get(2).type());
+      Feature f = veg.features(Query.ALL).findFirst().orElseThrow();
+      assertEquals("v1-10 {ok}", f.get("label"));
+      assertEquals("V1", f.get("upper"));
+      assertEquals("x/v1?n=10", f.get("url"));
+    }
+  }
+
+  @Test
+  void aTemplateCanReadFieldsThatTheViewLeavesOut() {
+    try (Dataset ds = Jdal.open(sourcePath())) {
+      Layer veg =
+          provided(
+              ds,
+              """
+              {"layers": {"veg": {"keep": ["lengde"], "provide": {"label": {"template": "{navn}"}}}}}
+              """);
+      assertEquals(List.of("lengde", "label"), veg.type().fields().stream().map(FieldDefn::name).toList());
+      assertEquals("v3", veg.features(Query.ALL, 2).findFirst().orElseThrow().get("label"));
+    }
+  }
+
+  @Test
+  void providedFieldsCanBeFilteredAndLookedUp() {
+    try (Dataset ds = Jdal.open(sourcePath())) {
+      Layer veg =
+          provided(
+              ds, "{\"layers\": {\"veg\": {\"provide\": {\"label\": {\"template\": \"{navn}-{lengde}\"}}}}}");
+      assertEquals(1, veg.count(Query.sql("label = 'v2-20'")));
+      assertEquals(2, veg.count(Query.sql("label = 'v2-20' OR lengde = 40")));
+      assertEquals(1, veg.count(Query.sql("label = 'v2-20' AND lengde = 20")));
+      assertEquals(0, veg.count(Query.sql("label = 'v2-30'")));
+      Feature f = veg.featureByValue("label", "v4-40").orElseThrow();
+      assertEquals(40, f.get("lengde"));
+    }
+  }
+
+  @Test
+  void aTemplateIsMissingWhenAFieldIs() {
+    try (Dataset ds = Jdal.open(sourcePath(), true, Map.of())) {
+      Layer other = ds.requireLayer("other");
+      other.insert(Feature.builder(other.type()).set("navn", "x").geometry(Point.xy(9, 9)).build());
+    }
+    try (Dataset ds = Jdal.open(sourcePath())) {
+      Layer other =
+          Mapping.parse(
+                  "{\"layers\": {\"other\": {\"provide\": {\"t\": {\"template\": \"{navn}/{lengde}\"}}}}}")
+              .apply(ds)
+              .requireLayer("other");
+      try (Stream<Feature> s = other.features(Query.ALL)) {
+        var all = s.map(f -> f.get("t")).toList();
+        assertEquals(6, all.size());
+        assertNull(all.get(5));
+        assertEquals("v1/10", all.get(0));
+      }
+    }
+  }
+
+  @Test
+  void wrongProvidersAreErrorsWhenTheLayerIsOpened() {
+    String[][] bad = {
+      {"{\"template\": \"{nope}\"}", "no field 'nope'"},
+      {"{\"template\": \"{navn:nope}\"}", "no modifier 'nope'"},
+      {"{\"template\": \"{navn\"}", "no } after it"},
+      {"{\"template\": \"navn}\"}", "no { before it"},
+      {"{\"template\": \"text\"}", "reads no field"},
+      {"{\"nope\": \"{navn}\"}", "no provider 'nope'"},
+      {"{\"template\": \"{navn}\", \"other\": \"x\"}", "must name one provider"},
+      {"{\"template\": 5}", "must be a string"},
+    };
+    try (Dataset ds = Jdal.open(sourcePath())) {
+      for (String[] b : bad) {
+        String json = "{\"layers\": {\"veg\": {\"provide\": {\"label\": " + b[0] + "}}}}";
+        var e = assertThrows(RuntimeException.class, () -> provided(ds, json), b[0]);
+        assertTrue(e.getMessage().contains(b[1]), b[0] + ": " + e.getMessage());
+      }
+    }
+  }
+
+  // ---- a provided field in the place of a stored one, and convert
+
+  /** The source with braces around the names of the first two features, as some ids are stored. */
+  private void braces() throws Exception {
+    source().close();
+    try (var c = java.sql.DriverManager.getConnection("jdbc:sqlite:" + sourcePath());
+        var st = c.createStatement()) {
+      st.execute("UPDATE veg SET navn = '{' || navn || '}' WHERE navn IN ('v1', 'v2')");
+    }
+  }
+
+  private static final String UNBRACED =
+      "{\"layers\": {\"veg\": {\"provide\": {\"NAVN\": {\"template\": \"{navn:unbrace}\"}}}}}";
+
+  private static final String CONVERTED = "{\"layers\": {\"veg\": {\"convert\": {\"navn\": \"unbrace\"}}}}";
+
+  @Test
+  void aStoredValueCanBeServedWithoutItsBraces() throws Exception {
+    braces();
+    for (String json : List.of(UNBRACED, CONVERTED)) {
+      try (Dataset ds = Jdal.open(sourcePath())) {
+        servedWithoutBraces(provided(ds, json));
+      }
+    }
+  }
+
+  private void servedWithoutBraces(Layer veg) {
+    {
+      // in the place of the stored field, with its name
+      assertEquals(
+          List.of("navn", "lengde"), veg.type().fields().stream().map(FieldDefn::name).toList());
+      assertEquals(
+          List.of("v1", "v2", "v3", "v4", "v5"),
+          veg.features(Query.ALL).map(f -> (String) f.get("navn")).toList());
+      assertEquals(1, veg.count(Query.sql("navn = 'v2'")));
+      assertEquals(0, veg.count(Query.sql("navn = '{v2}'")));
+      // looked up by the served value, whether or not the stored one has braces
+      assertEquals(20, veg.featureByValue("navn", "v2").orElseThrow().get("lengde"));
+      assertEquals(30, veg.featureByValue("navn", "v3").orElseThrow().get("lengde"));
+      assertTrue(veg.featureByValue("navn", "{v2}").isEmpty());
+      var some = new ValueFilter(Map.of("navn", Set.of("v1", "v3", "zz")), null);
+      assertEquals(
+          List.of(10, 30), veg.features(Query.ALL.withFilter(some)).map(f -> f.get("lengde")).toList());
+      assertEquals(2, veg.count(Query.ALL.withFilter(some)));
+    }
+  }
+
+  @Test
+  void aRenamedFieldCanBeReplacedByItsNewName() throws Exception {
+    braces();
+    try (Dataset ds = Jdal.open(sourcePath())) {
+      Layer veg =
+          provided(
+              ds,
+              """
+              {"layers": {"veg": {"keep": ["navn"], "fields": {"navn": "lokalId"},
+                "provide": {"lokalId": {"template": "{navn:unbrace}"}}}}}
+              """);
+      assertEquals(List.of("lokalId"), veg.type().fields().stream().map(FieldDefn::name).toList());
+      assertEquals(
+          List.of("v1", "v2", "v3", "v4", "v5"),
+          veg.features(Query.ALL).map(f -> (String) f.get("lokalId")).toList());
+      assertEquals(Optional.of("lokalId"), veg.idField().or(() -> Optional.of("lokalId")));
+      assertTrue(veg.featureByValue("lokalId", "v1").isPresent());
+    }
+  }
+
+  @Test
+  void modifiersTellWhichStoredValuesCanGiveAValue() throws Exception {
+    source().close();
+    try (Dataset ds = Jdal.open(sourcePath())) {
+      FeatureType type = ds.requireLayer("veg").type();
+      var template = new TemplateProvider();
+      assertEquals(
+          Set.of("v1", "{v1}"), template.create("{navn:unbrace}", type).stored("v1").orElseThrow());
+      assertEquals(Set.of("v1", "{v1}"), template.create("{navn:unbrace}", type).stored("v1").get());
+      // one to one: the url encoding has one stored value, or none if the text is not encoded
+      assertEquals(Set.of("a b"), template.create("{navn:url}", type).stored("a%20b").orElseThrow());
+      assertEquals(Set.of(), template.create("{navn:url}", type).stored("a b").orElseThrow());
+      // not known: a modifier that loses information, more than the field, text around it
+      assertTrue(template.create("{navn:lower}", type).stored("v1").isEmpty());
+      assertTrue(template.create("{navn}-{lengde}", type).stored("v1").isEmpty());
+      assertTrue(template.create("x{navn}", type).stored("v1").isEmpty());
+      assertEquals(Optional.of("navn"), template.create("{navn:unbrace:url}", type).converts());
+      assertEquals(Optional.empty(), template.create("{navn}{lengde}", type).converts());
+    }
+  }
+
+  @Test
+  void aConversionNeedsATextFieldAndAClearMeaning() {
+    String[][] bad = {
+      {"{\"convert\": {\"lengde\": \"unbrace\"}}", "field 'lengde' is a Integer and cannot be converted"},
+      {"{\"convert\": {\"nope\": \"unbrace\"}}", "no field 'nope' to convert"},
+      {"{\"convert\": {\"navn\": \"nope\"}}", "no modifier 'nope'"},
+      {"{\"convert\": {\"navn\": 5}}", "must be the name of a modifier"},
+      {
+        "{\"convert\": {\"navn\": \"lower\"}, \"provide\": {\"navn\": {\"template\": \"{navn}\"}}}",
+        "is also in provide"
+      },
+      {"{\"keep\": [\"lengde\"], \"convert\": {\"navn\": \"lower\"}}", "no field 'navn' to convert"},
+    };
+    try (Dataset ds = Jdal.open(sourcePath())) {
+      for (String[] b : bad) {
+        var e =
+            assertThrows(
+                RuntimeException.class,
+                () -> provided(ds, "{\"layers\": {\"veg\": " + b[0] + "}}"),
+                b[0]);
+        assertTrue(e.getMessage().contains(b[1]), b[0] + ": " + e.getMessage());
+      }
     }
   }
 
