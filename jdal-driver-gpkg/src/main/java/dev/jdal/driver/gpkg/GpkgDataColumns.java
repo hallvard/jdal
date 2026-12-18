@@ -51,20 +51,24 @@ final class GpkgDataColumns {
     return out;
   }
 
-  /** Records what a column holds, if there is anything to record. */
+  /** Records what a column holds (JSON, codelist, title, description), if there is anything to record. */
   static void register(Connection conn, String table, FieldDefn field) throws SQLException {
     boolean json = field.subType() == FieldSubType.JSON;
-    if (!json && field.domain() == null) return;
+    if (!json && field.domain() == null && field.comment() == null && field.alternativeName() == null) {
+      return;
+    }
     createTables(conn);
     String constraint = field.domain() == null ? null : constraint(conn, field.domain());
     try (PreparedStatement ps =
         conn.prepareStatement(
             "INSERT OR REPLACE INTO gpkg_data_columns (table_name, column_name, mime_type,"
-                + " constraint_name) VALUES (?, ?, ?, ?)")) {
+                + " constraint_name, title, description) VALUES (?, ?, ?, ?, ?, ?)")) {
       ps.setString(1, table);
       ps.setString(2, field.name());
       ps.setString(3, json ? JSON : null);
       ps.setString(4, constraint);
+      ps.setString(5, field.alternativeName());
+      ps.setString(6, field.comment());
       ps.executeUpdate();
     }
   }

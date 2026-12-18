@@ -58,10 +58,44 @@ it opens the interactive mode, where commands are typed without the `jdal` prefi
 | `--lco KEY=VALUE` | layer creation option, repeatable |
 | `--dsco KEY=VALUE` | dataset creation option, repeatable |
 | `--oo KEY=VALUE` | open option for the source, repeatable |
+| `--append` | add to DST if it exists, instead of replacing it (see `create` below) |
 | `LAYER...` | after SRC DST: copy only these layers |
 
-An existing destination file is replaced. Unknown option names and invalid values give a
+An existing destination file is replaced (without `--append`). Unknown option names and invalid values give a
 `Warning:` before the copy starts; a malformed `KEY=VALUE`, CRS or box is an error.
+
+### create: empty layers from a schema, then load them
+
+```
+jdal create schema.json data.gpkg
+jdal convert --append --nln samples --oo X_POSSIBLE_NAMES=lon --oo Y_POSSIBLE_NAMES=lat book.xlsx data.gpkg
+```
+
+`schema.json` says what the tables are, so that they are not whatever a source happened to contain:
+
+```json
+{"codelists": {"Medium": {"M": "Mineral soil", "O": "Organic soil"}},
+ "layers": {"samples": {
+   "description": "Soil samples", "id": "sample_id",
+   "geometry": {"type": "Point", "crs": "EPSG:4326"},
+   "fields": {
+     "name": {"type": "String", "required": true, "description": "Name of the sample"},
+     "pop": "Integer",
+     "medium": {"type": "String", "codelist": "Medium", "title": "Medium"}}}}}
+```
+
+- A field is a type (`Integer`, `Integer64`, `Real`, `String`, `Date`, `DateTime`, `Time`, `Binary`,
+  list types such as `StringList`), or an object with `type` and any of `required` (NOT NULL),
+  `unique`, `default` (SQL text), `width`, `subtype` (`Boolean`, `JSON`, ...), `title`, `description`
+  and `codelist`. A layer without `geometry` is a table of values; `id` names the key column.
+- GeoPackage gets the types, constraints, the R-tree index, the layer's description, and the fields'
+  titles, descriptions and codelists (as `gpkg_data_columns`, shown in QGIS and by the server).
+- `convert --append` puts the features of the source into the layer of the same name, field by field
+  **by name**: a source field that the layer lacks is reported and left out, a layer field that the
+  source lacks stays empty. Coordinates go to the layer's CRS, and keys are the layer's own. Loading
+  twice adds the features twice. A constraint that fails (a required field with no value) is an
+  error, but what was written before it stays: load into a new file and replace the old one when it
+  works.
 
 ### serve: publish a source as OGC API - Features
 

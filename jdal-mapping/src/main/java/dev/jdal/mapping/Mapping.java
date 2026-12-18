@@ -443,7 +443,7 @@ public record Mapping(
   }
 
   /** Either a list of codes, or an object with the label of each code. */
-  private static FieldDomain codelist(String name, JsonValue value) {
+  static FieldDomain codelist(String name, JsonValue value) {
     String where = "codelist '" + name + "'";
     var codes = new LinkedHashMap<String, String>();
     if (value instanceof JsonArray a) {
@@ -564,17 +564,17 @@ public record Mapping(
     return out;
   }
 
-  private static JsonObject object(JsonValue value, String where) {
+  static JsonObject object(JsonValue value, String where) {
     if (value instanceof JsonObject o) return o;
     throw error(where + " must be an object");
   }
 
-  private static String name(JsonValue value, String where) {
+  static String name(JsonValue value, String where) {
     if (value instanceof JsonString s && !s.value().isBlank()) return s.value();
     throw error(where + " must be a non-empty string");
   }
 
-  private static void only(JsonObject o, String where, String... allowed) {
+  static void only(JsonObject o, String where, String... allowed) {
     for (String member : o.members().keySet()) {
       if (!List.of(allowed).contains(member)) {
         throw error(

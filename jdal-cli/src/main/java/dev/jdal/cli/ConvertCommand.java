@@ -81,6 +81,14 @@ public class ConvertCommand implements Command<CommandInvocation> {
       completer = org.aesh.command.impl.completer.FileOptionCompleter.class)
   String mapping;
 
+  @Option(
+      name = "append",
+      hasValue = false,
+      description =
+          "Add to DST if it exists: features go into the layer of the same name, field by field"
+              + " by name (create it first with jdal create)")
+  boolean append;
+
   @Arguments(
       description = "SRC DST [layers...]",
       completer = Converters.SourceAndLayersCompleter.class)
@@ -101,7 +109,8 @@ public class ConvertCommand implements Command<CommandInvocation> {
               .withLayers(args.subList(2, args.size()))
               .withLayerOptions(keyValues(layerOptions))
               .withDatasetOptions(keyValues(datasetOptions))
-              .withOpenOptions(keyValues(openOptions));
+              .withOpenOptions(keyValues(openOptions))
+              .withAppend(append);
       if (targetSrs != null) o = o.withTargetSrs(targetSrs);
       if (sourceSrs != null) o = o.withSourceSrs(sourceSrs);
       if (spat != null) o = o.withBbox(spat);

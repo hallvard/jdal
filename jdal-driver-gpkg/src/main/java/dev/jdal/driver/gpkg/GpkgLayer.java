@@ -205,13 +205,14 @@ final class GpkgLayer implements Layer {
     String identifier = opt.getOrDefault("IDENTIFIER", table);
     try (PreparedStatement ps =
         conn.prepareStatement(
-            "INSERT INTO gpkg_contents (table_name, data_type, identifier, srs_id) VALUES (?,"
-                + " ?, ?, ?)")) {
+            "INSERT INTO gpkg_contents (table_name, data_type, identifier, description, srs_id)"
+                + " VALUES (?, ?, ?, ?, ?)")) {
       ps.setString(1, table);
       ps.setString(2, g == null ? "attributes" : "features");
       ps.setString(3, identifier);
-      if (g == null) ps.setNull(4, Types.INTEGER);
-      else ps.setInt(4, srs);
+      ps.setString(4, opt.get("DESCRIPTION"));
+      if (g == null) ps.setNull(5, Types.INTEGER);
+      else ps.setInt(5, srs);
       ps.executeUpdate();
     }
     List<GeomFieldDefn> geoms = List.of();

@@ -139,6 +139,7 @@ public final class GpkgDriver implements Driver {
         OptionDef.string("FID", "fid", "Name of the integer primary key column"),
         OptionDef.string("GEOMETRY_NAME", "geom", "Name of the geometry column"),
         OptionDef.string("IDENTIFIER", "Layer identifier, default the table name"),
+        OptionDef.string("DESCRIPTION", "Description of the layer"),
         OptionDef.string("SPATIAL_INDEX", "YES", "Whether to create an R-tree spatial index"));
   }
 }

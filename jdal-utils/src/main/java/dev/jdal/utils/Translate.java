@@ -40,6 +40,11 @@ public final class Translate {
                   .orElseThrow(() -> new JdalException("Unknown driver " + options.driver()))
               : Jdal.driverForOutput(target)
                   .orElseThrow(() -> new JdalException("Cannot guess output format of " + target));
+      if (options.append() && dev.jdal.vsi.Vsi.global().exists(target)) {
+        try (Dataset dst = Jdal.open(target, true, options.datasetOptions())) {
+          return translate(src, dst, options);
+        }
+      }
       if (!driver.canCreate())
         throw new JdalException("Driver " + driver.name() + " cannot create datasets");
       try (Dataset dst = driver.create(target, options.datasetOptions())) {
@@ -88,10 +93,12 @@ public final class Translate {
   public static final class LayerCopy {
     private final Layer out;
     private final List<CoordinateTransformation> transforms;
+    private final int[] from; // the source field of each field of the layer, or -1; null: all
 
-    private LayerCopy(Layer out, List<CoordinateTransformation> transforms) {
+    private LayerCopy(Layer out, List<CoordinateTransformation> transforms, int[] from) {
       this.out = out;
       this.transforms = transforms;
+      this.from = from;
     }
 
     /** Writes a feature of the source. */
@@ -102,7 +109,12 @@ public final class Translate {
         CoordinateTransformation t = transforms.get(i);
         gs.add(g == null ? null : t == null ? g : t.transform(g));
       }
-      out.insert(new Feature(out.type(), f.fid(), f.values(), gs));
+      List<Object> values = f.values();
+      if (from != null) {
+        values = new ArrayList<>(from.length);
+        for (int i : from) values.add(i < 0 ? null : f.values().get(i));
+      }
+      out.insert(new Feature(out.type(), from == null ? f.fid() : Feature.NO_FID, values, gs));
     }
 
     /** Called once, after the last feature. */
@@ -149,6 +161,50 @@ public final class Translate {
       }
     }
 
-    return new LayerCopy(dst.createLayer(dt, o.layerOptions()), transforms);
+    if (o.append() && dst.layer(name).isPresent()) {
+      return appendTo(dst.layer(name).get(), st, transforms, o);
+    }
+    return new LayerCopy(dst.createLayer(dt, o.layerOptions()), transforms, null);
+  }
+
+  /**
+   * Features go into a layer that exists, field by field by name. A field that the layer lacks is
+   * reported and left out; one that the source lacks stays empty.
+   */
+  private static LayerCopy appendTo(
+      Layer existing, FeatureType source, List<CoordinateTransformation> transforms, TranslateOptions o) {
+    FeatureType et = existing.type();
+    int[] from = new int[et.fields().size()];
+    var used = new java.util.HashSet<Integer>();
+    for (int i = 0; i < from.length; i++) {
+      from[i] = source.fieldIndex(et.fields().get(i).name()).orElse(-1);
+      if (from[i] >= 0) used.add(from[i]);
+    }
+    for (int i = 0; i < source.fields().size(); i++) {
+      if (!used.contains(i)) {
+        Diagnostics.warn(
+            "Field '"
+                + source.fields().get(i).name()
+                + "' of '"
+                + source.name()
+                + "' is not in layer '"
+                + existing.name()
+                + "': not copied");
+      }
+    }
+    // coordinates go to the layer's reference system, if both are known and differ
+    var moved = new ArrayList<CoordinateTransformation>();
+    for (int i = 0; i < source.geomFields().size(); i++) {
+      SpatialReference have = o.sourceSrs() != null ? o.sourceSrs() : source.geomFields().get(i).srs();
+      SpatialReference want =
+          o.targetSrs() != null
+              ? o.targetSrs()
+              : i < et.geomFields().size() ? et.geomFields().get(i).srs() : null;
+      moved.add(
+          have != null && want != null && !have.isSame(want)
+              ? CoordinateTransformation.between(have, want)
+              : null);
+    }
+    return new LayerCopy(existing, moved, from);
   }
 }

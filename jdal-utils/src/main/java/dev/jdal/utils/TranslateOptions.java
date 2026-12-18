@@ -25,6 +25,8 @@ import java.util.function.Predicate;
  * @param layerOptions layer creation options
  * @param datasetOptions dataset creation options
  * @param openOptions open options for the source
+ * @param append add to the destination if it exists (like {@code ogr2ogr -append}): the features go
+ *     into the layer of the same name, by field name, and a layer that is not there is created
  */
 public record TranslateOptions(
     String driver,
@@ -39,7 +41,8 @@ public record TranslateOptions(
     long limit,
     Map<String, String> layerOptions,
     Map<String, String> datasetOptions,
-    Map<String, String> openOptions) {
+    Map<String, String> openOptions,
+    boolean append) {
 
   public TranslateOptions {
     layers = layers == null ? List.of() : List.copyOf(layers);
@@ -51,7 +54,7 @@ public record TranslateOptions(
   public static TranslateOptions defaults() {
     return new TranslateOptions(
         null, List.of(), null, null, null, null, null, null, null, -1, Map.of(), Map.of(),
-        Map.of());
+        Map.of(), false);
   }
 
   public TranslateOptions withDriver(String d) {
@@ -68,7 +71,8 @@ public record TranslateOptions(
         limit,
         layerOptions,
         datasetOptions,
-        openOptions);
+        openOptions,
+        append);
   }
 
   public TranslateOptions withLayers(List<String> l) {
@@ -85,7 +89,8 @@ public record TranslateOptions(
         limit,
         layerOptions,
         datasetOptions,
-        openOptions);
+        openOptions,
+        append);
   }
 
   public TranslateOptions withNewLayerName(String n) {
@@ -102,7 +107,8 @@ public record TranslateOptions(
         limit,
         layerOptions,
         datasetOptions,
-        openOptions);
+        openOptions,
+        append);
   }
 
   public TranslateOptions withSourceSrs(SpatialReference s) {
@@ -119,7 +125,8 @@ public record TranslateOptions(
         limit,
         layerOptions,
         datasetOptions,
-        openOptions);
+        openOptions,
+        append);
   }
 
   public TranslateOptions withTargetSrs(SpatialReference s) {
@@ -136,7 +143,8 @@ public record TranslateOptions(
         limit,
         layerOptions,
         datasetOptions,
-        openOptions);
+        openOptions,
+        append);
   }
 
   public TranslateOptions withSpatialFilter(dev.jdal.core.SpatialFilter f) {
@@ -153,7 +161,8 @@ public record TranslateOptions(
         limit,
         layerOptions,
         datasetOptions,
-        openOptions);
+        openOptions,
+        append);
   }
 
   public TranslateOptions withBbox(Envelope b) {
@@ -170,7 +179,8 @@ public record TranslateOptions(
         limit,
         layerOptions,
         datasetOptions,
-        openOptions);
+        openOptions,
+        append);
   }
 
   public TranslateOptions withWhere(Predicate<Feature> w) {
@@ -187,7 +197,8 @@ public record TranslateOptions(
         limit,
         layerOptions,
         datasetOptions,
-        openOptions);
+        openOptions,
+        append);
   }
 
   public TranslateOptions withForceGeometryType(GeometryType t) {
@@ -204,7 +215,8 @@ public record TranslateOptions(
         limit,
         layerOptions,
         datasetOptions,
-        openOptions);
+        openOptions,
+        append);
   }
 
   public TranslateOptions withLimit(long l) {
@@ -221,7 +233,8 @@ public record TranslateOptions(
         l,
         layerOptions,
         datasetOptions,
-        openOptions);
+        openOptions,
+        append);
   }
 
   public TranslateOptions withLayerOptions(Map<String, String> o) {
@@ -238,7 +251,8 @@ public record TranslateOptions(
         limit,
         o,
         datasetOptions,
-        openOptions);
+        openOptions,
+        append);
   }
 
   public TranslateOptions withDatasetOptions(Map<String, String> o) {
@@ -255,7 +269,8 @@ public record TranslateOptions(
         limit,
         layerOptions,
         o,
-        openOptions);
+        openOptions,
+        append);
   }
 
   public TranslateOptions withOpenOptions(Map<String, String> o) {
@@ -272,7 +287,27 @@ public record TranslateOptions(
         limit,
         layerOptions,
         datasetOptions,
-        o);
+        o,
+        append);
+  }
+
+  /** Adds to an existing destination instead of making it; see {@code append}. */
+  public TranslateOptions withAppend(boolean a) {
+    return new TranslateOptions(
+        driver,
+        layers,
+        newLayerName,
+        sourceSrs,
+        targetSrs,
+        bbox,
+        spatial,
+        where,
+        forceGeometryType,
+        limit,
+        layerOptions,
+        datasetOptions,
+        openOptions,
+        a);
   }
 
   Query query() {
