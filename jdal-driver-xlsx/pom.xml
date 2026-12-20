@@ -5,7 +5,7 @@
   <parent><groupId>dev.jdal</groupId><artifactId>jdal-parent</artifactId><version>0.1.0-SNAPSHOT</version></parent>
   <artifactId>jdal-driver-xlsx</artifactId>
   <name>jdal-driver-xlsx</name>
-  <description>Excel (.xlsx) driver, read only: zipped XML read with the JDK's StAX</description>
+  <description>Excel (.xlsx) driver: zipped XML read with the JDK's StAX, workbooks written as XML parts</description>
   <dependencies>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-testkit</artifactId></dependency>
     <dependency><groupId>dev.jdal</groupId><artifactId>jdal-core</artifactId></dependency>

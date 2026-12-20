@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Excel workbooks ({@code .xlsx}, {@code .xlsm}), read only, as GDAL's XLSX driver reads them: one
- * layer per sheet. {@code XLSX:path} forces the driver. Unlike GDAL's, it can make a geometry of
+ * Excel workbooks ({@code .xlsx}, {@code .xlsm}), as GDAL's XLSX driver reads them: one layer per
+ * sheet. New workbooks can be written ({@link XlsxWriteDataset}); existing ones cannot be updated. {@code XLSX:path} forces the driver. Unlike GDAL's, it can make a geometry of
  * columns (see {@link GeometryColumns}).
  */
 public final class XlsxDriver implements Driver {
@@ -86,6 +86,31 @@ public final class XlsxDriver implements Driver {
         headers,
         !types.equalsIgnoreCase("STRING"),
         GeometryColumns.of(o));
+  }
+
+  @Override
+  public boolean canCreate() {
+    return true;
+  }
+
+  @Override
+  public Dataset create(String location, Map<String, String> options) {
+    String path = Vsi.expandHome(prefixed(location) ? location.substring(5) : location);
+    return new XlsxWriteDataset(this, location, path);
+  }
+
+  @Override
+  public List<OptionDef> layerCreationOptions() {
+    return List.of(
+        OptionDef.choice(
+            "GEOMETRY",
+            "NONE",
+            "How to write geometries",
+            "NONE",
+            "AS_WKT",
+            "AS_XY",
+            "AS_XYZ",
+            "AS_YX"));
   }
 
   @Override

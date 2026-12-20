@@ -580,7 +580,7 @@ hatching, are SVG images in the style's metadata: the client must add them with 
 | `GeoJSON` | | none |
 | `ESRI Shapefile` (file or directory) | `PROMOTE_TO_MULTI` | layer: `SHPT`, `ENCODING`, `OVERWRITE`, `PROMOTE_TO_MULTI` |
 | `CSV` (`CSV:path` forces it) | `AUTODETECT_TYPE`, `AUTODETECT_WIDTH`, `AUTODETECT_SIZE_LIMIT`, `HEADERS`, `SEPARATOR`, `MERGE_SEPARATOR`, `QUOTED_FIELDS_AS_STRING`, `KEEP_GEOM_COLUMNS`, `X/Y/Z_POSSIBLE_NAMES`, `GEOM_POSSIBLE_NAMES` | layer: `GEOMETRY` (NONE, AS_WKT, AS_XY, AS_XYZ, AS_YX), `SEPARATOR`, `STRING_QUOTING`, `CREATE_CSVT`, `WRITE_BOM`, `HEADER`, `LINEFORMAT` |
-| `XLSX` (`.xlsx`, `.xlsm`, `XLSX:path`; read only) | `HEADERS=FORCE/DISABLE/AUTO`, `FIELD_TYPES=STRING/AUTO`, `X/Y/Z_POSSIBLE_NAMES`, `GEOM_POSSIBLE_NAMES`, `KEEP_GEOM_COLUMNS`, `SRS` | |
+| `XLSX` (`.xlsx`, `.xlsm`, `XLSX:path`; reads and creates, no update) | `HEADERS=FORCE/DISABLE/AUTO`, `FIELD_TYPES=STRING/AUTO`, `X/Y/Z_POSSIBLE_NAMES`, `GEOM_POSSIBLE_NAMES`, `KEEP_GEOM_COLUMNS`, `SRS` | `GEOMETRY=NONE/AS_WKT/AS_XY/AS_XYZ/AS_YX` |
 | `GML` (read only) | `EXPOSE_GML_ID`, `EXPOSE_FID`, `USE_SCHEMA` | |
 | `WFS` (`WFS:url`, read only) | `VERSION`, `PAGING_ALLOWED`, `PAGE_SIZE` | |
 | `OAPIF` (`OAPIF:url`, read only) | `PAGE_SIZE`, `INITIAL_REQUEST_PAGE_SIZE`, `DATETIME` | |
