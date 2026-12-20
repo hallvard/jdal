@@ -47,7 +47,7 @@ import java.util.stream.StreamSupport;
  */
 final class WfsLayer implements Layer {
 
-  record Settings(String version, boolean paging, int pageSize) {
+  record Settings(String version, boolean paging, int pageSize, boolean invertAxisOrder) {
     boolean wfs20() {
       return version.startsWith("2.");
     }
@@ -204,7 +204,7 @@ final class WfsLayer implements Layer {
     String x =
         number(b.minX()) + "," + number(b.minY()) + "," + number(b.maxX()) + "," + number(b.maxY());
     if (settings.wfs10() || info.defaultSrs() == null) return x;
-    if (srs.swapsAxes()) {
+    if (settings.invertAxisOrder() && srs.swapsAxes()) {
       x =
           number(b.minY())
               + ","

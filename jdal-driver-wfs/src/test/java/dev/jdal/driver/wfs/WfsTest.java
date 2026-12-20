@@ -179,6 +179,21 @@ class WfsTest {
     assertTrue(requests.contains(GET + "&BBOX=49,2,50,3," + URN));
   }
 
+  /** GDAL's open option, for servers (QGIS Server) that read the BBOX longitude first whatever the CRS. */
+  @Test
+  void invertAxisOrderIfLatLongCanBeSwitchedOff() {
+    replies.put("SERVICE=WFS&REQUEST=GetCapabilities", caps("1.1.0", "DefaultSRS", URN));
+    replies.put(DESCRIBE, XSD);
+    replies.put(
+        GET + "&BBOX=2,49,3,50," + URN,
+        features("", member("my_layer.1", "foo", 1, URN, "49.5 2.5")));
+    try (Dataset ds = Jdal.open(url(), false, java.util.Map.of("INVERT_AXIS_ORDER_IF_LAT_LONG", "NO"))) {
+      Layer l = ds.layers().getFirst();
+      assertEquals(1, l.features(Query.bbox(new Envelope(2, 49, 3, 50))).count());
+    }
+    assertTrue(requests.contains(GET + "&BBOX=2,49,3,50," + URN));
+  }
+
   @Port("autotest/ogr/ogr_wfs.py::test_ogr_wfs_vsimem_wfs110_one_layer_getfeaturecount_with_hits")
   @Test
   void featureCountFromHits() {

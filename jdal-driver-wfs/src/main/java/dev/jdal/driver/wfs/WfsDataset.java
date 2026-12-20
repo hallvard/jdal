@@ -47,7 +47,9 @@ final class WfsDataset implements Dataset {
           "The capabilities name no GetFeature URL; open the service URL instead");
     WfsLayer.Settings settings =
         new WfsLayer.Settings(
-            version, options.bool("PAGING_ALLOWED", false), options.integer("PAGE_SIZE", 100));
+            version, options.bool("PAGING_ALLOWED", false),
+            options.integer("PAGE_SIZE", 100),
+            options.bool("INVERT_AXIS_ORDER_IF_LAT_LONG", true));
     for (WfsCapabilities.FeatureTypeInfo ft : caps.featureTypes()) {
       layers.add(new WfsLayer(http, ft, base, describeBase, settings));
     }

@@ -49,6 +49,10 @@ public final class WfsDriver implements Driver {
             "VERSION", "WFS version to request, e.g. 1.1.0; default: what the server offers"),
         OptionDef.bool(
             "PAGING_ALLOWED", false, "Fetch features in pages with STARTINDEX and COUNT"),
-        OptionDef.string("PAGE_SIZE", "100", "Features per page when paging"));
+        OptionDef.string("PAGE_SIZE", "100", "Features per page when paging"),
+        OptionDef.bool(
+            "INVERT_AXIS_ORDER_IF_LAT_LONG",
+            true,
+            "Write the BBOX of a CRS defined latitude first in that order; NO for servers that read it longitude first"));
   }
 }
