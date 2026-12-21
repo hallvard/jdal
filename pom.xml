@@ -10,6 +10,26 @@
   <name>jdal</name>
   <description>Pure Java port of GDAL's vector (OGR) side</description>
 
+  <url>https://github.com/hallvard/jdal</url>
+  <scm>
+    <url>https://github.com/hallvard/jdal</url>
+    <connection>scm:git:https://github.com/hallvard/jdal.git</connection>
+  </scm>
+
+  <!-- GitHub Packages. `mvn deploy` reads the credentials of the settings.xml server with this id. -->
+  <distributionManagement>
+    <repository>
+      <id>github</id>
+      <name>GitHub Packages</name>
+      <url>https://maven.pkg.github.com/hallvard/jdal</url>
+    </repository>
+    <snapshotRepository>
+      <id>github</id>
+      <name>GitHub Packages</name>
+      <url>https://maven.pkg.github.com/hallvard/jdal</url>
+    </snapshotRepository>
+  </distributionManagement>
+
   <modules>
     <module>jdal-testkit</module>
     <module>jdal-json</module>
